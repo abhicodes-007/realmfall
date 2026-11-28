@@ -19,6 +19,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Read-only: this job builds open PRs' code for the betas. Only deploy can publish.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -30,22 +34,31 @@ jobs:
           cache: npm
 
       - run: npm ci
-      - run: npm test
+      # A dispatched run redeploys master (for a new tag or a beta), which its push already tested.
+      - if: github.event_name != 'workflow_dispatch'
+        run: npm test
       - run: npm run build
 
-      # Every vX.Y.Z tag playable at /vX.Y.Z/, listed at /versions/. A tag's build never
-      # changes, so builds are cached and only new tags are built.
+      # Every vX.Y.Z tag playable at /vX.Y.Z/ and every open PR from this repo at /pr/N/,
+      # listed at /versions/. Builds are cached by commit, so only new tags and PR pushes
+      # are built.
       - if: github.event_name != 'pull_request'
-        id: tags
-        run: echo "hash=$(git tag -l 'v*' | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        id: archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          heads=$(gh pr list --state open --limit 100 --json number,headRefOid --jq '.[] | "\(.number) \(.headRefOid)"')
+          echo "hash=$( (git tag -l 'v*'; echo "$heads") | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - if: github.event_name != 'pull_request'
         uses: actions/cache@v6
         with:
           path: .archive-cache
-          key: archive-v1-${{ steps.tags.outputs.hash }}
+          key: archive-v1-${{ steps.archive.outputs.hash }}
           restore-keys: archive-v1-
       - if: github.event_name != 'pull_request'
-        run: node --experimental-strip-types scripts/archive.mjs --out dist --cache .archive-cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node --experimental-strip-types scripts/archive.mjs --out dist --cache .archive-cache --prs
 
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
@@ -54,6 +67,7 @@ jobs:
 
   # Not a dependency of deploy: a flaky browser test should not hold back a release.
   e2e:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

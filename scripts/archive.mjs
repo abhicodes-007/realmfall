@@ -1,16 +1,20 @@
-// Builds every released version (each vX.Y.Z tag) into <out>/vX.Y.Z/, and a list of them
-// at <out>/versions/, so old versions stay playable next to the current one.
+// Builds every released version (each vX.Y.Z tag) into <out>/vX.Y.Z/, optionally every open
+// pull request into <out>/pr/N/ as a playable beta, and a list of them all at <out>/versions/.
 //
-//   node --experimental-strip-types scripts/archive.mjs [--out dist] [--cache .archive-cache] [--jobs 4]
+//   node --experimental-strip-types scripts/archive.mjs [--out dist] [--cache .archive-cache] [--jobs 4] [--prs]
 //
-// Each tag is built from its own source and lockfile, exactly as it was released, and the
-// raw build is kept in the cache directory: tags never move, so a cached build is only
-// redone if its tag now points at a different commit. Copying a build into <out> adds a
-// small script to its index.html that gives it its own saves (see SHIM) and a banner
-// saying which version it is.
+// Each tag or PR is built from its own source and lockfile, so a tag plays exactly as it
+// was released. Raw builds are kept in the cache directory by commit: a tag never moves, so
+// it is built once; a PR is rebuilt when new commits are pushed to it. Copying a build into
+// <out> adds a small script to its index.html that gives it its own saves (see SHIM) and a
+// banner saying which version it is.
+//
+// --prs asks `gh` for the open pull requests (GH_TOKEN must be set in CI). Only PRs from
+// branches of this repository are built, never from forks: building runs the branch's code.
+// A PR that fails to build is left out with a warning; a tag that fails stops the deploy.
 
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -23,19 +27,49 @@ const OUT = resolve(opt('out', 'dist'));
 const CACHE = resolve(opt('cache', '.archive-cache'));
 const JOBS = Number(opt('jobs', Math.min(4, cpus().length)));
 const ROOT = resolve(import.meta.dirname, '..');
+const id = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).name; // e.g. hellforge
+const GAME = id[0].toUpperCase() + id.slice(1);
 
 const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const tags = git('tag', '-l', 'v*', '--sort=-v:refname')
+/** What to build: `name` is the cache directory, `path` where it's served under <out>. */
+const targets = git('tag', '-l', 'v*', '--sort=-v:refname')
   .split('\n')
-  .filter((t) => /^v\d+\.\d+\.\d+$/.test(t));
-if (!tags.length) throw new Error('No vX.Y.Z tags found (is this a shallow clone? fetch with --tags)');
+  .filter((t) => /^v\d+\.\d+\.\d+$/.test(t))
+  .map((tag) => ({ name: tag, path: tag, ref: tag, commit: git('rev-parse', `${tag}^{commit}`), required: true }));
+if (!targets.length) throw new Error('No vX.Y.Z tags found (is this a shallow clone? fetch with --tags)');
+const latestTag = targets[0].name;
+
+const prs = [];
+if (args.includes('--prs') || opt('prs-json')) {
+  // --prs-json <file> reads the list from a file instead of gh, for trying this out locally.
+  const list = JSON.parse(
+    opt('prs-json')
+      ? readFileSync(opt('prs-json'), 'utf8')
+      : execFileSync('gh', ['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,title,url,headRefOid,isCrossRepository,isDraft'], {
+          cwd: ROOT,
+          encoding: 'utf8',
+        }),
+  );
+  for (const pr of list.filter((p) => !p.isCrossRepository).sort((a, b) => b.number - a.number)) {
+    try {
+      git('fetch', '--quiet', '--no-tags', 'origin', `refs/pull/${pr.number}/head`);
+      const commit = git('rev-parse', 'FETCH_HEAD');
+      const t = { name: `pr-${pr.number}`, path: `pr/${pr.number}`, ref: `PR #${pr.number}`, commit, required: false, pr };
+      prs.push(t);
+      targets.push(t);
+    } catch (e) {
+      console.warn(`PR #${pr.number}: could not fetch, skipped\n${e.message}`);
+    }
+  }
+}
 
 function run(cmd, a, cwd) {
   return new Promise((ok, fail) => {
     const p = spawn(cmd, a, {
       cwd,
-      env: { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1', CI: '1' },
+      env: { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1', CI: '1', GH_TOKEN: '', GITHUB_TOKEN: '' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let log = '';
@@ -45,37 +79,36 @@ function run(cmd, a, cwd) {
   });
 }
 
-/** Builds one tag into the cache, unless it is already there for the same commit. */
-async function build(tag) {
-  const commit = git('rev-parse', `${tag}^{commit}`);
-  const dir = join(CACHE, tag);
+/** Builds one target into the cache, unless it is already there for the same commit. */
+async function build(t) {
+  const dir = join(CACHE, t.name);
   const meta = join(dir, '.archive.json');
-  if (existsSync(meta) && JSON.parse(readFileSync(meta, 'utf8')).commit === commit) return 'cached';
+  if (existsSync(meta) && JSON.parse(readFileSync(meta, 'utf8')).commit === t.commit) return 'cached';
 
-  const src = join(tmpdir(), `realmfall-archive-${tag}`);
+  const src = join(tmpdir(), `${id}-archive-${t.name}`);
   rmSync(src, { recursive: true, force: true });
   git('worktree', 'prune');
-  git('worktree', 'add', '--detach', '--force', src, commit);
+  git('worktree', 'add', '--detach', '--force', src, t.commit);
   try {
     await run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'], src);
-    // The tag's own `vite build`, with its own vite.config.ts. (Its `npm run build` also runs
+    // Its own `vite build`, with its own vite.config.ts. (Its `npm run build` also runs
     // `tsc --noEmit`, which only checks types and changes nothing in the output.)
     rmSync(dir, { recursive: true, force: true });
     await run('npx', ['vite', 'build', '--outDir', dir, '--emptyOutDir', '--logLevel', 'warn'], src);
-    writeFileSync(meta, JSON.stringify({ tag, commit, built: new Date().toISOString() }));
+    writeFileSync(meta, JSON.stringify({ name: t.name, commit: t.commit, built: new Date().toISOString() }));
     return 'built';
   } finally {
     git('worktree', 'remove', '--force', src);
   }
 }
 
-// Runs in an archived version before the game does. Every save key gets a per-version
-// prefix, so an old version starts with its own heroes and can never read or overwrite the
-// current game's saves (old code doesn't know newer save formats). The game only uses
+// Runs in an archived build before the game does. Every save key gets a prefix, so each
+// version or PR starts with its own heroes and can never read or overwrite the current
+// game's saves (old code doesn't know newer save formats). The games only use
 // localStorage.getItem and setItem; removeItem is covered too in case.
-const SHIM = (tag, latest) => `<script>
+const SHIM = (prefix, bannerHtml) => `<script>
 (function () {
-  var P = 'realmfall@${tag}:';
+  var P = ${JSON.stringify(prefix)};
   try {
     var L = window.localStorage, S = Storage.prototype, g = S.getItem, s = S.setItem, r = S.removeItem;
     S.getItem = function (k) { return g.call(this, this === L ? P + k : k); };
@@ -86,7 +119,7 @@ const SHIM = (tag, latest) => `<script>
     try { if (sessionStorage.getItem(P + 'banner') === 'off') return; } catch (e) {}
     var b = document.createElement('div');
     b.id = 'archive-banner';
-    b.innerHTML = 'Realmfall ${tag} · ${latest ? 'the current version, with saves apart from the main game' : 'an old version, with its own saves'} · <a href="../">Play the latest</a> · <a href="../versions/">All versions</a> <button aria-label="Hide">×</button>';
+    b.innerHTML = ${JSON.stringify(bannerHtml)} + ' <button aria-label="Hide">×</button>';
     b.querySelector('button').onclick = function () {
       b.remove();
       try { sessionStorage.setItem(P + 'banner', 'off'); } catch (e) {}
@@ -103,31 +136,46 @@ const SHIM = (tag, latest) => `<script>
 #archive-banner button { margin-left: 4px; padding: 0 6px; border: 0; background: none; color: #d8c8a8; font: inherit; font-size: 15px; cursor: pointer; }
 </style>`;
 
-function install(tag, latest) {
-  const dest = join(OUT, tag);
+function install(t) {
+  const dest = join(OUT, t.path);
+  const up = '../'.repeat(t.path.split('/').length);
+  const links = `<a href="${up}">Play the latest</a> · <a href="${up}versions/">All versions</a>`;
+  let banner, title;
+  if (t.pr) {
+    banner = `${GAME} beta: <a href="${esc(t.pr.url)}">PR #${t.pr.number}</a> ${esc(t.pr.title)}, with its own saves · ${links}`;
+    title = `${GAME} PR #${t.pr.number}`;
+  } else {
+    const what = t.name === latestTag ? 'the current version, with saves apart from the main game' : 'an old version, with its own saves';
+    banner = `${GAME} ${t.name} · ${what} · ${links}`;
+    title = `${GAME} ${t.name}`;
+  }
   rmSync(dest, { recursive: true, force: true });
-  cpSync(join(CACHE, tag), dest, { recursive: true, filter: (f) => !f.endsWith('.archive.json') });
+  cpSync(join(CACHE, t.name), dest, { recursive: true, filter: (f) => !f.endsWith('.archive.json') });
   const index = join(dest, 'index.html');
   const html = readFileSync(index, 'utf8')
-    .replace('<head>', `<head>\n${SHIM(tag, latest)}\n<meta name="robots" content="noindex" />`)
-    .replace(/<title>[^<]*<\/title>/, `<title>Realmfall ${tag}</title>`);
+    .replace('<head>', () => `<head>\n${SHIM(`${id}@${t.name}:`, banner)}\n<meta name="robots" content="noindex" />`)
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>`);
   writeFileSync(index, html);
 }
 
-const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-async function versionsPage() {
+async function versionsPage(built) {
   const { CHANGELOG } = await import('../src/changelog.ts');
   const notes = new Map(CHANGELOG.map((c) => [`v${c.version}`, c]));
-  const latest = `v${CHANGELOG[0].version}`;
-  const rows = tags
-    .map((tag) => {
+  const betas = prs
+    .filter((t) => built.has(t))
+    .map((t) => `<li><a href="../${t.path}/">PR #${t.pr.number}</a> ${esc(t.pr.title)}${t.pr.isDraft ? ' <span class="note">(draft)</span>' : ''} · <a class="note" href="${esc(t.pr.url)}">on GitHub</a></li>`);
+  const beta = betas.length
+    ? `<h2>Betas</h2>\n<p class="note">Open pull requests, not released yet. Each keeps its own heroes and is updated when the pull request is.</p>\n<ul>${betas.join('\n')}</ul>\n<h2>Releases</h2>`
+    : '';
+  const rows = targets
+    .filter((t) => !t.pr)
+    .map(({ name: tag }) => {
       const c = notes.get(tag);
       const date = c?.date ?? git('log', '-1', '--format=%cs', tag);
       const list = c ? `<ul>${c.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '';
-      const now = tag === latest ? ' <span class="now">current</span>' : '';
       const title = c?.title ? ` ${esc(c.title)}` : '';
-      return `<section><h2><a href="../${tag}/">${tag}</a>${title}${now} <time>${date}</time></h2>${list}</section>`;
+      const now = tag === latestTag ? ' <span class="now">current</span>' : '';
+      return `<section><h3><a href="../${tag}/">${tag}</a>${title}${now} <time>${date}</time></h3>${list}</section>`;
     })
     .join('\n');
   mkdirSync(join(OUT, 'versions'), { recursive: true });
@@ -138,12 +186,13 @@ async function versionsPage() {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Realmfall versions</title>
+<title>${GAME} versions</title>
 <link rel="icon" href="../icon.svg" type="image/svg+xml" />
 <style>
   body { margin: 0 auto; max-width: 760px; padding: 16px; background: #0a0604; color: #d8c8a8; font: 15px/1.5 system-ui, sans-serif; }
   h1 { color: #e8b860; font-size: 22px; }
-  h2 { margin: 24px 0 4px; font-size: 17px; }
+  h2 { margin: 28px 0 4px; color: #e8b860; font-size: 18px; }
+  h3 { margin: 24px 0 4px; font-size: 17px; }
   a { color: #e8b860; }
   time, .note { color: #9a8a6a; font-size: 13px; font-weight: normal; }
   .now { padding: 1px 6px; border-radius: 8px; background: #6a4a28; color: #f4e4c4; font-size: 12px; font-weight: normal; }
@@ -152,8 +201,9 @@ async function versionsPage() {
 </style>
 </head>
 <body>
-<h1>Realmfall versions</h1>
+<h1>${GAME} versions</h1>
 <p><a href="../">Play the latest version</a>. Every release below is playable as it was released. <span class="note">Each old version keeps its own heroes, separate from the current game's.</span></p>
+${beta}
 ${rows}
 </body>
 </html>
@@ -162,18 +212,24 @@ ${rows}
 }
 
 mkdirSync(CACHE, { recursive: true });
-const queue = [...tags];
+// Drop cached builds of PRs that are no longer open.
+for (const d of readdirSync(CACHE)) if (d.startsWith('pr-') && !prs.some((t) => t.name === d)) rmSync(join(CACHE, d), { recursive: true, force: true });
+
+const queue = [...targets];
+const built = new Set();
 const failed = [];
 await Promise.all(
   Array.from({ length: JOBS }, async () => {
-    for (let tag; (tag = queue.shift()); ) {
-      const t = Date.now();
+    for (let t; (t = queue.shift()); ) {
+      const start = Date.now();
       try {
-        const how = await build(tag);
-        console.log(`${tag}: ${how}${how === 'built' ? ` in ${Math.round((Date.now() - t) / 1000)}s` : ''}`);
+        const how = await build(t);
+        built.add(t);
+        console.log(`${t.ref}: ${how}${how === 'built' ? ` in ${Math.round((Date.now() - start) / 1000)}s` : ''}`);
       } catch (e) {
-        failed.push(tag);
-        console.error(`${tag}: FAILED\n${e.message}`);
+        if (t.required) failed.push(t.ref);
+        console.error(`${t.ref}: FAILED${t.required ? '' : ' (left out)'}\n${e.message}`);
+        if (!t.required) console.log(`::warning::${t.ref} did not build, so it has no beta`);
       }
     }
   }),
@@ -182,6 +238,6 @@ if (failed.length) {
   console.error(`Could not build ${failed.join(', ')}`);
   process.exit(1);
 }
-for (const tag of tags) install(tag, tag === tags[0]);
-await versionsPage();
-console.log(`Archived ${tags.length} versions into ${OUT}`);
+for (const t of targets) if (built.has(t)) install(t);
+await versionsPage(built);
+console.log(`Archived ${targets.length - prs.length} versions and ${prs.filter((t) => built.has(t)).length} betas into ${OUT}`);
