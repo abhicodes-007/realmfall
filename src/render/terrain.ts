@@ -21,6 +21,11 @@ export function groundColor(geo: Geo, x: number, z: number, h: number, slope: nu
     A.lerp(B, home);
   }
   out.copy(A);
+  // Finer patches: lighter and darker swathes of grass, clover in the meadows, worn earth
+  const n3 = fbm(x / 9, z / 9, geo.seed + 93);
+  out.multiplyScalar(0.92 + n3 * 0.16);
+  if (home > 0.5 && sector !== 2 && n3 > 0.66) out.lerp(tmp.set(sector === 0 ? '#5d8c3c' : '#35612c'), (n3 - 0.66) * 1.6);
+  if (n3 < 0.28) out.lerp(tmp.set('#8a7a55'), (0.28 - n3) * 1.4);
   if (n2 > 0.62) out.lerp(tmp.set(sector === 2 && home > 0.5 ? '#c8cfd6' : '#9a9a55'), (n2 - 0.62) * 1.5);
   // beaches and mud by water
   if (h < 1.6) out.lerp(tmp.set(sector === 2 ? '#8c8b86' : '#b9a878'), smoothstep(1.6, 0.4, h));
@@ -46,7 +51,28 @@ export function groundColor(geo: Geo, x: number, z: number, h: number, slope: nu
   return out;
 }
 
-export function buildTerrain(geo: Geo, segs = 400): THREE.Mesh {
+export const TERRAIN_SEGS = 400;
+
+/**
+ * Height of the drawn ground at a point: the terrain mesh is flat between its vertices, so things
+ * planted on it (grass) use this rather than the smooth height function, or they float on hills.
+ */
+export function groundY(geo: Geo, x: number, z: number, segs = TERRAIN_SEGS) {
+  const cell = (WORLD_R * 2) / segs;
+  const gx = (x + WORLD_R) / cell, gz = (z + WORLD_R) / cell;
+  const ix = Math.floor(gx), iz = Math.floor(gz);
+  const u = gx - ix, v = gz - iz;
+  const at = (i: number, j: number) => geo.height(-WORLD_R + i * cell, -WORLD_R + j * cell);
+  // PlaneGeometry splits each cell along the diagonal from (i, j+1) to (i+1, j)
+  if (u + v <= 1) {
+    const a = at(ix, iz);
+    return a + (at(ix + 1, iz) - a) * u + (at(ix, iz + 1) - a) * v;
+  }
+  const c = at(ix + 1, iz + 1);
+  return c + (at(ix, iz + 1) - c) * (1 - u) + (at(ix + 1, iz) - c) * (1 - v);
+}
+
+export function buildTerrain(geo: Geo, segs = TERRAIN_SEGS): THREE.Mesh {
   const size = WORLD_R * 2;
   const geom = new THREE.PlaneGeometry(size, size, segs, segs);
   geom.rotateX(-Math.PI / 2);
@@ -74,12 +100,64 @@ export function buildTerrain(geo: Geo, segs = 400): THREE.Mesh {
     colors[i * 3 + 2] = c.b;
   }
   geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  // Ground detail tiles every few metres, so the ground has grain between the 6 m vertices.
+  const uv = geom.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < n; i++) uv.setXY(i, pos.getX(i) / DETAIL_M, pos.getZ(i) / DETAIL_M);
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: groundDetail() });
   const mesh = new THREE.Mesh(geom, m);
   mesh.receiveShadow = true;
   mesh.name = 'terrain';
   mesh.userData.map = mapImage(segs + 1, colors, nor, heights);
   return mesh;
+}
+
+const DETAIL_M = 7;
+
+/**
+ * A tiling greyscale grain for the ground: speckle, short blades and soft blotches around a
+ * mean just under 1, so it multiplies the ground colour without shifting it. Drawn once.
+ */
+function groundDetail(): THREE.Texture | null {
+  if (typeof document === 'undefined') return null;
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(size, size);
+  const v = new Float32Array(size * size);
+  let seed = 12345;
+  const rand = () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x9e3779b9 | 0) >>> 0) / 4294967296;
+  for (let i = 0; i < v.length; i++) v[i] = 0.9 + (rand() - 0.5) * 0.1;
+  // soft blotches
+  for (let k = 0; k < 40; k++) {
+    const cx = rand() * size, cy = rand() * size, r = 10 + rand() * 30, f = 0.94 + rand() * 0.1;
+    for (let y = -r; y < r; y++) for (let x = -r; x < r; x++) {
+      const d = Math.hypot(x, y) / r;
+      if (d >= 1) continue;
+      const i = (((cy + y) | 0) & (size - 1)) * size + (((cx + x) | 0) & (size - 1));
+      v[i] *= 1 + (f - 1) * (1 - d * d);
+    }
+  }
+  // short blades, light and dark, leaning a little
+  for (let k = 0; k < 5000; k++) {
+    const x0 = rand() * size, y0 = rand() * size, len = 3 + rand() * 6, lean = (rand() - 0.5) * 0.8;
+    const shade = rand() < 0.5 ? 0.78 : 1.04;
+    for (let t = 0; t < len; t++) {
+      const i = (((y0 - t) | 0) & (size - 1)) * size + (((x0 + lean * t) | 0) & (size - 1));
+      v[i] += (shade - v[i]) * 0.55;
+    }
+  }
+  for (let i = 0; i < v.length; i++) {
+    const b = Math.min(255, v[i] * 255);
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = b;
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  tex.colorSpace = THREE.NoColorSpace;
+  return tex;
 }
 
 /** A top-down painted map of the world, from the terrain's own colours with hill shading. */
