@@ -201,10 +201,11 @@ function boot() {
   // title camera slowly circles Highcrown
   let orbit = 0;
   const focus = { x: 0, y: 0, z: 0 };
-  let last = performance.now();
+  // RAF timestamps can precede the end of scene setup on a slow first frame.
+  let last: number | undefined;
   let zoneName = '';
   const frame = (now: number) => {
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const dt = Math.min(0.1, (now - (last ?? now)) / 1000);
     last = now;
     controls.update(dt);
     world.step(dt);

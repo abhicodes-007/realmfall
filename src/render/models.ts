@@ -52,6 +52,7 @@ export interface Rig {
   castT: number;
   casting: string | null;
   dieT: number;
+  updatePose?: (dt: number, moved: number, dead: boolean, swingT: number) => void;
   bow?: boolean;
   orbit?: THREE.Object3D;
   cape?: THREE.Object3D;
@@ -384,6 +385,11 @@ export function schoolColor(s: string) {
 
 /** Advances a rig's animation. `moved` is metres moved this frame. */
 export function animate(r: Rig, e: Entity, dt: number, moved: number, now: number) {
+  if (r.updatePose) {
+    r.updatePose(dt, moved, e.dead, r.swingT);
+    r.swingT += dt;
+    return;
+  }
   if (r.kind === 'none') return;
   if (e.dead) {
     if (r.dieT < 0) r.dieT = 0;

@@ -1,6 +1,6 @@
 # Realmfall
 
-A single-player realm-war RPG in 3D, in the browser. Pick one of three realms, level a hero in its homeland, then go out to the frontier, where the realms' AI warbands fight over seven keeps whether you're there or not. Everything (terrain, trees, castles, people, monsters, icons, sound) is generated in code with [Three.js](https://threejs.org); there are no asset files.
+A single-player realm-war RPG in 3D, in the browser. Pick one of three realms, level a hero in its homeland, then go out to the frontier, where the realms' AI warbands fight over seven keeps whether you're there or not. Three.js renders a procedural world with an original animated GLB for wolves.
 
 ## Play
 
@@ -75,3 +75,5 @@ On a machine where Playwright's own browser isn't installed, point `PW_CHROMIUM`
 | `src/ui/` | DOM HUD, windows, title screen, controls, canvas-drawn icons, synthesized sound, saves |
 
 The simulation runs at a fixed 20 ticks a second, and `World.run(seconds)` runs it as fast as it can, which is how the tests play out the war.
+
+Open `art/timber-wolf.blend` to edit the wolf in Blender. To recreate the Blender scene and its GLB from the original mesh, coat and animation definitions, run `blender -b --factory-startup -P art/wolf.py` with Blender 4.3. The game loads the exported GLB from `src/assets/`.
