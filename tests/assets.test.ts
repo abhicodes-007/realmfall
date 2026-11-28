@@ -43,6 +43,7 @@ describe('creature models', () => {
   it('every model in src/assets is built by a script in art/ and stays small', () => {
     const built = Object.entries(scripts).map(([path, source]) => source.match(/'src\/assets\/([\w-]+\.glb)'/)?.[1] ?? `${fileOf(path)} builds nothing`);
     expect(Object.keys(models).map(fileOf).sort()).toEqual(built.sort());
-    for (const file of built) expect(gltf(file).size).toBeLessThan(400_000);
+    // The hero is one model on screen and carries every class's gear; creatures come in packs.
+    for (const file of built) expect(gltf(file).size, file).toBeLessThan(file === 'hero.glb' ? 1_500_000 : 400_000);
   });
 });

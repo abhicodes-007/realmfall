@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.10.1',
+    date: '2026-11-28',
+    title: 'A finer hero',
+    notes: [
+      'Your hero has been re-sculpted with smooth, rounded shapes instead of blocks: a face with eyes, brows, a nose and a mouth, hair in locks, fists with fingers, and a chest, shoulders, arms and calves with some shape to them.',
+      'Armour has more to it: domed shoulder plates, a collar, leather bracers, knee guards, a belt with a pouch and a hemmed tabard. Cloaks, robes and hoods hang in folds, and cloth, leather and metal have a grain to them. Some heroes now wear a beard.',
+    ],
+  },
+  {
     version: '0.10.0',
     date: '2026-11-28',
     title: 'A new look for your hero',
