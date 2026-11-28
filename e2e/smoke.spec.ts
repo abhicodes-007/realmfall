@@ -9,7 +9,7 @@ test('create a hero, talk to the porter and reach the frontier', async ({ page }
   await page.locator('.cls[data-c="yeoman"]').click();
   await page.locator('#title input').fill('Smoketest');
   await page.locator('[data-go]').click();
-  await expect(page.locator('#pframe .nm')).toHaveText('Smoketest', { timeout: 20_000 });
+  await expect(page.locator('#pframe .nm')).toHaveText('Smoketest', { timeout: 60_000 });
   await page.screenshot({ path: 'test-results/town.png' });
 
   // walk up to the porter and travel

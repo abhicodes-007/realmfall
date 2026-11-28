@@ -5,6 +5,8 @@ declare const process: { env: Record<string, string | undefined> };
 export default defineConfig({
   testDir: 'e2e',
   timeout: 120_000,
+  // Each spec renders WebGL in software; running them side by side starves them of CPU and times out.
+  workers: 1,
   use: { baseURL: 'http://localhost:5182', launchOptions: { executablePath: process.env.PW_CHROMIUM || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } },
   webServer: { command: 'npx vite --port 5182 --strictPort', url: 'http://localhost:5182', reuseExistingServer: true },
   projects: [{ name: 'desktop', use: { browserName: 'chromium', viewport: { width: 1280, height: 800 } } }],
