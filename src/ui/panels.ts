@@ -585,7 +585,7 @@ export class Panels {
     el.querySelector('.body')!.innerHTML = `
       <div class="cols"><div>
       <h4>Moving</h4>
-      <p><b>W / S</b> forward and back · <b>A / D</b> strafe · <b>Q / E</b> turn · <b>Space</b> jump · <b>X</b> sprint on/off (or hold <b>Shift</b>) · <b>R</b> auto-run<br>
+      <p><b>W / S</b> forward and back · <b>A / D</b> strafe · <b>Q / E</b> turn · <b>Space</b> face your target · <b>J</b> jump · <b>X</b> sprint on/off (or hold <b>Shift</b>) · <b>Num Lock</b> or <b>R</b> auto-run<br>
       <b>Right-drag</b> turns you with the camera (Q/E then strafe) · <b>Left-drag</b> looks around · <b>Both buttons</b> run · <b>Wheel</b> zoom</p>
       <h4>Fighting</h4>
       <p><b>Click</b> to target · <b>Tab</b> nearest enemy · <b>Esc</b> clear target · <b>Z</b> or right-click an enemy to start attacking<br>

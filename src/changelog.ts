@@ -7,6 +7,16 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.8.1',
+    date: '2026-11-28',
+    title: 'Space to face',
+    notes: [
+      'Space now turns you to face your target and stops auto-run, like /face. Stop mid-kite, tap Space and start casting.',
+      'Jump has moved to J.',
+      'Num Lock now toggles auto-run. R still works too, for keyboards without Num Lock.',
+    ],
+  },
+  {
     version: '0.8.0',
     date: '2026-11-28',
     title: 'The Captain’s warning',

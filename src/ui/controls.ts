@@ -61,12 +61,17 @@ export class Controls {
         e.preventDefault();
         return;
       }
+      if (e.code === 'Space') {
+        if (!e.repeat) this.faceTarget();
+        e.preventDefault();
+        return;
+      }
       if (e.code === 'KeyX' && !e.repeat) {
         this.sprintOn = !this.sprintOn;
         e.preventDefault();
         return;
       }
-      if (['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) {
+      if (['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyJ', 'ShiftLeft', 'ShiftRight'].includes(e.code)) {
         this.keys.add(e.code);
         if (e.code === 'KeyW' || e.code === 'KeyS' || e.code === 'ArrowUp' || e.code === 'ArrowDown') this.autorun = false;
         e.preventDefault();
@@ -74,6 +79,17 @@ export class Controls {
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => { this.keys.clear(); this.dragL = this.dragR = false; });
+  }
+
+  /** Space, as /face in DAoC: stop auto-running and turn to the target, camera and all. */
+  faceTarget() {
+    const p = this.w.player;
+    const t = this.w.get(p?.target);
+    this.autorun = false;
+    if (!p || p.dead || !t || t === p) return;
+    p.facing = Math.atan2(t.z - p.z, t.x - p.x);
+    this.yaw = p.facing;
+    this.follow = true;
   }
 
   private down(...codes: string[]) {
@@ -86,7 +102,7 @@ export class Controls {
     const p = w.player;
     const inp = w.input;
     inp.mx = inp.mz = 0;
-    inp.jump = this.down('Space');
+    inp.jump = this.down('KeyJ');
     if (this.sprintOn && p && p.endu <= 0) this.sprintOn = false;
     inp.sprint = this.sprintOn || this.down('ShiftLeft', 'ShiftRight');
     inp.face = null;

@@ -151,7 +151,7 @@ function boot() {
         case 'KeyM': panels.toggle('map'); return true;
         case 'F1': case 'KeyH': panels.toggle('help'); return true;
         case 'KeyZ': world.toggleAttack(); return true;
-        case 'KeyR': controls.autorun = !controls.autorun; return true;
+        case 'KeyR': case 'NumLock': controls.autorun = !controls.autorun; return true;
         case 'KeyT': if (ev.shiftKey) { p.target = p.id; return true; } return false;
       }
       return false;
