@@ -10,7 +10,7 @@ import { shade } from './palette';
 /** Bones the legs layer animates; every other bone belongs to the upper body. */
 const LOWER = /^(Hips|Thigh_|Shin_|Foot_)/;
 /** Gear meshes in the GLB, shown or hidden per hero. */
-export const GEAR = ['Robe', 'Hair', 'Helm', 'Crown', 'Hood', 'Hat', 'Cape', 'Sword', 'Dagger', 'Axe', 'Mace', 'Staff', 'Bow', 'Shield'] as const;
+export const GEAR = ['Robe', 'Hair', 'Beard', 'Helm', 'Crown', 'Hood', 'Hat', 'Cape', 'Sword', 'Dagger', 'Axe', 'Mace', 'Staff', 'Bow', 'Shield'] as const;
 
 function split(clip: THREE.AnimationClip, lower: boolean) {
   const tracks = clip.tracks.filter((t) => LOWER.test(t.name.split('.')[0]) === lower);
@@ -44,6 +44,10 @@ export function gearFor(e: Entity, L: Look): Set<string> {
   const head = { helm: 'Helm', hood: 'Hood', hat: 'Hat', crown: 'Crown', none: '' }[L.helm];
   if (head) on.add(head);
   if (L.helm === 'none' || L.helm === 'hat' || L.helm === 'crown') on.add('Hair');
+  // Some heroes wear a beard. It follows the name, so a hero keeps the same face.
+  let h = 0;
+  for (const ch of e.name) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  if ((h >>> 0) % 100 < 45) on.add('Beard');
   if (e.cls && CLASSES[e.cls].armor === 'cloth') on.add('Robe');
   return on;
 }
@@ -69,6 +73,7 @@ export function buildHero(e: Entity, asset: HeroAsset): Rig {
     if (!(node as THREE.Mesh).isMesh) return;
     const mesh = node as THREE.Mesh;
     mesh.castShadow = true;
+    mesh.receiveShadow = true;
     mesh.geometry.userData.shared = true;
     if ((GEAR as readonly string[]).includes(mesh.name) || (GEAR as readonly string[]).includes(mesh.parent?.name ?? '')) {
       mesh.visible = shown.has(mesh.name) || shown.has(mesh.parent?.name ?? '');
