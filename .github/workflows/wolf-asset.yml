@@ -39,7 +39,8 @@ jobs:
       - name: Rebuild the wolf
         run: |
           mkdir -p src/assets
-          rm -f src/assets/timber-wolf.glb
+          asset=src/assets/timber-wolf.glb
+          if [ -f "$asset" ]; then mv "$asset" "$RUNNER_TEMP/committed-wolf.glb"; fi
           blender -b --factory-startup --python-exit-code 1 -P art/wolf.py
 
       - name: Publish the rebuilt GLB
@@ -52,8 +53,7 @@ jobs:
 
       - name: Compare with the committed GLB
         run: |
-          asset=src/assets/timber-wolf.glb
-          if ! git show "HEAD:$asset" | cmp - "$asset"; then
+          if ! cmp "$RUNNER_TEMP/committed-wolf.glb" src/assets/timber-wolf.glb; then
             echo "::error::Download rebuilt-wolf from this run, replace src/assets/timber-wolf.glb, and commit it."
             exit 1
           fi
