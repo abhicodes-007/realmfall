@@ -7,6 +7,16 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.10.0',
+    date: '2026-11-28',
+    title: 'A new look for your hero',
+    notes: [
+      'Your hero has a new, fully animated body: shaped armour in your realm’s colours with shoulder guards and a tabard, boots, a face, and hair under hats and crowns. Every class wears its own gear: plate and capes for tanks, robes with hats or hoods for casters, hoods for archers and stealthers, and the sword, axe, mace, dagger, staff, bow or shield your class fights with.',
+      'Your hero runs with a proper stride (and backs up with one), swings weapons overhead, raises both hands to cast, draws the bow to the cheek before loosing, and falls when slain. You can swing or cast while running.',
+      'Other heroes, soldiers and townsfolk keep their old look for now.',
+    ],
+  },
+  {
     version: '0.9.3',
     date: '2026-11-28',
     title: 'Browner boars',

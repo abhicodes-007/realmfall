@@ -64,7 +64,7 @@ function hashId(id: number, salt: number) {
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 }
 
-interface Look {
+export interface Look {
   body: string;
   trim: string;
   cape?: string;
@@ -77,7 +77,7 @@ interface Look {
   bare?: boolean;
 }
 
-function lookOf(e: Entity): Look {
+export function lookOf(e: Entity): Look {
   const skin = C.skin[Math.floor(hashId(e.id, 1) * C.skin.length)];
   const hair = C.hair[Math.floor(hashId(e.id, 2) * C.hair.length)];
   if (e.mob) {
@@ -388,6 +388,11 @@ export function animate(r: Rig, e: Entity, dt: number, moved: number, now: numbe
   if (r.updatePose) {
     r.updatePose(dt, moved, e.dead, r.swingT);
     r.swingT += dt;
+    if (r.casting) r.castT += dt;
+    if (r.glow) {
+      r.glow.visible = !!r.casting && !r.bow && !e.dead;
+      if (r.glow.visible) r.glow.scale.setScalar(0.8 + Math.sin(now * 12) * 0.2);
+    }
     return;
   }
   if (r.kind === 'none') return;

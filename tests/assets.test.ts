@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MOBS } from '../src/game/data';
 import { CREATURES } from '../src/render/creatures';
+import { GEAR } from '../src/render/hero';
 
 const models = import.meta.glob<string>('../src/assets/*.glb', { query: '?inline', import: 'default', eager: true });
 const scripts = import.meta.glob<string>('../art/*.py', { query: '?raw', import: 'default', eager: true });
@@ -28,6 +29,16 @@ describe('creature models', () => {
       expect(MOBS.some((m) => m.variant === variant)).toBe(true);
     });
   }
+
+  it('the hero has every clip and piece of gear the renderer uses', () => {
+    const { json } = gltf('hero.glb');
+    expect(json.animations.map((a: { name: string }) => a.name).sort()).toEqual(['Aim', 'Cast', 'Die', 'Idle', 'Run', 'Shoot', 'Swing']);
+    const nodes = json.nodes.map((n: { name: string }) => n.name);
+    for (const name of [...GEAR, 'Body', 'Hips', 'Hand_R', 'UpperArm_R']) expect(nodes).toContain(name);
+    const materials = json.materials.map((m: { name: string }) => m.name);
+    for (const name of ['Armor', 'ArmorDark', 'Trim', 'Skin', 'Hair', 'Hood', 'Hat', 'Cape', 'Gem']) expect(materials).toContain(name);
+    expect(json.skins).toHaveLength(1);
+  });
 
   it('every model in src/assets is built by a script in art/ and stays small', () => {
     const built = Object.entries(scripts).map(([path, source]) => source.match(/'src\/assets\/([\w-]+\.glb)'/)?.[1] ?? `${fileOf(path)} builds nothing`);

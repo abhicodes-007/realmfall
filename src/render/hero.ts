@@ -1,0 +1,161 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import heroUrl from '../assets/hero.glb?url';
+import { CLASSES, RUN_SPEED } from '../game/data';
+import type { Entity } from '../game/types';
+import { lookOf, type Look, type Rig } from './models';
+import { shade } from './palette';
+
+/** Bones the legs layer animates; every other bone belongs to the upper body. */
+const LOWER = /^(Hips|Thigh_|Shin_|Foot_)/;
+/** Gear meshes in the GLB, shown or hidden per hero. */
+export const GEAR = ['Robe', 'Hair', 'Helm', 'Crown', 'Hood', 'Hat', 'Cape', 'Sword', 'Dagger', 'Axe', 'Mace', 'Staff', 'Bow', 'Shield'] as const;
+
+function split(clip: THREE.AnimationClip, lower: boolean) {
+  const tracks = clip.tracks.filter((t) => LOWER.test(t.name.split('.')[0]) === lower);
+  return new THREE.AnimationClip(`${clip.name}${lower ? 'Lower' : 'Upper'}`, clip.duration, tracks);
+}
+
+export async function loadHero() {
+  const { scene, animations } = await new GLTFLoader().loadAsync(heroUrl);
+  const clip = (name: string) => {
+    const c = THREE.AnimationClip.findByName(animations, name);
+    if (!c) throw new Error(`Missing hero animation: ${name}`);
+    return c;
+  };
+  const idle = clip('Idle'), run = clip('Run');
+  return {
+    scene,
+    lower: { idle: split(idle, true), run: split(run, true) },
+    upper: { idle: split(idle, false), run: split(run, false), swing: clip('Swing'), cast: clip('Cast'), aim: clip('Aim'), shoot: clip('Shoot') },
+    die: clip('Die'),
+  };
+}
+export type HeroAsset = Awaited<ReturnType<typeof loadHero>>;
+
+/** Which gear a look shows: the weapon, shield, headgear (hair under hats and crowns), cape and a robe for cloth. */
+export function gearFor(e: Entity, L: Look): Set<string> {
+  const on = new Set<string>();
+  const weapon = { sword: 'Sword', axe: 'Axe', dagger: 'Dagger', bow: 'Bow', staff: 'Staff', mace: 'Mace', none: '' }[L.weapon];
+  if (weapon) on.add(weapon);
+  if (L.shield) on.add('Shield');
+  if (L.cape) on.add('Cape');
+  const head = { helm: 'Helm', hood: 'Hood', hat: 'Hat', crown: 'Crown', none: '' }[L.helm];
+  if (head) on.add(head);
+  if (L.helm === 'none' || L.helm === 'hat' || L.helm === 'crown') on.add('Hair');
+  if (e.cls && CLASSES[e.cls].armor === 'cloth') on.add('Robe');
+  return on;
+}
+
+/** Shine by armour type: plate gleams, chain less, leather and cloth not at all. */
+const FINISH = { plate: [0.3, 0.45], chain: [0.2, 0.6], leather: [0, 0.8], cloth: [0, 0.95] } as const;
+
+function dyes(L: Look): Record<string, string> {
+  return {
+    Armor: L.body, ArmorDark: shade(L.body, 0.6), Trim: L.trim, Skin: L.skin, Hair: L.hair,
+    Hood: shade(L.trim, 0.55), Hat: shade(L.trim, 0.5), Cape: shade(L.cape ?? L.trim, 0.8), Gem: L.trim,
+  };
+}
+
+export function buildHero(e: Entity, asset: HeroAsset): Rig {
+  const L = lookOf(e);
+  const body = clone(asset.scene) as THREE.Group;
+  const shown = gearFor(e, L);
+  const colours = dyes(L);
+  const [metalness, roughness] = FINISH[e.cls ? CLASSES[e.cls].armor : 'cloth'];
+  const dyed = new Map<string, THREE.MeshStandardMaterial>();
+  body.traverse((node) => {
+    if (!(node as THREE.Mesh).isMesh) return;
+    const mesh = node as THREE.Mesh;
+    mesh.castShadow = true;
+    mesh.geometry.userData.shared = true;
+    if ((GEAR as readonly string[]).includes(mesh.name) || (GEAR as readonly string[]).includes(mesh.parent?.name ?? '')) {
+      mesh.visible = shown.has(mesh.name) || shown.has(mesh.parent?.name ?? '');
+    }
+    const recolour = (m: THREE.Material) => {
+      const std = m as THREE.MeshStandardMaterial;
+      const colour = colours[std.name];
+      if (!colour) return std;
+      let out = dyed.get(std.name);
+      if (!out) {
+        out = std.clone();
+        out.color.set(colour);
+        if (std.name === 'Armor' || std.name === 'ArmorDark') { out.metalness = metalness; out.roughness = roughness; }
+        if (std.name === 'Gem') out.emissive.set(colour).multiplyScalar(0.8);
+        dyed.set(std.name, out);
+      }
+      return out;
+    };
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(recolour) : recolour(mesh.material);
+  });
+
+  const mixer = new THREE.AnimationMixer(body);
+  const act = (c: THREE.AnimationClip, once = false) => {
+    const a = mixer.clipAction(c);
+    if (once) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+    return a;
+  };
+  const lower = { idle: act(asset.lower.idle), run: act(asset.lower.run) };
+  const upper = {
+    idle: act(asset.upper.idle), run: act(asset.upper.run), swing: act(asset.upper.swing, true),
+    cast: act(asset.upper.cast), aim: act(asset.upper.aim), shoot: act(asset.upper.shoot, true),
+  };
+  const die = act(asset.die, true);
+  let legs = lower.idle, arms = upper.idle, dying = false;
+  legs.play();
+  arms.play();
+  const fade = (from: THREE.AnimationAction, to: THREE.AnimationAction, t: number, restart = false) => {
+    if (from === to && !restart) return to;
+    to.reset().play();
+    if (from !== to) to.crossFadeFrom(from, t, false);
+    return to;
+  };
+
+  const root = new THREE.Group();
+  root.add(body);
+  root.scale.setScalar(e.scale);
+  let lastX = e.x, lastZ = e.z, lastSwing = 9;
+
+  const rig: Rig = {
+    root, body, legs: [], arms: [], height: 2.05 * e.scale, kind: 'humanoid', phase: 0,
+    swingT: 9, castT: 0, casting: null, dieT: -1, bow: L.weapon === 'bow', cape: undefined,
+    updatePose(dt, moved, dead, swingT) {
+      // Running backwards plays the stride in reverse.
+      const dx = e.x - lastX, dz = e.z - lastZ;
+      lastX = e.x; lastZ = e.z;
+      const back = dx * Math.cos(e.facing) + dz * Math.sin(e.facing) < -0.001;
+      const speed = moved / Math.max(dt, 1e-3) / e.scale;
+      if (dead) {
+        if (!dying) {
+          dying = true;
+          die.reset().play();
+          legs.fadeOut(0.1);
+          arms.fadeOut(0.1);
+        }
+        mixer.update(dt);
+        return;
+      }
+      if (dying) {
+        dying = false;
+        die.stop();
+        legs = fade(legs, lower.idle, 0.01, true);
+        arms = fade(arms, upper.idle, 0.01, true);
+      }
+      const running = speed > 0.5;
+      legs = fade(legs, running ? lower.run : lower.idle, 0.15);
+      const stride = THREE.MathUtils.clamp(speed / RUN_SPEED, 0.5, 1.6) * (back ? -1 : 1);
+      lower.run.timeScale = upper.run.timeScale = stride;
+
+      const swung = swingT < lastSwing;
+      lastSwing = swingT;
+      let next: THREE.AnimationAction;
+      if (rig.casting) next = rig.bow ? upper.aim : upper.cast;
+      else if (swingT < (rig.bow ? upper.shoot : upper.swing).getClip().duration) next = rig.bow ? upper.shoot : upper.swing;
+      else next = running ? upper.run : upper.idle;
+      arms = fade(arms, next, next === upper.swing || next === upper.shoot ? 0.05 : 0.15, swung && (next === upper.swing || next === upper.shoot));
+      mixer.update(dt);
+    },
+  };
+  return rig;
+}
