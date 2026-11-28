@@ -8,7 +8,7 @@ import { buildProps } from './props';
 import { buildStructures, ownerColor, type KeepView } from './structures';
 import { buildDungeons, THEMES } from './dungeons';
 import { dungeonAt } from '../game/dungeon';
-import { buildWolf, loadWolf, type WolfAsset } from './wolf';
+import { CREATURES, buildCreature, loadCreature, type CreatureAsset } from './creatures';
 import { buildRig, animate, attachGlow, schoolColor, type Rig } from './models';
 
 export interface PlateInfo { text: string; sub?: string; color: string; show: boolean }
@@ -46,7 +46,7 @@ export class Renderer {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   private w: World;
-  private wolf?: WolfAsset;
+  private creatures = new Map<string, CreatureAsset>();
   private views = new Map<number, View>();
   private sun = new THREE.DirectionalLight('#fff3dc', 2.2);
   private hemi = new THREE.HemisphereLight('#bcd6ff', '#5a5040', 1.1);
@@ -68,11 +68,13 @@ export class Renderer {
 
   constructor(canvas: HTMLCanvasElement, w: World) {
     this.w = w;
-    // Keep the procedural wolf playable during loading and on a failed download.
-    loadWolf().then(asset => {
-      this.wolf = asset;
-      for (const [id, view] of this.views) if (view.e.mob?.variant === 'wolf') this.drop(id);
-    }).catch(error => console.warn('Using the procedural wolf:', error));
+    // Keep the procedural creatures playable during loading and on a failed download.
+    for (const variant of Object.keys(CREATURES)) {
+      loadCreature(variant).then(asset => {
+        this.creatures.set(variant, asset);
+        for (const [id, view] of this.views) if (view.e.mob?.variant === variant) this.drop(id);
+      }).catch(error => console.warn(`Using the procedural ${variant}:`, error));
+    }
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
@@ -383,7 +385,8 @@ export class Renderer {
       seen.add(e.id);
       let v = this.views.get(e.id);
       if (!v) {
-        const rig = this.wolf && e.mob?.variant === 'wolf' ? buildWolf(e, this.wolf) : buildRig(e);
+        const asset = e.mob?.variant ? this.creatures.get(e.mob.variant) : undefined;
+        const rig = asset ? buildCreature(e, asset) : buildRig(e);
         v = { e, rig, pos: new THREE.Vector3(e.x, e.y, e.z), facing: e.facing };
         this.views.set(e.id, v);
         this.scene.add(rig.root);
