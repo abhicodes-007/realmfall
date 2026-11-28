@@ -59,6 +59,8 @@ export interface Entity {
   cls?: ClassId;
   mob?: MobDef;
   named?: boolean;
+  /** Mission troops: killing them pays nothing, or a retried mission could be farmed. */
+  noReward?: boolean;
   role?: NpcRole;
   hpMul: number;
   dmgMul: number;

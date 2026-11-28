@@ -58,4 +58,32 @@ describe('the Captain’s warning', () => {
     expect(next.beacon.prompt()).toMatch(/warning/);
     expect(next.char!.rp).toBe(0);
   });
+
+  it('pays nothing for the scouts, so failing and retrying cannot be farmed', () => {
+    const w = new World(7, { headless: true, populate: false });
+    const ch = World.newChar('Recruit', 0, 'warden');
+    const p = w.spawnPlayer(ch);
+    w.beacon.accept(null);
+    for (let i = 0; i < 3; i++) {
+      Object.assign(p, watchpost(0));
+      w.beacon.interact();
+      for (const s of w.list.filter(e => e.name.endsWith(' scout') && !e.dead)) {
+        s.dmgBy.set(p.id, s.maxHp);
+        w.kill(s, p);
+      }
+      p.x += 60;
+      w.run(1.1);
+    }
+    expect([ch.rp, ch.xp, ch.copper, ch.kills]).toEqual([0, 0, 150, 0]);
+  });
+
+  it('keeps monster camps away from every watchpost', () => {
+    for (const seed of [1, 7, 42]) {
+      const w = new World(seed, { headless: true });
+      for (const realm of REALMS) {
+        const near = w.list.filter(e => e.kind === 'mob' && Math.hypot(e.x - watchpost(realm).x, e.z - watchpost(realm).z) < 45);
+        expect(near.map(e => e.name)).toEqual([]);
+      }
+    }
+  });
 });

@@ -2,6 +2,7 @@
 import { REALM_DEFS, siteById, FRONTIER_R, WORLD_R, GATE_R, homeLevel, roadDist } from './geo';
 import { MOBS, NAMED, ALL_ROLES, classFor, realmName, type MobDef } from './data';
 import { Rng } from './rng';
+import { watchpost } from './beacon';
 import type { World } from './world';
 import type { NpcRole } from './types';
 
@@ -36,6 +37,8 @@ export function populate(w: World) {
 
     // monster camps
     const camps: { x: number; z: number }[] = [];
+    // keep camps off the watchpost, where a new hero fights the Captain's warning
+    const post = watchpost(r.id);
     let tries = 0;
     while (camps.length < 78 && tries++ < 6000) {
       const a = r.angle + rng.range(-1.0, 1.0);
@@ -45,6 +48,7 @@ export function populate(w: World) {
       if (w.geo.height(x, z) < 0.6) continue;
       const dt = Math.hypot(x - town.x, z - town.z);
       if (dt < 85) continue;
+      if (Math.hypot(x - post.x, z - post.z) < 60) continue;
       if (Math.hypot(x - gate.x, z - gate.z) < 80) continue;
       if (Math.abs(Math.hypot(x, z) - GATE_R) < 40 && dt > 300) continue;
       if (roadDist(x, z) < 10) continue;

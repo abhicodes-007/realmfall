@@ -1290,7 +1290,7 @@ export class World {
     if (d.mob?.explodes) this.burst(d);
     if (d.mob?.rises && !d.rose) this.rising.push({ id: d.id, at: this.t + 3 });
     if (d.rank === 'boss' && p) this.log(`${d.name} is defeated!`, 'realm');
-    if (p && !p.dead && !d.rose) this.reward(d, a);
+    if (p && !p.dead && !d.rose && !d.noReward) this.reward(d, a);
   }
 
   /** Wisps and the like burst when they die, hurting everything hostile near them. */

@@ -44,6 +44,7 @@ export class BeaconMission {
     const post = watchpost(this.w.char!.realm);
     const e = this.w.makeCombatant('guard', classFor(realm, role), realm, 1, x, z, name, hp);
     e.ai.post = { ...post, facing: siteById(`town${realm}`).facing };
+    e.noReward = true;
     this.troops.push(this.w.add(e));
     return e;
   }
