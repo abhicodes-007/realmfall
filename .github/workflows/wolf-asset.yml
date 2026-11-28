@@ -28,7 +28,9 @@ jobs:
           BLENDER_VERSION: 4.3.2+dfsg-2
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git "blender=$BLENDER_VERSION" "blender-data=$BLENDER_VERSION"
+          # Debian packages NumPy separately from Blender's glTF exporter.
+          apt-get install -y --no-install-recommends ca-certificates git python3-numpy \
+            "blender=$BLENDER_VERSION" "blender-data=$BLENDER_VERSION"
 
       - uses: actions/checkout@v7
         with:
