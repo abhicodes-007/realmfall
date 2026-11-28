@@ -1,6 +1,6 @@
 # Realmfall
 
-A single-player realm-war RPG in 3D, in the browser. Pick one of three realms, level a hero in its homeland, then go out to the frontier, where the realms' AI warbands fight over seven keeps whether you're there or not. Everything (terrain, trees, castles, people, monsters, icons, sound) is generated in code with [Three.js](https://threejs.org); there are no asset files.
+A single-player realm-war RPG in 3D, in the browser. Pick one of three realms, level a hero in its homeland, then go out to the frontier, where the realms' AI warbands fight over seven keeps whether you're there or not. Three.js renders a procedural world with an original animated GLB for wolves.
 
 ## Play
 
@@ -75,3 +75,15 @@ On a machine where Playwright's own browser isn't installed, point `PW_CHROMIUM`
 | `src/ui/` | DOM HUD, windows, title screen, controls, canvas-drawn icons, synthesized sound, saves |
 
 The simulation runs at a fixed 20 ticks a second, and `World.run(seconds)` runs it as fast as it can, which is how the tests play out the war.
+
+### Wolf artwork
+
+Edit `art/wolf.py` to change the wolf's mesh, coat, rig or animations. From the repository root, export the game asset with Blender 4.3.2.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P art/wolf.py
+```
+
+Commit the script and its updated `src/assets/timber-wolf.glb` together. The game and its ordinary builds use the checked-in GLB. The wolf CI check uses Debian 13’s `4.3.2+dfsg-2` Blender package to compare a fresh export with the committed file byte for byte.
+
+If Blender 4.3.2 is unavailable locally, push the script change to your PR. In the **Check wolf asset** run for that commit, download the **rebuilt-wolf** artifact. Extract its `timber-wolf.glb` into `src/assets/` and commit it. CI publishes the file before comparing it, so a run that reports a mismatch still provides the exact export.

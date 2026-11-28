@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.9.1',
+    date: '2026-11-28',
+    title: 'Wolves of the realms',
+    notes: [
+      'Wolves now have pointed ears, a thick winter ruff and a brush tail. Watch their paws as they trot and their jaws as they lunge for a bite. Young, grey, rime and dire wolves each wear their own coat.',
+    ],
+  },
+  {
     version: '0.9.0',
     date: '2026-11-28',
     title: 'The Cinder Vault',

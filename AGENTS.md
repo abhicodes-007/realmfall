@@ -14,7 +14,7 @@ Every change a player can notice is a release. Docs, tests and refactors are not
 ## Rules the code relies on
 
 - `src/game/` is the simulation and must not touch the DOM. Randomness goes through a seeded `Rng` (`src/game/rng.ts`), never `Math.random`, so `?seed=` and the tests stay reproducible. (`src/render/` and `src/ui/` may use `Math.random` for cosmetic things.)
-- There are no image or audio files: all art and sound are drawn or synthesized in code.
+- Document the editable source for each art asset. For the wolf, edit `art/wolf.py`, run the Blender command under **Wolf artwork** in the README, and commit the resulting `src/assets/timber-wolf.glb`. CI verifies that the export matches the script.
 - Heroes are saved in localStorage under `realmfall.chars` (`src/ui/save.ts`). Renaming the key loses players' heroes. If you change the shape of `CharSave`, bump `SAVE_VERSION` in `src/game/world.ts` and migrate old saves in `loadChars`.
 - The simulation runs at a fixed 20 ticks a second (`World.tick`). `World.run(seconds)` runs it as fast as it can; tests use it to play out the war.
 
