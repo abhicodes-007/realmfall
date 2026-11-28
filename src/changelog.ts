@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.9.4',
+    date: '2026-11-28',
+    title: 'Smoother wolf strides',
+    notes: [
+      'Removed a brief hitch at the seam of the wolf trot and idle loops, and at the start of their bite and fall.',
+    ],
+  },
+  {
     version: '0.9.3',
     date: '2026-11-28',
     title: 'Browner boars',
