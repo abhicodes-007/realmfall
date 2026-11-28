@@ -12,6 +12,7 @@ import { classDerived, mobDerived } from './stats';
 import { makeItem, potion, starterKit, SLOTS, shopPrice, type Item } from './items';
 import type { Entity, Effect, GameEvent, LogKind, CharSave, Team, Kind, NpcRole, Task } from './types';
 import { thinkMob, thinkCombatant } from './ai';
+import { BeaconMission } from './beacon';
 import { War, type KeepState } from './war';
 import { populate } from './spawn';
 import { clamp } from './noise';
@@ -20,7 +21,7 @@ import { raValue, raActives, raFree, raBlocked, raCost, raRespecCost, RA_BY_ID, 
 import { LINES, BUILDS, autoSpec, baseSpecs, knownAbilities, lineOf, passiveFrac, freePoints, pointsForLevel, respecCost } from './specs';
 
 /** 2: specialization lines (`specs`). 3: a class for each realm (`cls`). 4: realm abilities (`ras`). 5: companions (`party`). */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 /** A dungeon's door outside, or the way out inside. */
 export interface Portal { portal: 'enter' | 'leave'; dungeon: DungeonDef; x: number; z: number }
 export type Interactable = Entity | KeepState | Portal;
@@ -71,6 +72,7 @@ export class World {
   segments: Segment[] = [];
   circles: Circle[] = [];
   houses: { x: number; z: number; w: number; d: number; rot: number; realm: RealmId }[] = [];
+  beacon = new BeaconMission(this);
   war: War;
   keeps: KeepState[] = [];
   /** where each realm's dungeon opens in its home region */
@@ -291,11 +293,12 @@ export class World {
       name, realm, cls, level: 1, xp: 0, copper: 150, rp: 0, specs, ras: {}, party: [],
       equip: starterKit(rng, cls), bag: [], potions: { health: 3, power: CLASSES[cls].powerStat ? 2 : 0 },
       hotbar, x: town.x + Math.cos(town.facing) * 8, z: town.z + Math.sin(town.facing) * 8,
-      kills: 0, realmKills: 0, deaths: 0, task: null, created: Date.now(), played: 0,
+      kills: 0, realmKills: 0, deaths: 0, task: null, beacon: 'available', created: Date.now(), played: 0,
     };
   }
 
   spawnPlayer(char: CharSave) {
+    this.beacon.clear();
     this.char = char;
     const e = this.baseEntity('player', char.name, char.realm, char.level, char.x, char.z);
     e.cls = char.cls;
@@ -489,6 +492,7 @@ export class World {
     }
     this.war.everySecond();
     this.reviveCompanions();
+    this.beacon.update();
     if (this.char && this.player) {
       this.char.played += 1;
       this.char.x = this.player.x;
@@ -1286,7 +1290,7 @@ export class World {
     if (d.mob?.explodes) this.burst(d);
     if (d.mob?.rises && !d.rose) this.rising.push({ id: d.id, at: this.t + 3 });
     if (d.rank === 'boss' && p) this.log(`${d.name} is defeated!`, 'realm');
-    if (p && !p.dead && !d.rose) this.reward(d, a);
+    if (p && !p.dead && !d.rose && !d.noReward) this.reward(d, a);
   }
 
   /** Wisps and the like burst when they die, hurting everything hostile near them. */
@@ -1792,10 +1796,9 @@ export class World {
     return 40 + level * level * 3;
   }
 
-  hire(role: Role): string | null {
+  hire(role: Role, cost = World.hireCost(this.char!.level)): string | null {
     const ch = this.char!;
     if (ch.party.length >= 3) return 'Your party is full: three companions at most.';
-    const cost = World.hireCost(ch.level);
     if (ch.copper < cost) return `Hiring costs ${moneyText(cost)}.`;
     ch.copper -= cost;
     const name = realmName(ch.realm, () => this.rng.next());

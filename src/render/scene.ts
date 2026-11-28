@@ -52,6 +52,7 @@ export class Renderer {
   private skyMat: THREE.ShaderMaterial;
   private water: THREE.Mesh;
   private keepViews: KeepView[] = [];
+  private beaconFires: THREE.Mesh[];
   private portals: THREE.Mesh[] = [];
   private ring: THREE.Mesh;
   private fx: Fx[] = [];
@@ -123,6 +124,7 @@ export class Renderer {
     this.scene.add(buildDungeons(w));
     this.keepViews = st.keepViews;
     this.portals = st.portals;
+    this.beaconFires = st.beaconFires;
 
     // drifting clouds
     const cloudGeo: THREE.BufferGeometry[] = [];
@@ -433,6 +435,9 @@ export class Renderer {
       kv.door.visible = !open;
       kv.rubble.visible = open;
       for (const b of kv.banners) if (b.userData.wave) b.rotation.x = Math.sin(now * 2 + i) * 0.15;
+    });
+    this.beaconFires.forEach((fire, realm) => {
+      fire.visible = w.char?.realm === realm && w.char.beacon === 'lit';
     });
     for (const pm of this.portals) pm.rotation.z += dt * 0.8;
     // effects

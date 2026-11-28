@@ -59,6 +59,7 @@ export function migrateChar(c: CharSave) {
   }
   if (c.version < 4) c.ras = {};
   if (c.version < 5) c.party = [];
+  if (c.version < 6) c.beacon = 'available';
   c.version = SAVE_VERSION;
 }
 

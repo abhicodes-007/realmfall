@@ -59,6 +59,8 @@ export interface Entity {
   cls?: ClassId;
   mob?: MobDef;
   named?: boolean;
+  /** Mission troops: killing them pays nothing, or a retried mission could be farmed. */
+  noReward?: boolean;
   role?: NpcRole;
   hpMul: number;
   dmgMul: number;
@@ -170,6 +172,7 @@ export interface CharSave {
   realmKills: number;
   deaths: number;
   task: Task | null;
+  beacon: 'available' | 'warning' | 'lit';
   created: number;
   played: number;
 }

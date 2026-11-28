@@ -346,7 +346,11 @@ export class Hud {
     // interaction prompt
     const it = w.interactable();
     const pr = $(this.root, '#prompt');
-    if (it) {
+    const beacon = w.beacon.prompt();
+    if (beacon) {
+      pr.style.display = 'block';
+      pr.innerHTML = `<b>F</b> ${beacon}`;
+    } else if (it) {
       pr.style.display = 'block';
       pr.innerHTML = 'portal' in it ? `<b>F</b> ${it.portal === 'enter' ? 'Enter' : 'Leave'} ${it.dungeon.name}` : 'kind' in it ? `<b>F</b> Talk to ${it.name}` : `<b>F</b> Travel from ${it.site.name}`;
     } else pr.style.display = 'none';
@@ -354,6 +358,8 @@ export class Hud {
     const tk = $(this.root, '#task');
     const band = w.war.ledBy(p);
     const bits: string[] = [];
+    const warning = w.beacon.tracker();
+    if (warning) bits.push(`<b>The Captain’s warning</b> ${warning}`);
     if (ch.task) bits.push(`<b>Task</b> Slay ${plural(ch.task.mobName)} in ${ch.task.zone}: ${ch.task.have}/${ch.task.need}${ch.task.have >= ch.task.need ? '<br><i>Return to the Taskmaster.</i>' : ''}`);
     if (band) {
       const alive = band.members.map((id) => w.get(id)).filter((e): e is Entity => !!e && !e.dead);

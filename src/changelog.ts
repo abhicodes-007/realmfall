@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.8.0',
+    date: '2026-11-28',
+    title: 'The Captain’s warning',
+    notes: [
+      'Speak to the Captain to carry a warning to your realm’s watchpost. Pick a companion or bring your own company. Keep the wounded runner alive, light the beacon and watch the reserves arrive.',
+    ],
+  },
+  {
     version: '0.7.0',
     date: '2026-11-28',
     title: 'Dungeons, companions and new monsters',
