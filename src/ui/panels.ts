@@ -490,7 +490,10 @@ export class Panels {
         return `<button class="opt" data-hire="${r}" ${ch.party.length >= 3 ? 'disabled' : ''}>Hire a ${c.name} <small class="muted">(${c.role})</small></button>`;
       }).join('');
       const party = ch.party.map((m, i) => `<div class="hireling"><span><b>${m.name}</b> the ${CLASSES[classFor(ch.realm, m.role)].name}</span><button data-dismiss="${i}">Dismiss</button></div>`).join('');
-      html = `<p>“Need blades at your back? Every one of mine is your level and goes where you go. ${moneyText(cost)} to sign one on, and they take a tenth of the coin you find.”</p>
+      const recruits = ch.party.length < 3 ? ALL_ROLES.map((role) =>
+        `<button class="opt" data-beacon="${role}">Take a ${CLASSES[classFor(ch.realm, role)].name} with me</button>`).join('') : '';
+      const mission = ch.beacon === 'available' ? `<h4>The Captain’s warning</h4><p>“Scouts are on the gate road. Carry my warning to the watchpost brazier and help the signal runner call our reserves. Choose a companion on my coin, or take your own company.”</p>${recruits}<button class="opt" data-beacon="">Carry the warning with my current company</button>` : '';
+      html = `${mission}<p>“Need blades at your back? Every one of mine is your level and goes where you go. ${moneyText(cost)} to sign one on, and they take a tenth of the coin you find.”</p>
         ${party ? `<h4>Your company</h4>${party}` : ''}
         ${ch.party.length < 3 ? `<h4>For hire (${3 - ch.party.length} more)</h4>${roles}` : '<p class="muted">Your company is full: three companions at most.</p>'}
         <p class="muted">A group wants a tank to hold the monsters, a healer, and damage. Companions follow you, fight what you fight, and get back up once a fight is over.</p>`;
@@ -543,6 +546,10 @@ export class Panels {
       const why = b.dataset.dungeon === 'enter' ? w.enterDungeon(t.dungeon.id) : w.leaveDungeon();
       if (why) w.log(why, 'error');
       else sfx.cast('energy');
+      this.close('dialog');
+    }));
+    body.querySelectorAll<HTMLButtonElement>('[data-beacon]').forEach((b) => b.addEventListener('click', () => {
+      w.beacon.accept((b.dataset.beacon || null) as Role | null);
       this.close('dialog');
     }));
     body.querySelectorAll<HTMLButtonElement>('[data-hire]').forEach((b) => b.addEventListener('click', () => {

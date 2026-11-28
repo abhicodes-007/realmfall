@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { watchpost } from '../game/beacon';
 import { REALM_DEFS, SITES, KEEP_HALF, type Site } from '../game/geo';
 import type { World } from '../game/world';
 import { mat, C } from './palette';
@@ -57,6 +58,17 @@ export function buildStructures(w: World) {
   const darkWood: THREE.BufferGeometry[] = [];
   const keepViews: KeepView[] = [];
   const lamps: THREE.BufferGeometry[] = [];
+  const beaconFires = REALM_DEFS.map((realm) => {
+    const { x, z } = watchpost(realm.id);
+    const y = w.geo.standY(x, z);
+    stone.push(place(new THREE.CylinderGeometry(1.1, 1.6, 3.8, 6), x, y + 1.9, z));
+    darkStone.push(place(new THREE.CylinderGeometry(2, 0.9, 1.1, 8), x, y + 4.2, z));
+    const fire = new THREE.Mesh(new THREE.ConeGeometry(1.35, 3.6, 7), mat('#ffac35', { emissive: '#ff6914' }));
+    fire.position.set(x, y + 6, z);
+    fire.visible = false;
+    group.add(fire);
+    return fire;
+  });
   const geo = w.geo;
   const H = KEEP_HALF;
 
@@ -245,7 +257,7 @@ export function buildStructures(w: World) {
   add(darkWood, mat('#4a3626'));
   if (lamps.length) group.add(new THREE.Mesh(merge(lamps), new THREE.MeshBasicMaterial({ color: '#ffd27a' })));
 
-  return { group, keepViews, portals };
+  return { group, keepViews, portals, beaconFires };
 }
 
 export function siteLabelPos(w: World, s: Site) {

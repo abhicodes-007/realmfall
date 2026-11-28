@@ -170,6 +170,7 @@ export interface CharSave {
   realmKills: number;
   deaths: number;
   task: Task | null;
+  beacon: 'available' | 'warning' | 'lit';
   created: number;
   played: number;
 }
