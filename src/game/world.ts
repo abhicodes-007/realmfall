@@ -16,7 +16,7 @@ import { BeaconMission } from './beacon';
 import { War, type KeepState } from './war';
 import { populate } from './spawn';
 import { clamp } from './noise';
-import { DUNGEONS, DUNGEON_X, dungeonAt, dungeonById, walkable, los as dungeonLos, route as dungeonRoute, startOf, type DungeonDef } from './dungeon';
+import { HOME_DUNGEONS, UNDERDEEP, DUNGEON_X, dungeonAt, dungeonById, walkable, los as dungeonLos, route as dungeonRoute, startOf, type DungeonDef } from './dungeon';
 import { raValue, raActives, raFree, raBlocked, raCost, raRespecCost, RA_BY_ID, type RaId } from './realm';
 import { LINES, BUILDS, autoSpec, baseSpecs, knownAbilities, lineOf, passiveFrac, freePoints, pointsForLevel, respecCost } from './specs';
 
@@ -76,9 +76,10 @@ export class World {
   war: War;
   keeps: KeepState[] = [];
   /** where each realm's dungeon opens in its home region */
-  entrances: { dungeon: DungeonDef; x: number; z: number; facing: number }[] = [];
+  entrances: { realm: RealmId; dungeon: DungeonDef; x: number; z: number; facing: number }[] = [];
   /** the dungeon whose monsters are spawned (one at a time: the player's) */
   instance: string | null = null;
+  private patrolAt: number | null = null;
   private rising: { id: number; at: number }[] = [];
   private grid = new Map<number, Entity[]>();
   private secondTimer = 0;
@@ -93,7 +94,11 @@ export class World {
     this.headless = !!opts.headless;
     this.war = new War(this);
     this.buildStatics();
-    this.entrances = DUNGEONS.map((d) => ({ dungeon: d, ...this.findEntrance(d.realm) }));
+    this.entrances = HOME_DUNGEONS.map((d) => ({ realm: d.realm, dungeon: d, ...this.findEntrance(d.realm) }));
+    for (const r of REALM_DEFS) {
+      const gate = siteById(`gate${r.id}`);
+      this.entrances.push({ realm: r.id, dungeon: UNDERDEEP, ...this.keepToWorld(gate, -5, 24), facing: gate.facing - Math.PI / 2 });
+    }
     if (opts.populate !== false) populate(this);
   }
 
@@ -315,9 +320,9 @@ export class World {
     // a hero saved inside a dungeon wakes at its door
     const dg = dungeonAt(e.x, e.z);
     if (dg) {
-      const en = this.entrances.find((x) => x.dungeon === dg)!;
-      e.x = en.x + Math.cos(en.facing) * 6;
-      e.z = en.z + Math.sin(en.facing) * 6;
+      const outside = this.outsideDungeon(dg);
+      e.x = outside.x;
+      e.z = outside.z;
     }
     char.party.forEach((_, i) => this.spawnCompanion(i));
     return e;
@@ -491,6 +496,7 @@ export class World {
       if (e.kind === 'mob' && e.ai.mode === 'return') e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.2);
     }
     this.war.everySecond();
+    if (this.patrolAt !== null && this.t >= this.patrolAt) this.sendVaultPatrol();
     this.reviveCompanions();
     this.beacon.update();
     if (this.char && this.player) {
@@ -1660,6 +1666,7 @@ export class World {
     const p = this.player!, ch = this.char!;
     if (!p.dead) return;
     const dest = this.bindPoint();
+    if (this.instance === UNDERDEEP.id) this.clearInstance();
     p.dead = false;
     p.hp = Math.round(p.maxHp * 0.6);
     p.power = Math.round(p.maxPower * 0.6);
@@ -1680,6 +1687,7 @@ export class World {
   bindPoint(): { x: number; z: number; name: string } {
     const p = this.player!, ch = this.char!;
     const dg = dungeonAt(p.x, p.z);
+    if (dg === UNDERDEEP) return this.outsideDungeon(dg);
     if (dg) return { ...startOf(dg), name: `the entrance of ${dg.name}` };
     if (Math.hypot(p.x, p.z) < FRONTIER_R + 30) {
       let best: { x: number; z: number; name: string } | null = null, bd = 1e9;
@@ -1742,12 +1750,66 @@ export class World {
     for (const e of this.list.slice()) if (e.dungeon === this.instance) this.remove(e);
     this.rising = this.rising.filter((r) => this.get(r.id));
     this.instance = null;
+    this.patrolAt = null;
+  }
+
+  private exitFor(d: DungeonDef) {
+    return this.entrances.find(en => en.dungeon === d && (d !== UNDERDEEP || en.realm === this.char!.realm))!;
+  }
+
+  private outsideDungeon(d: DungeonDef) {
+    const en = this.exitFor(d);
+    return { x: en.x + Math.cos(en.facing) * 6, z: en.z + Math.sin(en.facing) * 6, name: `the stair outside ${d.name}` };
+  }
+
+  get highcrownOwner(): Team {
+    return this.keeps.find(k => k.site.id === 'keepC')!.owner;
+  }
+
+  vaultAccessMessage() {
+    const owner = this.highcrownOwner;
+    return owner === -1 ? 'Highcrown is neutral. Capture it to open your realm’s stair.'
+      : `${REALM_DEFS[owner].name} holds Highcrown. Only its stair is open.`;
+  }
+
+  vaultEntryBlocked(): string | null {
+    const p = this.player;
+    if (!p || p.dead || dist(p, this.exitFor(UNDERDEEP)) >= 8) return 'Use the vault stair beside your own frontier gate.';
+    return this.highcrownOwner === p.realm ? null : this.vaultAccessMessage();
+  }
+
+  highcrownCaptured(owner: RealmId) {
+    if (this.instance !== UNDERDEEP.id || !this.player || !this.char) return;
+    const inside = this.list.some(e => e.dungeon === UNDERDEEP.id && e.kind === 'guard' && e.realm === owner && !e.dead);
+    this.patrolAt = inside ? null : this.t + 12;
+    const warning = owner === this.char.realm ? 'Your realm has opened the stair.' : 'Your stair has closed to new arrivals. You can still climb out.';
+    const patrol = inside ? 'Their patrol is still in the vault.' : `A ${REALM_DEFS[owner].adjective} patrol is descending in 12 seconds.`;
+    this.log(`${warning} ${patrol}`, 'realm');
+  }
+
+  private sendVaultPatrol() {
+    this.patrolAt = null;
+    const owner = this.highcrownOwner;
+    if (owner === -1 || this.instance !== UNDERDEEP.id || !this.player) return;
+    const boss = UNDERDEEP.spawns.find(s => s.kind === 'boss')!;
+    for (const [i, role] of (['tank', 'healer', 'archer'] as const).entries()) {
+      const e = this.makeCombatant('guard', classFor(owner, role), owner, 18, UNDERDEEP.ox + 8, UNDERDEEP.oz + (i - 1) * 2,
+        `${REALM_DEFS[owner].adjective} vault ${role === 'tank' ? 'captain' : role}`);
+      e.dungeon = UNDERDEEP.id;
+      e.ai.post = { x: boss.x - 5, z: boss.z + (i - 1) * 2, facing: 0 };
+      this.add(e);
+    }
+    this.log(`Boots echo on the stair. ${REALM_DEFS[owner].name} is sweeping toward the forge.`, 'realm');
   }
 
   enterDungeon(id: string): string | null {
     const p = this.player!, ch = this.char!;
     const d = dungeonById(id);
     if (!d) return 'There is no such place.';
+    if (d === UNDERDEEP) {
+      const blocked = this.vaultEntryBlocked();
+      if (blocked) return blocked;
+    }
     if (this.t - p.lastCombat < 8) return 'You can’t go in while in combat!';
     this.spawnInstance(d);
     const s = startOf(d);
@@ -1767,9 +1829,9 @@ export class World {
     const d = dungeonAt(p.x, p.z);
     if (!d) return null;
     if (this.t - p.lastCombat < 8) return 'You can’t leave while in combat!';
-    const e = this.entrances.find((x) => x.dungeon === d)!;
-    p.x = e.x + Math.cos(e.facing) * 6;
-    p.z = e.z + Math.sin(e.facing) * 6;
+    const outside = this.outsideDungeon(d);
+    p.x = outside.x;
+    p.z = outside.z;
     p.target = null;
     p.attacking = false;
     this.clearInstance();

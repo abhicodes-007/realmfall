@@ -8,7 +8,7 @@ import type { RealmId } from './geo';
 
 export interface Rect { x0: number; z0: number; x1: number; z1: number }
 
-export type Theme = 'crypt' | 'grove' | 'ice';
+export type Theme = 'crypt' | 'grove' | 'ice' | 'cinder';
 
 /** What waits in a room: a pack, a named mini-boss with escorts, or the boss. */
 export interface DungeonSpawn {
@@ -24,7 +24,7 @@ export interface DungeonSpawn {
 
 export interface DungeonDef {
   id: string;
-  realm: RealmId;
+  realm: RealmId | -1;
   name: string;
   theme: Theme;
   levels: [number, number];
@@ -66,7 +66,7 @@ interface Theme0 {
   boss: [string, string[]];
 }
 
-function build(id: string, realm: RealmId, name: string, theme: Theme, blurb: string, t: Theme0): DungeonDef {
+function build(id: string, realm: RealmId, name: string, theme: Theme, blurb: string, t: Theme0): DungeonDef & { realm: RealmId } {
   const ox = DUNGEON_X + realm * 600, oz = 0;
   const rects = PLAN.map((r) => ({ x0: r.x0 + ox, z0: r.z0 + oz, x1: r.x1 + ox, z1: r.z1 + oz }));
   const at = (x: number, z: number) => ({ x: x + ox, z: z + oz });
@@ -85,7 +85,7 @@ function build(id: string, realm: RealmId, name: string, theme: Theme, blurb: st
   return { id, realm, name, theme, levels: [13, 18], blurb, ox, oz, rects, spawns };
 }
 
-export const DUNGEONS: DungeonDef[] = [
+export const HOME_DUNGEONS = [
   build('barrowdeep', 0, 'Barrowdeep', 'crypt', 'An old king’s barrow under the downs, where the dead will not stay buried.', {
     pack: [['skeleton', 'skeleton', 'ghoul'], ['ghoul', 'ghoul', 'grave_caller'], ['skeleton', 'skeleton', 'skeleton'], ['ghoul', 'grave_caller', 'skeleton'], ['skeleton', 'ghoul', 'ghoul', 'grave_caller'], ['wight', 'skeleton', 'grave_caller']],
     mini: [['sexton_mord', 'Sexton Mord', ['skeleton', 'skeleton']], ['lady_ashgrave', 'Lady Ashgrave', ['ghoul']]],
@@ -103,6 +103,28 @@ export const DUNGEONS: DungeonDef[] = [
   }),
 ];
 
+// Three frontier stairs descend to one vault. The north reliquary is an optional detour.
+const vaultX = DUNGEON_X + 1800;
+export const UNDERDEEP: DungeonDef = {
+  id: 'cinder_vault', realm: -1, name: 'The Cinder Vault', theme: 'cinder', levels: [16, 20],
+  blurb: 'Beneath Highcrown, three stairs meet at a drowned forge. Its master still pays his tithe in enchanted steel.',
+  ox: vaultX, oz: 0,
+  rects: [
+    [-11, -10, 12, 10], [9, -4, 42, 4], [39, -14, 66, 14],
+    [49, -44, 56, -11], [37, -66, 69, -41],
+    [63, -4, 100, 4], [97, -18, 128, 18],
+    [109, 15, 117, 52], [94, 49, 134, 81],
+  ].map(([x0, z0, x1, z1]) => ({ x0: vaultX + x0, z0, x1: vaultX + x1, z1 })),
+  spawns: [
+    { kind: 'pack', x: vaultX + 52, z: 0, level: 16, mobs: ['skeleton', 'ghoul', 'grave_caller'] },
+    { kind: 'mini', x: vaultX + 53, z: -54, level: 18, boss: 'cinder_keeper', mobs: ['wight'] },
+    { kind: 'pack', x: vaultX + 109, z: -9, level: 18, mobs: ['wisp', 'skeleton'] },
+    { kind: 'mini', x: vaultX + 119, z: 11, level: 19, boss: 'ash_sentinel', mobs: [] },
+    { kind: 'boss', x: vaultX + 115, z: 68, level: 20, boss: 'forge_regent', mobs: [] },
+  ],
+};
+
+export const DUNGEONS: DungeonDef[] = [...HOME_DUNGEONS, UNDERDEEP];
 export const dungeonById = (id: string) => DUNGEONS.find((d) => d.id === id);
 
 /** The dungeon containing a point, if any. */
