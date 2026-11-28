@@ -421,6 +421,13 @@ export interface BossDef {
 }
 
 export const BOSSES: Record<string, BossDef> = {
+  cinder_keeper: { id: 'cinder_keeper', name: 'Keeper of Coals', mob: 'grave_caller', hpMul: 4, dmgMul: 0.9, scale: 1.4, abilities: ['shadow_bolt', 'dark_mend'], say: 'Leave my coals to burn.' },
+  ash_sentinel: { id: 'ash_sentinel', name: 'The Ash Sentinel', mob: 'wight', hpMul: 5, dmgMul: 0.85, scale: 1.5, abilities: ['rush', 'grave_cleave'], enrageAt: 0.25 },
+  forge_regent: {
+    id: 'forge_regent', name: 'The Forge Regent', mob: 'fallen', hpMul: 8, dmgMul: 0.7, scale: 1.8,
+    abilities: ['grave_cleave'], boss: true, enrageAt: 0.2, say: 'Three crowns above. One master below.',
+    summons: [{ at: 0.55, mob: 'wisp', n: 2, say: 'The furnace stirs!' }],
+  },
   sexton_mord: { id: 'sexton_mord', name: 'Sexton Mord', mob: 'grave_caller', scale: 1.3, hpMul: 5, dmgMul: 0.9, abilities: ['shadow_bolt', 'dark_mend'], summons: [{ at: 0.5, mob: 'skeleton', n: 2, say: 'Up, my children! Up!' }], say: 'More bones for the barrow.' },
   lady_ashgrave: { id: 'lady_ashgrave', name: 'Lady Ashgrave', mob: 'wight', scale: 1.4, hpMul: 6, dmgMul: 0.9, abilities: ['dread', 'grave_cleave'], enrageAt: 0.25, say: 'You walk on my husband’s grave.' },
   barrow_king: {

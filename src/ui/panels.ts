@@ -1,4 +1,5 @@
 /** Windows: character, backpack, abilities, war map, NPC dialogue, help and the game menu. */
+import { UNDERDEEP } from '../game/dungeon';
 import { World, moneyText, plural, dist, type Interactable } from '../game/world';
 import { ABILITIES, CLASSES, ALL_ROLES, classFor, type Role, STATS, STAT_NAMES, realmRank, RANK_TITLES, REALM_RANKS, xpToNext } from '../game/data';
 import { REALM_DEFS, WORLD_R, SITES, FRONTIER_R, ROADS } from '../game/geo';
@@ -79,11 +80,21 @@ export class Panels {
     return true;
   }
 
+  private updateVaultDoor() {
+    const t = this.dialogWith;
+    if (!t || !('portal' in t) || t.portal !== 'enter' || t.dungeon !== UNDERDEEP) return;
+    const el = this.els.get('dialog')!;
+    const blocked = this.w.vaultEntryBlocked();
+    el.querySelector('[data-vault-status]')!.textContent = blocked ?? 'Your realm holds Highcrown. If it falls, enemy patrols can follow you inside.';
+    el.querySelector<HTMLButtonElement>('[data-dungeon="enter"]')!.disabled = !!blocked;
+  }
+
   private tick = 0;
   update(dt: number) {
     this.tick += dt;
     if (this.tick < 0.5) return;
     this.tick = 0;
+    this.updateVaultDoor();
     for (const id of this.open) if (id === 'char' || id === 'map') this.refresh(id);
     if (this.open.has('abilities') && this.w.char && this.w.char.level !== this.shownLevel) this.refresh('abilities');
     if (this.open.has('realm') && this.w.char && realmLevel(this.w.char.rp).index !== this.shownRealm) this.refresh('realm');
@@ -362,7 +373,7 @@ export class Panels {
     // sites
     // dungeon doors in your own realm
     for (const en of w.entrances) {
-      if (en.dungeon.realm !== w.char!.realm) continue;
+      if (en.realm !== w.char!.realm) continue;
       const [x, y] = toS(en.x, en.z);
       g.fillStyle = '#1a1410';
       g.strokeStyle = '#e8cf8f';
@@ -446,7 +457,7 @@ export class Panels {
     const counts = [0, 0, 0];
     for (const kk of w.keeps) if (kk.owner !== -1) counts[kk.owner as number]++;
     const list = body.querySelector('.keeplist')!;
-    list.innerHTML = `<h4>Keeps held</h4>${REALM_DEFS.map((r) => `<div><span class="sw" style="background:${r.color}"></span>${r.name}: <b>${counts[r.id]}</b></div>`).join('')}
+    list.innerHTML = `<h4>The Cinder Vault</h4><p>${w.vaultAccessMessage()}</p><h4>Keeps held</h4>${REALM_DEFS.map((r) => `<div><span class="sw" style="background:${r.color}"></span>${r.name}: <b>${counts[r.id]}</b></div>`).join('')}
       <h4>Keeps</h4>${w.keeps.map((kk) => {
         const attacked = w.t - kk.lastAttacked < 15;
         const door = w.get(kk.doorId);
@@ -480,8 +491,9 @@ export class Panels {
     if ('portal' in t) {
       const d = t.dungeon;
       const n = ch.party.length;
+      const vault = d === UNDERDEEP && t.portal === 'enter';
       html = t.portal === 'enter'
-        ? `<p>${d.blurb}</p><p class="muted">Monsters of levels ${d.levels[0]}–${d.levels[1]}, two lieutenants and a boss. Built for a group of four: you have ${n ? `${n} companion${n > 1 ? 's' : ''}` : 'no companions'}${n < 3 ? ' (the Captain in town has more for hire)' : ''}. Every visit starts fresh.</p><button class="opt" data-dungeon="enter">Go in</button>`
+        ? `<p>${d.blurb}</p><p class="muted">Monsters of levels ${d.levels[0]}–${d.levels[1]}, two lieutenants and a boss. Built for a group of four: you have ${n ? `${n} companion${n > 1 ? 's' : ''}` : 'no companions'}${n < 3 ? ' (the Captain in town has more for hire)' : ''}. Every visit starts fresh.</p>${vault ? '<p data-vault-status></p>' : ''}<button class="opt" data-dungeon="enter">Go in</button>`
         : `<p>Daylight shows faintly up the stair.</p><p class="muted">Leaving resets ${d.name}: whatever you left alive will be waiting, and whatever you killed will be back.</p><button class="opt" data-dungeon="leave">Climb out</button>`;
     } else if ('kind' in t && t.role === 'captain') {
       const cost = World.hireCost(ch.level);
@@ -523,6 +535,7 @@ export class Panels {
       }
     }
     body.innerHTML = html;
+    this.updateVaultDoor();
     body.querySelectorAll<HTMLButtonElement>('[data-travel]').forEach((b) => b.addEventListener('click', () => {
       const o = w.travelOptions()[+b.dataset.travel!];
       if (o && w.teleport(o.x, o.z, o.name)) { this.close('dialog'); sfx.cast('energy'); }

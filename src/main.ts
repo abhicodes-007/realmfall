@@ -179,6 +179,7 @@ function boot() {
     if (!world.char) return;
     saveChar(world.dump());
     const p = world.player!;
+    world.clearInstance();
     world.remove(p);
     world.player = null;
     world.char = null;

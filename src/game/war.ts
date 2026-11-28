@@ -179,6 +179,7 @@ export class War {
     if (best === k.owner || best === -1) return;
     const from = k.owner;
     k.owner = best;
+    if (k.site.id === 'keepC') this.w.highcrownCaptured(best);
     k.capturedAt = this.w.t;
     k.attackers.clear();
     this.history.push({ t: this.w.t, keep: k.index, from, to: best });

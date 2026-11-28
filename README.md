@@ -52,6 +52,8 @@ URL options: `?seed=N` builds a different world (default 7), `?fps` shows the fr
 
 **The frontier.** Each realm sends warbands of six to nine soldiers out of its gate every minute or so. They pick a keep, gather outside it, batter down its gate and kill its lord to take it. A keep has a lord, a garrison that refills while it's quiet, and a gate that rebuilds itself; if a realm's keep is attacked, nearby warbands of that realm come to defend it. Keeps change hands on their own (a 20-minute headless run sees several captures). You can fight alongside your realm's warbands for realm points and realm rank, or talk to a soldier and **take command of the whole warband**: it follows you and attacks what you attack. Releasing in the frontier sends you to the nearest keep your realm holds, and the banner inside any keep your realm holds lets you travel between them.
 
+**The Cinder Vault (16–20).** Highcrown opens a stair beside the owning realm’s frontier gate. Each realm’s stair leads to the same forge. Take the side passage for the Keeper of Coals, or press on past the Ash Sentinel to the Forge Regent. If Highcrown changes hands inside a run, the new owners can send a three-person patrol after you. Your group can finish the fight or return to the entrance and climb out with its loot. Falling in the vault returns you to your own stair outside.
+
 Heroes save to the browser's local storage every ten seconds. The keeps don't: each visit starts the war fresh.
 
 ## Development

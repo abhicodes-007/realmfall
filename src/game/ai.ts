@@ -419,7 +419,8 @@ export function thinkCombatant(w: World, e: Entity, dt: number) {
   if (e.cls && CLASSES[e.cls].arch === 'healer' && !e.cast && w.t - e.lastCombat < 12 && healSomeone(w, e)) return;
 
   // Posts and leashes.
-  const anchor = e.ai.post ?? (e.kind === 'soldier' ? w.war.anchorOf(e) : null);
+  // A vault patrol meets enemies along its route, even far from its final post.
+  const anchor = e.dungeon && e.kind === 'guard' ? e : e.ai.post ?? (e.kind === 'soldier' ? w.war.anchorOf(e) : null);
   if (t && anchor) {
     const leash = e.kind === 'soldier' ? 70 : e.kind === 'lord' ? 30 : 48;
     if (Math.hypot(t.x - anchor.x, t.z - anchor.z) > leash) {

@@ -7,6 +7,7 @@ import { Rng } from '../game/rng';
 import { mat } from './palette';
 
 export const THEMES: Record<Theme, { floor: string; wall: string; trim: string; glow: string; ambient: string; fog: string; door: string; mound: string }> = {
+  cinder: { floor: '#59464b', wall: '#695660', trim: '#392f3b', glow: '#ff823e', ambient: '#ffdfc9', fog: '#24121b', door: '#766576', mound: '#51444a' },
   crypt: { floor: '#7a7468', wall: '#9a9384', trim: '#5a544a', glow: '#ffb25a', ambient: '#ffe2bc', fog: '#14100c', door: '#a39f95', mound: '#5f7a3a' },
   grove: { floor: '#5e5a38', wall: '#6e5638', trim: '#4e7a32', glow: '#a8f070', ambient: '#d8f0c0', fog: '#0a140a', door: '#6b5030', mound: '#3f6a2a' },
   ice: { floor: '#b8d0dc', wall: '#e0f0f8', trim: '#8ab0c8', glow: '#8fd6ff', ambient: '#e0f0ff', fog: '#0e1822', door: '#c8d8e0', mound: '#e8eef2' },
@@ -77,7 +78,7 @@ export function buildDungeons(w: World): THREE.Group {
         const side = rng.int(0, 3);
         const x = side < 2 ? r.x0 + 1 + rng.next() * (wd - 2) : side === 2 ? r.x0 + 0.6 : r.x1 - 0.6;
         const z = side >= 2 ? r.z0 + 1 + rng.next() * (dp - 2) : side === 0 ? r.z0 + 0.6 : r.z1 - 0.6;
-        if (d.theme === 'crypt') {
+        if (d.theme === 'crypt' || d.theme === 'cinder') {
           trim.push(box(0.15, 0.6, 0.15, x, DUNGEON_FLOOR + 2.3, z));
           glow.push(box(0.3, 0.35, 0.3, x, DUNGEON_FLOOR + 2.75, z));
         } else if (d.theme === 'grove') {

@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.9.0',
+    date: '2026-11-28',
+    title: 'The Cinder Vault',
+    notes: [
+      'Claim Highcrown to open the stair beside your frontier gate. All three stairs descend to the same forge, where the Keeper of Coals, the Ash Sentinel and the Forge Regent guard their spoils.',
+      'If Highcrown falls while you are below, you can still climb out. The new owners send a patrol down the stair and on toward the forge. Watch the war map before committing to the next room.',
+    ],
+  },
+  {
     version: '0.8.1',
     date: '2026-11-28',
     title: 'Space to face',

@@ -629,8 +629,9 @@ describe('dungeon bosses', () => {
   const attempt = (dungeon: number, seed: number, level: number, group: boolean) => {
     const d = DUNGEONS[dungeon];
     const w = new World(seed, { populate: false, headless: true });
-    const cls = classFor(d.realm, 'tank');
-    const ch = World.newChar('Bot', d.realm, cls, seed);
+    const realm = d.realm === -1 ? 0 : d.realm;
+    const cls = classFor(realm, 'tank');
+    const ch = World.newChar('Bot', realm, cls, seed);
     ch.level = level;
     ch.specs = autoSpec(cls, level, BUILDS[cls][0]);
     ch.copper = 1e6;
@@ -654,11 +655,11 @@ describe('dungeon bosses', () => {
     return boss.dead && !p.dead;
   };
 
-  it('a level 18 group of four beats each boss most of the time; a hero alone does not', () => {
+  it('a group of four at the recommended level beats each boss most of the time; a hero alone does not', () => {
     for (let d = 0; d < DUNGEONS.length; d++) {
-      const wins = [301, 302, 303].filter((seed) => attempt(d, seed, 18, true)).length;
+      const wins = [301, 302, 303].filter((seed) => attempt(d, seed, DUNGEONS[d].levels[1], true)).length;
       expect(wins, DUNGEONS[d].name).toBeGreaterThanOrEqual(2);
-      expect(attempt(d, 304, 18, false), `${DUNGEONS[d].name} solo`).toBe(false);
+      expect(attempt(d, 304, DUNGEONS[d].levels[1], false), `${DUNGEONS[d].name} solo`).toBe(false);
     }
   }, 120000);
 });
