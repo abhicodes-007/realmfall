@@ -484,7 +484,7 @@ export class Hud {
         img.style.visibility = 'hidden';
         cd.style.background = 'none';
         n.textContent = '';
-        s.classList.remove('dim', 'queued', 'active');
+        s.classList.remove('dim', 'queued', 'next', 'active');
         continue;
       }
       const ab = ABILITIES[id];
@@ -502,6 +502,7 @@ export class Hud {
       if (usable && (ab.target === 'enemy' || ab.target === 'enemyAoe') && (!tgt || !w.hostile(p, tgt))) usable = false;
       s.classList.toggle('dim', !usable);
       s.classList.toggle('queued', p.queuedStyle === id || p.cast?.ab === id);
+      s.classList.toggle('next', p.queuedCast === id);
       // highlight follow-up and reactive styles when they are open
       const open = ab.req && tgt && w.hostile(p, tgt) && !w.styleBlocked(p, tgt, ab);
       s.classList.toggle('active', !!open);

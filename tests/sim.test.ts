@@ -59,6 +59,36 @@ describe('combat', () => {
     expect(p.cast).not.toBeNull();
   });
 
+  it('a spell pressed while casting goes off as the cast ends; a hit drops it', () => {
+    const w = new World(3, { populate: false, headless: true });
+    const c = World.newChar('Bot', 0, 'wizard', 3);
+    c.level = 10;
+    c.specs = autoSpec('wizard', 10, BUILDS.wizard[0]);
+    c.x = 606; c.z = 350;
+    const p = w.spawnPlayer(c);
+    const m = w.makeMob(MOB_BY_ID.brigand, 10, 606, 330);
+    w.add(m);
+    p.target = m.id;
+    expect(w.useAbility(p, 'fire_bolt')).toBeNull();
+    const end = p.cast!.end;
+    expect(w.useAbility(p, 'frost_lance')).toBeNull();
+    expect(p.queuedCast).toBe('frost_lance');
+    expect(w.useAbility(p, 'fire_bolt')).toBeNull();
+    expect(p.queuedCast).toBe('fire_bolt'); // the last press wins
+    w.useAbility(p, 'fire_bolt');
+    expect(p.queuedCast).toBeNull(); // pressing it again takes it back
+    w.useAbility(p, 'fire_bolt');
+    while (w.t < end) w.tick(0.05);
+    expect(p.cast?.ab).toBe('fire_bolt');
+    expect(p.cast!.start).toBeLessThanOrEqual(end + 0.051); // on the same tick, no gap
+    expect(p.queuedCast).toBeNull();
+    w.useAbility(p, 'frost_lance');
+    expect(p.queuedCast).toBe('frost_lance');
+    w.damage(p, m, 5, 'melee', false, 'hit');
+    expect(p.cast).toBeNull();
+    expect(p.queuedCast).toBeNull();
+  });
+
   it('styles chain: Backhand only follows Slash', () => {
     const w = new World(4, { populate: false, headless: true });
     const c = World.newChar('Bot', 0, 'warden', 4);

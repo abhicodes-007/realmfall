@@ -112,6 +112,8 @@ em { color: #7dff9a; font-style: normal; }
 .slot .n { position: absolute; right: 3px; bottom: 1px; font-weight: 700; font-size: 13px; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 .slot.dim img { filter: grayscale(0.85) brightness(0.55); }
 .slot.queued { box-shadow: inset 0 0 0 2px #ffe58a, 0 0 10px #ffe58a; }
+.slot.next { animation: slot-next 0.8s ease-in-out infinite alternate; }
+@keyframes slot-next { from { box-shadow: inset 0 0 0 2px rgba(138, 200, 255, 0.4); } to { box-shadow: inset 0 0 0 2px #8ac8ff, 0 0 10px #8ac8ff; } }
 .slot.active:not(.dim) { box-shadow: inset 0 0 0 2px #7dff9a, 0 0 12px #7dff9a; }
 #xp { position: relative; width: 640px; max-width: 92vw; height: 16px; background: #0a0806; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 #xp i { position: absolute; left: 0; top: 0; height: 11px; background: linear-gradient(#9a7ad8, #5a3a9a); }
