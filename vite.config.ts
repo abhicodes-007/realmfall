@@ -5,6 +5,7 @@ export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   build: { chunkSizeWarningLimit: 1500 },
+  assetsInclude: ['**/*.glb'],
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',

@@ -1,6 +1,6 @@
 # Realmfall
 
-A single-player realm-war RPG in 3D, in the browser. Pick one of three realms, level a hero in its homeland, then go out to the frontier, where the realms' AI warbands fight over seven keeps whether you're there or not. Three.js renders a procedural world with an original animated GLB for wolves.
+A single-player realm-war RPG in 3D, in the browser. Pick one of three realms, level a hero in its homeland, then go out to the frontier, where the realms' AI warbands fight over seven keeps whether you're there or not. Three.js renders a procedural world with original animated GLB models for wolves and wild boars.
 
 ## Play
 
@@ -78,14 +78,14 @@ On a machine where Playwright's own browser isn't installed, point `PW_CHROMIUM`
 
 The simulation runs at a fixed 20 ticks a second, and `World.run(seconds)` runs it as fast as it can, which is how the tests play out the war.
 
-### Wolf artwork
+### Creature artwork
 
-Edit `art/wolf.py` to change the wolf's mesh, coat, rig or animations. From the repository root, export the game asset with Blender 4.3.2.
+Each sculpted creature has a Blender script in `art/` that builds its mesh, coat, rig and animations and exports one GLB into `src/assets/`: `art/wolf.py` makes `timber-wolf.glb` and `art/boar.py` makes `wild-boar.glb`. `src/render/creatures.ts` maps a monster's `variant` to its model; a creature without one, or whose model hasn't loaded, uses the block-built rig in `src/render/models.ts`. Edit the script, then export with Blender 4.3.2 from the repository root:
 
 ```sh
-blender -b --factory-startup --python-exit-code 1 -P art/wolf.py
+blender -b --factory-startup --python-exit-code 1 -P art/boar.py
 ```
 
-Commit the script and its updated `src/assets/timber-wolf.glb` together. The game and its ordinary builds use the checked-in GLB. The wolf CI check uses Debian 13’s `4.3.2+dfsg-2` Blender package to compare a fresh export with the committed file byte for byte.
+Commit the script and its updated GLB together. The game and its ordinary builds use the checked-in GLBs. The **Check art assets** CI job rebuilds every script with Debian 13’s `4.3.2+dfsg-2` Blender package and compares each export with the committed file byte for byte. Blender's official 4.3.2 build is fine for previewing changes, but its exports differ by a few bytes.
 
-If Blender 4.3.2 is unavailable locally, push the script change to your PR. In the **Check wolf asset** run for that commit, download the **rebuilt-wolf** artifact. Extract its `timber-wolf.glb` into `src/assets/` and commit it. CI publishes the file before comparing it, so a run that reports a mismatch still provides the exact export.
+If that exact Blender is unavailable, push the script change to your PR. In the **Check art assets** run for that commit, download the **rebuilt-art** artifact, copy its GLBs into `src/assets/` and commit them. CI publishes the files before comparing them, so a run that reports a mismatch still provides the exact exports.

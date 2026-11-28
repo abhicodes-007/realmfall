@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.9.2',
+    date: '2026-11-28',
+    title: 'Wild boars',
+    notes: [
+      'Wild boars have been rebuilt: a deep, bristled body with a shaggy mane, a long snout, curved tusks and cloven hooves. They root at the ground while they wait, trot on short legs and drop their heads to gore you when they charge. Tuskarr the Bristled got the same treatment.',
+    ],
+  },
+  {
     version: '0.9.1',
     date: '2026-11-28',
     title: 'Wolves of the realms',
