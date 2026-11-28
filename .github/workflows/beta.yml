@@ -1,0 +1,25 @@
+name: Beta
+
+# Each open PR from this repo is playable at /pr/N/. Pages has one deployment, built from
+# master, so when a PR changes this asks for a new deploy, which rebuilds the betas.
+# (A merged PR needs nothing: the push to master deploys and drops its beta.)
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed, edited, ready_for_review, converted_to_draft]
+
+permissions:
+  actions: write
+
+jobs:
+  redeploy:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !(github.event.action == 'closed' && github.event.pull_request.merged) &&
+      (github.event.action != 'edited' || github.event.changes.title)
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref master
+          echo "Beta: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/pr/${{ github.event.pull_request.number }}/ (after the deploy finishes)" >> "$GITHUB_STEP_SUMMARY"

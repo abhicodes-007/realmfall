@@ -9,7 +9,7 @@ Every change a player can notice is a release. Docs, tests and refactors are not
 1. Bump `version` in `package.json` and in both places in `package-lock.json`.
 2. Add an entry to the top of `src/changelog.ts` (`tests/changelog.test.ts` fails if it doesn't match `package.json`). Players read it in game: say what they will see, in plain sentences, not what changed in the code.
 3. Commit subject: `Realmfall X.Y.Z: <what changed>`.
-4. Once it's on `master`, which deploys to GitHub Pages, `.github/workflows/release.yml` tags the last commit of the PR that brought in the release commit with `vX.Y.Z` and creates a GitHub release from the changelog notes. Don't do this by hand; if a run fails, re-run it. After releasing it runs the Pages deploy again, which adds the new tag to the archive of playable versions (`scripts/archive.mjs`, served at `/vX.Y.Z/`). Tags are built as they are, so never move or re-create a published tag. It only releases the version in `package.json`, so put one release in each PR.
+4. Once it's on `master`, which deploys to GitHub Pages, `.github/workflows/release.yml` tags the last commit of the PR that brought in the release commit with `vX.Y.Z` and creates a GitHub release from the changelog notes. Don't do this by hand; if a run fails, re-run it. After releasing it runs the Pages deploy again, which adds the new tag to the archive of playable versions (`scripts/archive.mjs`, served at `/vX.Y.Z/`). Tags are built as they are, so never move or re-create a published tag. Each open PR from this repo is also deployed as a playable beta at `/pr/N/`; put that link in the PR description when asking someone to try it. It only releases the version in `package.json`, so put one release in each PR.
 
 ## Rules the code relies on
 
