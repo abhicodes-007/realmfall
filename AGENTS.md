@@ -9,13 +9,13 @@ Every change a player can notice is a release. Docs, tests and refactors are not
 1. Bump `version` in `package.json` and in both places in `package-lock.json`.
 2. Add an entry to the top of `src/changelog.ts` (`tests/changelog.test.ts` fails if it doesn't match `package.json`). Players read it in game: say what they will see, in plain sentences, not what changed in the code.
 3. Commit subject: `Realmfall X.Y.Z: <what changed>`.
-4. Once it's on `master`, which deploys to GitHub Pages, `.github/workflows/release.yml` tags the last commit of the PR that brought in the release commit with `vX.Y.Z` and creates a GitHub release from the changelog notes. Don't do this by hand; if a run fails, re-run it. It only releases the version in `package.json`, so put one release in each PR.
+4. Once it's on `master`, which deploys to GitHub Pages, `.github/workflows/release.yml` tags the last commit of the PR that brought in the release commit with `vX.Y.Z` and creates a GitHub release from the changelog notes. Don't do this by hand; if a run fails, re-run it. After releasing it runs the Pages deploy again, which adds the new tag to the archive of playable versions (`scripts/archive.mjs`, served at `/vX.Y.Z/`). Tags are built as they are, so never move or re-create a published tag. It only releases the version in `package.json`, so put one release in each PR.
 
 ## Rules the code relies on
 
 - `src/game/` is the simulation and must not touch the DOM. Randomness goes through a seeded `Rng` (`src/game/rng.ts`), never `Math.random`, so `?seed=` and the tests stay reproducible. (`src/render/` and `src/ui/` may use `Math.random` for cosmetic things.)
 - Document the editable source for each art asset. Sculpted creatures are built by Blender scripts in `art/` (one GLB each in `src/assets/`): edit the script, export it as **Creature artwork** in the README describes, and commit both. CI rebuilds every script and fails if a committed GLB doesn't match.
-- Heroes are saved in localStorage under `realmfall.chars` (`src/ui/save.ts`). Renaming the key loses players' heroes. If you change the shape of `CharSave`, bump `SAVE_VERSION` in `src/game/world.ts` and migrate old saves in `loadChars`.
+- Heroes are saved in localStorage under `realmfall.chars` (`src/ui/save.ts`). Renaming the key loses players' heroes. (Archived old versions get their own saves from a localStorage prefix that `scripts/archive.mjs` adds to their built `index.html`, not from anything in the game.) If you change the shape of `CharSave`, bump `SAVE_VERSION` in `src/game/world.ts` and migrate old saves in `loadChars`.
 - The simulation runs at a fixed 20 ticks a second (`World.tick`). `World.run(seconds)` runs it as fast as it can; tests use it to play out the war.
 
 ## Testing

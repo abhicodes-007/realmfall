@@ -21,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the version tags, for the archive
 
       - uses: actions/setup-node@v7
         with:
@@ -30,6 +32,20 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+      # Every vX.Y.Z tag playable at /vX.Y.Z/, listed at /versions/. A tag's build never
+      # changes, so builds are cached and only new tags are built.
+      - if: github.event_name != 'pull_request'
+        id: tags
+        run: echo "hash=$(git tag -l 'v*' | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - if: github.event_name != 'pull_request'
+        uses: actions/cache@v6
+        with:
+          path: .archive-cache
+          key: archive-v1-${{ steps.tags.outputs.hash }}
+          restore-keys: archive-v1-
+      - if: github.event_name != 'pull_request'
+        run: node --experimental-strip-types scripts/archive.mjs --out dist --cache .archive-cache
 
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
