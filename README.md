@@ -85,3 +85,5 @@ blender -b --factory-startup --python-exit-code 1 -P art/wolf.py
 ```
 
 Commit the script and its updated `src/assets/timber-wolf.glb` together. The game and its ordinary builds use the checked-in GLB. The wolf CI check uses Debian 13’s `4.3.2+dfsg-2` Blender package to compare a fresh export with the committed file byte for byte.
+
+If Blender 4.3.2 is unavailable locally, push the script change to your PR. In the **Check wolf asset** run for that commit, download the **rebuilt-wolf** artifact. Extract its `timber-wolf.glb` into `src/assets/` and commit it. CI publishes the file before comparing it, so a run that reports a mismatch still provides the exact export.

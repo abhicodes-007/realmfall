@@ -36,12 +36,24 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Rebuild and compare the wolf
+      - name: Rebuild the wolf
+        run: |
+          mkdir -p src/assets
+          rm -f src/assets/timber-wolf.glb
+          blender -b --factory-startup --python-exit-code 1 -P art/wolf.py
+
+      - name: Publish the rebuilt GLB
+        uses: actions/upload-artifact@v7
+        with:
+          name: rebuilt-wolf
+          path: src/assets/timber-wolf.glb
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Compare with the committed GLB
         run: |
           asset=src/assets/timber-wolf.glb
-          mv "$asset" "$RUNNER_TEMP/committed-wolf.glb"
-          blender -b --factory-startup --python-exit-code 1 -P art/wolf.py
-          if ! cmp "$RUNNER_TEMP/committed-wolf.glb" "$asset"; then
-            echo "::error::Wolf GLB differs from the Blender export. Follow 'Wolf artwork' in the README and commit the rebuilt file."
+          if ! git show "HEAD:$asset" | cmp - "$asset"; then
+            echo "::error::Download rebuilt-wolf from this run, replace src/assets/timber-wolf.glb, and commit it."
             exit 1
           fi
