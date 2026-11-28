@@ -29,8 +29,11 @@ test('the Captain offers a recruit and the brazier answers the use key', async (
   await page.evaluate(() => {
     const w = (window as any).game.world;
     const runner = w.list.find((e: any) => e.name === 'Signal runner');
+    // Mend whoever is hurt worse, as a player would: healing draws the scouts
+    // onto the cleric, and a test that only heals the runner can lose its hero.
     for (let i = 0; i < 17; i++) {
-      w.useAbility(w.player, 'mend', runner.id);
+      const p = w.player;
+      w.useAbility(p, 'mend', p.hp / p.maxHp < runner.hp / runner.maxHp ? p.id : runner.id);
       w.run(1);
     }
   });
