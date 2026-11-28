@@ -1,0 +1,83 @@
+name: Check art assets
+
+on:
+  pull_request:
+    paths:
+      - 'art/**'
+      - 'src/assets/**'
+      - '.github/workflows/art-assets.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'art/**'
+      - 'src/assets/**'
+      - '.github/workflows/art-assets.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    container: debian:trixie-slim
+    steps:
+      - name: Install Blender 4.3.2
+        env:
+          DEBIAN_FRONTEND: noninteractive
+          BLENDER_VERSION: 4.3.2+dfsg-2
+        run: |
+          apt-get update
+          # Debian packages NumPy separately from Blender's glTF exporter.
+          apt-get install -y --no-install-recommends ca-certificates git python3-numpy \
+            "blender=$BLENDER_VERSION" "blender-data=$BLENDER_VERSION"
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Every script in art/ writes one GLB into src/assets/. Set the committed
+      # models aside, rebuild them all, then compare.
+      - name: Rebuild the models
+        shell: bash
+        run: |
+          shopt -s nullglob
+          mkdir -p "$RUNNER_TEMP/committed" src/assets
+          for asset in src/assets/*.glb; do mv "$asset" "$RUNNER_TEMP/committed/"; done
+          for script in art/*.py; do
+            echo "::group::$script"
+            blender -b --factory-startup --python-exit-code 1 -P "$script"
+            echo "::endgroup::"
+          done
+
+      - name: Publish the rebuilt models
+        uses: actions/upload-artifact@v7
+        with:
+          name: rebuilt-art
+          path: src/assets/*.glb
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Compare with the committed models
+        shell: bash
+        run: |
+          shopt -s nullglob
+          status=0
+          for built in src/assets/*.glb; do
+            name=$(basename "$built")
+            if [ ! -f "$RUNNER_TEMP/committed/$name" ]; then
+              echo "::error file=$built::$name is built by a script in art/ but not committed. Download rebuilt-art from this run and commit it."
+              status=1
+            elif ! cmp "$RUNNER_TEMP/committed/$name" "$built"; then
+              echo "::error file=$built::$name differs from its Blender export. Download rebuilt-art from this run, replace src/assets/$name, and commit it."
+              status=1
+            fi
+          done
+          for committed in "$RUNNER_TEMP"/committed/*.glb; do
+            name=$(basename "$committed")
+            if [ ! -f "src/assets/$name" ]; then
+              echo "::error::src/assets/$name has no script in art/ that builds it."
+              status=1
+            fi
+          done
+          exit $status
