@@ -76,4 +76,12 @@ On a machine where Playwright's own browser isn't installed, point `PW_CHROMIUM`
 
 The simulation runs at a fixed 20 ticks a second, and `World.run(seconds)` runs it as fast as it can, which is how the tests play out the war.
 
-Open `art/timber-wolf.blend` to edit the wolf in Blender. To recreate the Blender scene and its GLB from the original mesh, coat and animation definitions, run `blender -b --factory-startup -P art/wolf.py` with Blender 4.3. The game loads the exported GLB from `src/assets/`.
+### Wolf artwork
+
+Edit `art/wolf.py` to change the wolf's mesh, coat, rig or animations. From the repository root, export the game asset with Blender 4.3.2.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P art/wolf.py
+```
+
+Commit the script and its updated `src/assets/timber-wolf.glb` together. The game and its ordinary builds use the checked-in GLB. The wolf CI check uses Debian 13’s `4.3.2+dfsg-2` Blender package to compare a fresh export with the committed file byte for byte.

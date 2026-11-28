@@ -1,0 +1,45 @@
+name: Check wolf asset
+
+on:
+  pull_request:
+    paths:
+      - 'art/wolf.py'
+      - 'src/assets/timber-wolf.glb'
+      - '.github/workflows/wolf-asset.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'art/wolf.py'
+      - 'src/assets/timber-wolf.glb'
+      - '.github/workflows/wolf-asset.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    container: debian:trixie-slim
+    steps:
+      - name: Install Blender 4.3.2
+        env:
+          DEBIAN_FRONTEND: noninteractive
+          BLENDER_VERSION: 4.3.2+dfsg-2
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git "blender=$BLENDER_VERSION" "blender-data=$BLENDER_VERSION"
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Rebuild and compare the wolf
+        run: |
+          asset=src/assets/timber-wolf.glb
+          mv "$asset" "$RUNNER_TEMP/committed-wolf.glb"
+          blender -b --factory-startup --python-exit-code 1 -P art/wolf.py
+          if ! cmp "$RUNNER_TEMP/committed-wolf.glb" "$asset"; then
+            echo "::error::Wolf GLB differs from the Blender export. Follow 'Wolf artwork' in the README and commit the rebuilt file."
+            exit 1
+          fi

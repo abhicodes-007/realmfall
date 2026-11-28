@@ -1,4 +1,4 @@
-"""Original Realmfall wolf. Run with blender -b --factory-startup -P art/wolf.py.
+"""Original Realmfall wolf. Build with Blender 4.3.2 (see the README).
 
 Coordinates are metres, nose toward +X and Z up. The rings below describe the
 animal in profile. Rings share vertices so the spine, legs and tail flex as a
@@ -341,19 +341,7 @@ for joint in rig.pose.bones:
     joint.rotation_quaternion = Quaternion()
     joint.location = (0,0,0)
 scene.frame_set(1)
-art_dir = Path(__file__).resolve().parent
-# Open the native source on the wolf rather than Blender's default scene framing.
-for area in bpy.context.screen.areas:
-    if area.type == 'VIEW_3D':
-        view = area.spaces.active
-        view.region_3d.view_location = (0, 0, .82)
-        view.region_3d.view_distance = 4.5
-        view.region_3d.view_rotation = Vector((2.1,-3.5,1.0)).to_track_quat('Z', 'Y')
-        view.shading.color_type = 'VERTEX'
-        view.overlay.show_overlays = False
-bpy.context.preferences.filepaths.save_version = 0
-bpy.ops.wm.save_as_mainfile(filepath=str(art_dir/'timber-wolf.blend'), compress=True)
-destination = art_dir.parent/'src/assets/timber-wolf.glb'
+destination = Path(__file__).resolve().parents[1] / 'src/assets/timber-wolf.glb'
 bpy.ops.export_scene.gltf(filepath=str(destination), export_format='GLB', export_animation_mode='NLA_TRACKS',
                           export_vertex_color='MATERIAL', export_skins=True, export_yup=True,
                           export_optimize_animation_keep_anim_armature=False,
