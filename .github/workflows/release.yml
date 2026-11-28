@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: write # to redeploy Pages once the new tag exists
 
 concurrency:
   group: release
@@ -77,3 +78,7 @@ jobs:
             git push origin "$tag"
           fi
           gh release create "$tag" --verify-tag --title "$version: $what" --notes-file notes.md
+
+          # The deploy for this push started before the tag existed, so deploy again to add
+          # the new version to the archive at /vX.Y.Z/.
+          gh workflow run pages.yml --ref master

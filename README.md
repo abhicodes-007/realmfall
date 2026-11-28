@@ -11,6 +11,8 @@ npm run dev        # http://localhost:5173
 
 Play it online at <https://ericdahl.github.io/realmfall/>, published to GitHub Pages from `master`. `npm run build` writes the same static site to `dist/`. Desktop browsers with a keyboard and mouse are the target.
 
+Every released version is still playable, exactly as it was released, at `/vX.Y.Z/` (such as <https://ericdahl.github.io/realmfall/v0.2.0/>), all listed with their notes at <https://ericdahl.github.io/realmfall/versions/>. An old version keeps its own heroes, apart from the current game's. `scripts/archive.mjs` builds them on each deploy from each `vX.Y.Z` tag's own source and lockfile, caching the builds so only new tags are built, and prefixes each one's localStorage keys with `realmfall@vX.Y.Z:`. To try it locally after `npm run build`: `node --experimental-strip-types scripts/archive.mjs`, then `npx vite preview --outDir dist`.
+
 URL options: `?seed=N` builds a different world (default 7), `?fps` shows the frame rate, frame time, draw calls and triangles (also under Menu → Show frame rate), and `?autostart&class=<class>&realm=0|1|2&level=N` skips the title screen with a fresh hero (any class id, such as `warden` or `runecarver`; with `realm`, that realm's class of the same role).
 
 ## Controls
