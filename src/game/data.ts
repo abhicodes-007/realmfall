@@ -372,7 +372,7 @@ export interface MobDef {
 export const MOBS: MobDef[] = [
   { id: 'rat', name: 'river rat', shape: 'quadruped', variant: 'rat', color: '#6d5b4b', color2: '#a1887f', scale: 0.45, levels: [1, 3], hp: 0.8, dmg: 0.8, speed: 5.5, aggro: 0, weapon: 'fangs', flees: true },
   { id: 'young_wolf', name: 'young wolf', shape: 'quadruped', variant: 'wolf', color: '#8d8478', color2: '#cfc6b8', scale: 0.75, levels: [1, 4], hp: 0.9, dmg: 0.95, speed: 6.5, aggro: 0, social: true, weapon: 'fangs' },
-  { id: 'boar', name: 'wild boar', shape: 'quadruped', variant: 'boar', color: '#5d4037', color2: '#3e2723', scale: 0.85, levels: [2, 7], hp: 1.15, dmg: 0.95, speed: 6, aggro: 0, weapon: 'fangs' },
+  { id: 'boar', name: 'wild boar', shape: 'quadruped', variant: 'boar', color: '#7c5639', color2: '#6e4c36', scale: 0.85, levels: [2, 7], hp: 1.15, dmg: 0.95, speed: 6, aggro: 0, weapon: 'fangs' },
   { id: 'grey_wolf', name: 'grey wolf', shape: 'quadruped', variant: 'wolf', color: '#6f6f6f', color2: '#bdbdbd', scale: 0.95, levels: [4, 10], hp: 1, dmg: 1, speed: 6.8, aggro: 11, social: true, weapon: 'fangs' },
   { id: 'brigand', name: 'brigand', shape: 'humanoid', color: '#6b4f3a', color2: '#3b2f28', scale: 1, levels: [4, 12], hp: 1, dmg: 1.05, speed: 6.2, aggro: 13, social: true, weapon: 'sword', look: { body: '#5b4636', trim: '#8a2f2f', weapon: 'sword' } },
   { id: 'brigand_archer', name: 'brigand bowman', shape: 'humanoid', color: '#5a5a3a', color2: '#3b2f28', scale: 1, levels: [5, 12], hp: 0.85, dmg: 0.9, speed: 6.2, aggro: 18, social: true, weapon: 'bow', ranged: true, look: { body: '#4f5a35', trim: '#8a2f2f', weapon: 'bow' } },

@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.9.3',
+    date: '2026-11-28',
+    title: 'Browner boars',
+    notes: [
+      'Wild boars have a warmer brown coat with brown legs and mane, so they no longer look black in the shade.',
+    ],
+  },
+  {
     version: '0.9.2',
     date: '2026-11-28',
     title: 'Wild boars',

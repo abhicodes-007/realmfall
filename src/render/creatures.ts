@@ -16,7 +16,7 @@ import type { Rig } from './models';
  */
 export const CREATURES: Record<string, { url: string; tints: Record<string, [keyof Pick<MobDef, 'color' | 'color2'>, number]>; stride: number }> = {
   wolf: { url: wolfUrl, tints: { GuardHair: ['color', 2.8], Underfur: ['color2', 1.45] }, stride: 1.65 },
-  boar: { url: boarUrl, tints: { Coat: ['color', 3.2], Bristle: ['color2', 4.6] }, stride: 1.3 },
+  boar: { url: boarUrl, tints: { Coat: ['color', 2.6], Bristle: ['color2', 3.3] }, stride: 1.3 },
 };
 
 export async function loadCreature(variant: string) {
