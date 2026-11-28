@@ -1,6 +1,6 @@
 # Realmfall
 
-A single-player realm-war RPG in 3D, in the browser. Pick one of three realms, level a hero in its homeland, then go out to the frontier, where the realms' AI warbands fight over seven keeps whether you're there or not. Three.js renders a procedural world with original animated GLB models for wolves and wild boars.
+A single-player realm-war RPG in 3D, in the browser. Pick one of three realms, level a hero in its homeland, then go out to the frontier, where the realms' AI warbands fight over seven keeps whether you're there or not. Three.js renders a procedural world with original animated GLB models for the player's hero, wolves and wild boars.
 
 ## Play
 
@@ -78,9 +78,9 @@ On a machine where Playwright's own browser isn't installed, point `PW_CHROMIUM`
 
 The simulation runs at a fixed 20 ticks a second, and `World.run(seconds)` runs it as fast as it can, which is how the tests play out the war.
 
-### Creature artwork
+### Model artwork
 
-Each sculpted creature has a Blender script in `art/` that builds its mesh, coat, rig and animations and exports one GLB into `src/assets/`: `art/wolf.py` makes `timber-wolf.glb` and `art/boar.py` makes `wild-boar.glb`. `src/render/creatures.ts` maps a monster's `variant` to its model; a creature without one, or whose model hasn't loaded, uses the block-built rig in `src/render/models.ts`. Edit the script, then export with Blender 4.3.2 from the repository root:
+Each sculpted model has a Blender script in `art/` that builds its mesh, rig and animations and exports one GLB into `src/assets/`: `art/hero.py` makes `hero.glb`, `art/wolf.py` makes `timber-wolf.glb` and `art/boar.py` makes `wild-boar.glb`. `src/render/creatures.ts` maps a monster's `variant` to its model. `src/render/hero.ts` builds the player's hero from `hero.glb`: one skinned body, dyed from the hero's look (`lookOf` in `src/render/models.ts`), with only that class's gear shown and its legs and upper body animated as separate layers, so a hero can swing or cast while running. Everyone else, and anything whose model hasn't loaded, uses the block-built rigs in `src/render/models.ts`. Edit the script, then export with Blender 4.3.2 from the repository root:
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P art/boar.py

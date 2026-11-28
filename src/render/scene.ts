@@ -9,6 +9,7 @@ import { buildStructures, ownerColor, type KeepView } from './structures';
 import { buildDungeons, THEMES } from './dungeons';
 import { dungeonAt } from '../game/dungeon';
 import { CREATURES, buildCreature, loadCreature, type CreatureAsset } from './creatures';
+import { buildHero, loadHero, type HeroAsset } from './hero';
 import { buildRig, animate, attachGlow, schoolColor, type Rig } from './models';
 
 export interface PlateInfo { text: string; sub?: string; color: string; show: boolean }
@@ -47,6 +48,7 @@ export class Renderer {
   readonly camera: THREE.PerspectiveCamera;
   private w: World;
   private creatures = new Map<string, CreatureAsset>();
+  private hero?: HeroAsset;
   private views = new Map<number, View>();
   private sun = new THREE.DirectionalLight('#fff3dc', 2.2);
   private hemi = new THREE.HemisphereLight('#bcd6ff', '#5a5040', 1.1);
@@ -75,6 +77,11 @@ export class Renderer {
         for (const [id, view] of this.views) if (view.e.mob?.variant === variant) this.drop(id);
       }).catch(error => console.warn(`Using the procedural ${variant}:`, error));
     }
+    // Only the player's own hero uses the sculpted model so far.
+    loadHero().then(asset => {
+      this.hero = asset;
+      if (this.w.player) this.drop(this.w.player.id);
+    }).catch(error => console.warn('Using the block-built hero:', error));
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
@@ -386,7 +393,7 @@ export class Renderer {
       let v = this.views.get(e.id);
       if (!v) {
         const asset = e.mob?.variant ? this.creatures.get(e.mob.variant) : undefined;
-        const rig = asset ? buildCreature(e, asset) : buildRig(e);
+        const rig = asset ? buildCreature(e, asset) : this.hero && e === this.w.player ? buildHero(e, this.hero) : buildRig(e);
         v = { e, rig, pos: new THREE.Vector3(e.x, e.y, e.z), facing: e.facing };
         this.views.set(e.id, v);
         this.scene.add(rig.root);
