@@ -7,6 +7,16 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.11.0',
+    date: '2026-11-28',
+    title: 'Grass, wildflowers and wind',
+    notes: [
+      'The fields are alive: grass grows thick around you, dotted with wildflowers in Valmora and Eldwyn and thinning to frosted tufts on Hroth’s tundra. Roads, plazas, beaches, rock and snow stay bare.',
+      'Trees, bushes and grass sway in the wind. Oaks have branches and fuller, shaded crowns; birches have marked bark; pines droop at the edges, and in the snow they carry it on their boughs. Rocks are rougher and mossy on top.',
+      'The ground itself has grain up close, with patches of clover, darker and lighter grass and worn earth.',
+    ],
+  },
+  {
     version: '0.10.1',
     date: '2026-11-28',
     title: 'A finer hero',
