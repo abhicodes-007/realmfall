@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.47.0',
+    date: '2026-11-29',
+    title: 'A typed name stays with your hero',
+    notes: [
+      'Type a name while creating a hero and it stays when you change realm, people or calling. The hero in the preview and the hero you enter the game with both wear that name.',
+      'Leave the suggested name alone and it still changes to suit the realm you pick. The dice still offer another name. Clear the name and it stays blank, and you cannot enter until you choose one.',
+    ],
+  },
+  {
     version: '0.46.0',
     date: '2026-11-29',
     title: 'Skeletons, barrow wights and ghouls',
