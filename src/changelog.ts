@@ -7,12 +7,24 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.47.0',
+    version: '0.48.0',
     date: '2026-11-29',
     title: 'A typed name stays with your hero',
     notes: [
       'Type a name while creating a hero and it stays when you change realm, people or calling. The hero in the preview and the hero you enter the game with both wear that name.',
       'Leave the suggested name alone and it still changes to suit the realm you pick. The dice still offer another name. Clear the name and it stays blank, and you cannot enter until you choose one.',
+    ],
+  },
+  {
+    version: '0.47.0',
+    date: '2026-11-29',
+    title: 'Dungeons by torchlight',
+    notes: [
+      'Every dungeon has been rebuilt to look the part. Rooms and corridors are now cut into dark rock that fades into blackness, so from above you see the lit halls and passages and nothing else.',
+      'Floors and walls have real surfaces: worn flagstones and stone blocks in Barrowdeep, earth, roots and moss in Rotheart Hollow, cracked blue ice in Hrimgard Deep, and dark basalt with glowing seams in the Cinder Vault. Corners and the foot of each wall fall into shadow.',
+      'Light now comes from the dungeon itself. Flickering torches on carved pillars, glowing mushrooms, ice crystals, braziers and lava pools light the stone around them, and your party carries a little light of its own.',
+      'Each dungeon is dressed for its story: sarcophagi, bones, candles, banners and a red runner in the barrow; roots, vines and fallen logs in the hollow; icicles, crystals and snow drifts in the ice caves; anvils, chains and lava in the forge. Doorways have frames, and the way out is a glowing arch at the top of a short stair.',
+      'Dust, spores, snow or embers drift in the air, and the doors in the world have a proper stone arch with braziers either side.',
     ],
   },
   {
