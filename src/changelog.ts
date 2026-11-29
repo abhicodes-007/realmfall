@@ -7,6 +7,12 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.27.0',
+    date: '2026-11-29',
+    title: 'Eldwyn’s Shade',
+    notes: ['The Shade wears a lichen-grey hood, a violet tunic and a tarnished moon clasp. A slim, leaf-pointed knife catches the light when he strikes.'],
+  },
+  {
     version: '0.26.0',
     date: '2026-11-29',
     title: 'Hroth’s Seer',
