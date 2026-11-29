@@ -7,6 +7,12 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.15.0',
+    date: '2026-11-29',
+    title: "Hroth’s Hunter",
+    notes: ["The Hunter wears a wolf pelt over a russet tunic and carries a short ash bow. A hide quiver and feathered arrows sit across his back."],
+  },
+  {
     version: '0.14.0',
     date: '2026-11-29',
     title: 'Eldwyn’s Mistweaver',

@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import hunterUrl from '../assets/hunter.glb?url';
 import heroUrl from '../assets/hero.glb?url';
 import mistweaverUrl from '../assets/mistweaver.glb?url';
 import wardenUrl from '../assets/keep-warden.glb?url';
 import { CLASSES, RUN_SPEED } from '../game/data';
 import type { Entity } from '../game/types';
 import { lookOf, type Look, type Rig } from './models';
+import { bowDraw } from './bow';
 import { shade } from './palette';
 
 /** Bones the legs layer animates; every other bone belongs to the upper body. */
@@ -15,6 +17,7 @@ const LOWER = /^(Hips|Thigh_|Shin_|Foot_)/;
 export const GEAR = ['Robe', 'Hair', 'Beard', 'Helm', 'Crown', 'Hood', 'Hat', 'Cape', 'Sword', 'Dagger', 'Axe', 'Mace', 'Staff', 'Bow', 'Shield'] as const;
 
 const MODELS = {
+  hunter: { url: hunterUrl, height: 1.84 },
   shared: { url: heroUrl, height: 2.05 },
   mistweaver: { url: mistweaverUrl, height: 1.83 },
   warden: { url: wardenUrl, height: 1.86 },
@@ -22,7 +25,7 @@ const MODELS = {
 export type HeroModel = keyof typeof MODELS;
 
 export function heroModel(e: Entity): HeroModel {
-  return e.cls === 'warden' || e.cls === 'mistweaver' ? e.cls : 'shared';
+  return e.cls && Object.hasOwn(MODELS, e.cls) ? e.cls as HeroModel : 'shared';
 }
 
 function split(clip: THREE.AnimationClip, lower: boolean) {
@@ -109,6 +112,7 @@ export function buildHero(e: Entity, asset: HeroAsset): Rig {
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(recolour) : recolour(mesh.material);
   });
 
+  const draw = bowDraw(body);
   const mixer = new THREE.AnimationMixer(body);
   const act = (c: THREE.AnimationClip, once = false) => {
     const a = mixer.clipAction(c);
@@ -153,6 +157,7 @@ export function buildHero(e: Entity, asset: HeroAsset): Rig {
           arms.fadeOut(0.1);
         }
         mixer.update(dt);
+        draw?.(false);
         return;
       }
       if (dying) {
@@ -174,6 +179,7 @@ export function buildHero(e: Entity, asset: HeroAsset): Rig {
       else next = running ? upper.run : upper.idle;
       arms = fade(arms, next, next === upper.swing || next === upper.shoot ? 0.05 : 0.15, swung && (next === upper.swing || next === upper.shoot));
       mixer.update(dt);
+      draw?.(next === upper.aim);
     },
   };
   return rig;
