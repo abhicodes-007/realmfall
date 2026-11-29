@@ -10,11 +10,12 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { DUNGEONS, DUNGEON_FLOOR, WALL_H, startOf, type DungeonDef, type Theme } from '../game/dungeon';
+import { DUNGEON_FLOOR, WALL_H, startOf, type DungeonDef, type Theme } from '../game/dungeon';
 import type { World } from '../game/world';
 import { Rng } from '../game/rng';
 import { mat } from './palette';
 import { dungeonTex, TILE, type DungeonTex } from './dungeonTex';
+import { Exploration } from './explore';
 
 interface Look {
   /** torch light */ light: string;
@@ -82,8 +83,10 @@ const put = (g: THREE.BufferGeometry, x: number, y: number, z: number, ry = 0) =
 /** Quads with explicit normals, world-space UVs and vertex colours. */
 class Mesher {
   pos: number[] = []; nrm: number[] = []; uv: number[] = []; col: number[] = [];
+  /** for the roof and the rock around rooms: up to three rooms each quad belongs to */
+  rooms: number[] = [];
   /** corners in order around the quad; uvs and shades per corner */
-  quad(p: number[][], n: number[], uv: number[][], shade: number[], tint = [1, 1, 1]) {
+  quad(p: number[][], n: number[], uv: number[][], shade: number[], tint = [1, 1, 1], rooms?: number[]) {
     const a = p[0], b = p[1], c = p[2];
     const cx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
     const cy = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
@@ -96,6 +99,7 @@ class Mesher {
       nrm.push(n[0], n[1], n[2]);
       this.uv.push(uv[i][0], uv[i][1]);
       col.push(shade[i] * tint[0], shade[i] * tint[1], shade[i] * tint[2]);
+      if (rooms) this.rooms.push(rooms[0], rooms[1], rooms[2]);
     }
   }
   build() {
@@ -104,6 +108,7 @@ class Mesher {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    if (this.rooms.length) g.setAttribute('rooms', new THREE.Float32BufferAttribute(this.rooms, 3));
     g.computeBoundingSphere();
     return g;
   }
@@ -667,7 +672,7 @@ let rock: DungeonTex | undefined;
 const rockUsers: THREE.MeshStandardMaterial[] = [];
 const applyRock = (m: THREE.MeshStandardMaterial) => { if (rock) { m.map = rock.map; m.normalMap = rock.normal; } };
 
-function themeMat(th: Theme, part: 'floor' | 'wall' | 'rock' | 'prop' | 'accent' | 'glow'): THREE.Material {
+function themeMat(th: Theme, part: 'floor' | 'wall' | 'rock' | 'roof' | 'prop' | 'accent' | 'glow'): THREE.Material {
   const key = th + part;
   let m = mats.get(key);
   if (m) return m;
@@ -679,7 +684,7 @@ function themeMat(th: Theme, part: 'floor' | 'wall' | 'rock' | 'prop' | 'accent'
     const apply = (t: DungeonTex) => { sm.map = t.map; sm.normalMap = t.normal; if (t.emissive) sm.emissiveMap = t.emissive; };
     apply(dungeonTex(th, part, glow, apply));
     m = sm;
-  } else if (part === 'rock') {
+  } else if (part === 'rock' || part === 'roof') {
     const sm = new THREE.MeshStandardMaterial({ color: look.rock, vertexColors: true, roughness: 0.95 });
     rockUsers.push(sm);
     rock ??= dungeonTex(th, 'rock', false, (t) => { rock = t; for (const u of rockUsers) applyRock(u); });
@@ -692,7 +697,7 @@ function themeMat(th: Theme, part: 'floor' | 'wall' | 'rock' | 'prop' | 'accent'
   } else {
     m = new THREE.MeshBasicMaterial({ vertexColors: true });
   }
-  if (part === 'wall' || part === 'rock' || part === 'prop' || part === 'accent') cutaway(m as THREE.MeshStandardMaterial);
+  if (part === 'wall' || part === 'rock' || part === 'roof' || part === 'prop' || part === 'accent') cutaway(m as THREE.MeshStandardMaterial, part === 'roof' ? 'roof' : part === 'rock' ? 'rim' : 'none');
   mats.set(key, m);
   return m;
 }
@@ -703,27 +708,46 @@ function themeMat(th: Theme, part: 'floor' | 'wall' | 'rock' | 'prop' | 'accent'
  * cut in the shader: nothing to sort, and shadows are untouched.
  */
 const CUT = { cutCam: { value: new THREE.Vector3() }, cutHero: { value: new THREE.Vector3() }, cutOn: { value: 0 } };
-function cutaway(m: THREE.MeshStandardMaterial) {
+/**
+ * The roof over rooms not yet seen this visit: each roof cell names up to three rooms that cover
+ * it (-1 for none), and dissolves as the most open of them is revealed.
+ */
+const MAX_ROOMS = 64;
+const ROOF = { roofOpen: { value: new Float32Array(MAX_ROOMS) } };
+/** How bright the roof is, and how dim the rock around an unseen room, until it is seen. */
+const COVERED_ROOF = 0.1, COVERED_RIM = 0.07;
+/** 'roof' dissolves as its rooms open; 'rim' (the rock round the rooms) brightens as they open. */
+function cutaway(m: THREE.MeshStandardMaterial, rooms: 'none' | 'roof' | 'rim' = 'none') {
+  const tracked = rooms !== 'none';
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, CUT);
+    Object.assign(sh.uniforms, CUT, tracked ? ROOF : {});
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCutWorld;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvCutWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', `#include <common>
+        varying vec3 vCutWorld;
+        ${tracked ? `attribute vec3 rooms; uniform float roofOpen[${MAX_ROOMS}]; varying float vOpen;` : ''}`)
+      .replace('#include <color_vertex>', `#include <color_vertex>
+        ${tracked ? `vOpen = 0.0;
+        for (int j = 0; j < 3; j++) { float r = rooms[j]; if (r > -0.5) vOpen = max(vOpen, roofOpen[int(r + 0.5)]); }` : ''}
+        ${rooms === 'rim' ? `vColor.rgb *= mix(${COVERED_RIM.toFixed(2)}, 1.0, vOpen);` : ''}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        vCutWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vCutWorld;
-        uniform vec3 cutCam; uniform vec3 cutHero; uniform float cutOn;`)
+        uniform vec3 cutCam; uniform vec3 cutHero; uniform float cutOn;
+        ${tracked ? 'varying float vOpen;' : ''}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 0.98 + 0.01;
+        ${rooms === 'roof' ? 'if (vOpen > ign) discard;' : ''}
         if (cutOn > 0.5) {
           vec3 ray = cutHero - cutCam;
           float t = dot(vCutWorld - cutCam, ray) / max(dot(ray, ray), 1e-4);
           float off = distance(vCutWorld, cutCam + ray * clamp(t, 0.0, 1.0));
           float k = step(0.02, t) * (1.0 - smoothstep(0.9, 0.98, t)) * (1.0 - smoothstep(1.4, 3.0, off));
-          float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-          if (k > ign * 0.98 + 0.01) discard;
+          if (k > ign) discard;
         }`);
   };
-  m.customProgramCacheKey = () => 'dungeon-cutaway';
+  m.customProgramCacheKey = () => `dungeon-${rooms}`;
 }
 
 // --- building one dungeon -----------------------------------------------------------------
@@ -766,6 +790,27 @@ function buildOne(d: DungeonDef) {
     };
   };
   const fShade = memo(floorShade), rShade = memo(rockShade);
+  // the rooms over a point (up to three), and for each rock cell the floor cell nearest it, so the
+  // rock around a room stays dark until that room is seen
+  const roomsAt = (cx: number, cz: number) => {
+    const over = d.rects.map((r, j) => (cx > r.x0 && cx < r.x1 && cz > r.z0 && cz < r.z1 ? j : -1)).filter((j) => j >= 0);
+    if (over.length > 3) throw new Error(`${d.name}: more than three rooms overlap at ${cx - d.ox}, ${cz - d.oz}`);
+    return [over[0] ?? -1, over[1] ?? -1, over[2] ?? -1];
+  };
+  const nearest = new Int32Array(W * H).fill(-1);
+  const queue: number[] = [];
+  for (let j = 0; j < W * H; j++) if (grid.floor[j]) { nearest[j] = j; queue.push(j); }
+  for (let q = 0; q < queue.length; q++) {
+    const j = queue[q], i = j % W, k = Math.floor(j / W);
+    for (const [di, dk] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const a = i + di, b = k + dk;
+      if (a < 0 || b < 0 || a >= W || b >= H) continue;
+      const n = b * W + a;
+      if (nearest[n] >= 0 || grid.toFloor[n] > ROCK_FADE + 1) continue;
+      nearest[n] = nearest[j];
+      queue.push(n);
+    }
+  }
   const runs = new Map<string, number[]>();
   for (let k = 0; k < H; k++)
     for (let i = 0; i < W; i++) {
@@ -800,10 +845,35 @@ function buildOne(d: DungeonDef) {
         }
       } else if (grid.toFloor[cell(i, k)] <= ROCK_FADE + 1) {
         const c = [rShade(i, k), rShade(i + 1, k), rShade(i + 1, k + 1), rShade(i, k + 1)];
+        const f = nearest[cell(i, k)];
         rock.quad([[x, TOP, z], [x + 1, TOP, z], [x + 1, TOP, z + 1], [x, TOP, z + 1]], [0, 1, 0],
-          [[x / 6, -z / 6], [(x + 1) / 6, -z / 6], [(x + 1) / 6, -(z + 1) / 6], [x / 6, -(z + 1) / 6]], c);
+          [[x / 6, -z / 6], [(x + 1) / 6, -z / 6], [(x + 1) / 6, -(z + 1) / 6], [x / 6, -(z + 1) / 6]], c, undefined,
+          f >= 0 ? roomsAt(minX + (f % W) + 0.5, minZ + Math.floor(f / W) + 0.5) : [-1, -1, -1]);
       }
     }
+
+  // the roof over every room, opened room by room as the hero sees into them
+  if (d.rects.length > MAX_ROOMS) throw new Error(`${d.name} has more rooms than the roof can track`);
+  const roofPos: number[] = [], roofRooms: number[] = [], roofUv: number[] = [], roofCol: number[] = [];
+  for (let k = 0; k < H; k++)
+    for (let i = 0; i < W; i++) {
+      if (!grid.isFloor(i, k)) continue;
+      const x = minX + i, z = minZ + k, cx = x + 0.5, cz = z + 0.5;
+      const ids = roomsAt(cx, cz);
+      for (const [vx, vz] of [[x, z], [x, z + 1], [x + 1, z + 1], [x, z], [x + 1, z + 1], [x + 1, z]]) {
+        roofPos.push(vx, TOP + 0.01, vz);
+        roofRooms.push(...ids);
+        roofUv.push(vx / 6, -vz / 6);
+        roofCol.push(COVERED_ROOF, COVERED_ROOF, COVERED_ROOF);
+      }
+    }
+  const roofGeo = new THREE.BufferGeometry();
+  roofGeo.setAttribute('position', new THREE.Float32BufferAttribute(roofPos, 3));
+  roofGeo.setAttribute('normal', new THREE.Float32BufferAttribute(roofPos.map((_, j) => (j % 3 === 1 ? 1 : 0)), 3));
+  roofGeo.setAttribute('uv', new THREE.Float32BufferAttribute(roofUv, 2));
+  roofGeo.setAttribute('color', new THREE.Float32BufferAttribute(roofCol, 3));
+  roofGeo.setAttribute('rooms', new THREE.Float32BufferAttribute(roofRooms, 3));
+  roofGeo.computeBoundingSphere();
 
   // contiguous stretches of wall, for torches and dressing
   const wallRuns: Run[] = [];
@@ -853,6 +923,8 @@ function buildOne(d: DungeonDef) {
   add(floor.build(), themeMat(th, 'floor'), false);
   add(wall.build(), themeMat(th, 'wall'), true);
   add(rock.build(), themeMat(th, 'rock'), false);
+  // the roof neither casts nor takes shadows: once open it must not darken the room below
+  group.add(new THREE.Mesh(roofGeo, themeMat(th, 'roof')));
   if (parts.prop.length) add(mergeGeometries(parts.prop, false)!, themeMat(th, 'prop'), true);
   if (parts.accent.length) add(mergeGeometries(parts.accent, false)!, themeMat(th, 'accent'), true);
   if (parts.glow.length) add(mergeGeometries(parts.glow, false)!, themeMat(th, 'glow'), false);
@@ -931,10 +1003,16 @@ export class DungeonView {
   private halosOut: THREE.Points[] = [];
   private current: ReturnType<typeof buildOne> | null = null;
   private order: number[] = [];
+  /** what the hero has seen of the dungeon they are in, this visit */
+  explore: Exploration | null = null;
+  private lastT = 0;
+
+  private doors: { x: number; z: number; theme: Theme }[] = [];
+  private baking = new Set<Theme>();
 
   constructor(w: World) {
-    // start baking every theme's textures now; each dungeon's rooms are built when first visited
-    for (const d of DUNGEONS) for (const part of ['floor', 'wall', 'rock'] as const) themeMat(d.theme, part);
+    // a dungeon's textures are baked once the hero nears its door, and its rooms built on entry
+    this.doors = w.entrances.map((e) => ({ x: e.x, z: e.z, theme: e.dungeon.theme }));
     const outside = new THREE.Group();
     doors(w, outside);
     this.group.add(outside);
@@ -961,8 +1039,18 @@ export class DungeonView {
     return b;
   }
 
+  /** Is this point in a room the hero hasn't seen yet this visit? (Monsters there stay hidden.) */
+  covered(x: number, z: number) {
+    return !!this.explore && !this.explore.seenAt(x, z);
+  }
+
   /** Each frame: light the dungeon the focus is in (if any) from its nearest sources. */
   update(d: DungeonDef | undefined, focus: THREE.Vector3, time: number, vh: number, camera: THREE.Vector3) {
+    for (const door of this.doors) {
+      if (this.baking.has(door.theme) || Math.hypot(door.x - focus.x, door.z - focus.z) > 120) continue;
+      this.baking.add(door.theme);
+      for (const part of ['floor', 'wall', 'rock'] as const) themeMat(door.theme, part);
+    }
     const b = d ? this.get(d) : null;
     CUT.cutOn.value = b ? 1 : 0;
     CUT.cutCam.value.copy(camera);
@@ -970,6 +1058,7 @@ export class DungeonView {
     if (b !== this.current) {
       if (this.current) this.current.motes.visible = false;
       this.current = b;
+      this.explore = d && b ? new Exploration(d, focus.x, focus.z) : null;
       if (b) b.motes.visible = true;
       for (const l of this.lights) l.visible = !!b;
       this.hero.visible = !!b;
@@ -985,7 +1074,13 @@ export class DungeonView {
       hm.uniforms.time.value = t;
       hm.uniforms.vh.value = vh;
     }
+    const dt = Math.min(0.1, Math.max(0, time - this.lastT));
+    this.lastT = time;
     if (!b) return;
+    if (this.explore) {
+      this.explore.update(focus.x, focus.z, dt);
+      ROOF.roofOpen.value.set(this.explore.open);
+    }
     (b.veil.material as THREE.ShaderMaterial).uniforms.time.value = t;
     const mu = (b.motes.material as THREE.ShaderMaterial).uniforms;
     mu.time.value = t;
