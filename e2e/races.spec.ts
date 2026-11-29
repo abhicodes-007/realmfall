@@ -17,8 +17,8 @@ test('a troll hero is big, hunched and tusked; a rimeling soldier is small', asy
     const rig = renderer.views.get(p.id).rig;
     renderer.render(0.1);
     const head = rig.body.getObjectByName('Head');
-    // tusks and brow are plain meshes pinned to the head, next to its named gear
-    const features = head.children.filter((c: any) => c.isMesh && !c.name).length;
+    // The open nasal helm exposes both tusks.
+    const features = head.children.filter((c: any) => c.isMesh && c.name === 'Tusk').length;
     const chest = rig.body.getObjectByName('Chest');
     const axe = rig.body.getObjectByName('Axe');
     const hand = rig.body.getObjectByName('Hand_R');
@@ -34,7 +34,7 @@ test('a troll hero is big, hunched and tusked; a rimeling soldier is small', asy
   });
   expect(hero.race).toBe('troll');
   expect(hero.height).toBeGreaterThan(2.3);
-  expect(hero.features).toBeGreaterThanOrEqual(3);
+  expect(hero.features).toBe(2);
   expect(hero.lean).toBeLessThan(-0.05);
   expect(hero.axeGap).toBeLessThan(0.25); // still held, not hanging off somewhere
 

@@ -171,6 +171,7 @@ export function buildHero(e: Entity, asset: HeroAsset): Rig {
     root, body, legs: [], arms: [], height: asset.height * e.scale * raceHeight(race), kind: 'humanoid', phase: 0,
     swingT: 9, castT: 0, casting: null, dieT: -1, bow: L.weapon === 'bow', cape: undefined,
     updatePose(dt, moved, dead, swingT) {
+      lean?.(false);
       // Running backwards plays the stride in reverse.
       const dx = e.x - lastX, dz = e.z - lastZ;
       lastX = e.x; lastZ = e.z;
@@ -184,8 +185,8 @@ export function buildHero(e: Entity, asset: HeroAsset): Rig {
           arms.fadeOut(0.1);
         }
         mixer.update(dt);
+        lean?.(true);
         draw?.(false);
-        lean();
         return;
       }
       if (dying) {
@@ -207,8 +208,8 @@ export function buildHero(e: Entity, asset: HeroAsset): Rig {
       else next = running ? upper.run : upper.idle;
       arms = fade(arms, next, next === upper.swing || next === upper.shoot ? 0.05 : 0.15, swung && (next === upper.swing || next === upper.shoot));
       mixer.update(dt);
+      lean?.(true);
       draw?.(next === upper.aim);
-      lean();
     },
   };
   return rig;
