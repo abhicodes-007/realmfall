@@ -692,8 +692,38 @@ function themeMat(th: Theme, part: 'floor' | 'wall' | 'rock' | 'prop' | 'accent'
   } else {
     m = new THREE.MeshBasicMaterial({ vertexColors: true });
   }
+  if (part === 'wall' || part === 'rock' || part === 'prop' || part === 'accent') cutaway(m as THREE.MeshStandardMaterial);
   mats.set(key, m);
   return m;
+}
+
+/**
+ * Whatever stands between the camera and the hero (wall, rock, pillar, lintel) dissolves in a
+ * dithered cylinder around the line of sight, so the hero is never lost behind the stone. It is
+ * cut in the shader: nothing to sort, and shadows are untouched.
+ */
+const CUT = { cutCam: { value: new THREE.Vector3() }, cutHero: { value: new THREE.Vector3() }, cutOn: { value: 0 } };
+function cutaway(m: THREE.MeshStandardMaterial) {
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, CUT);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCutWorld;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvCutWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vCutWorld;
+        uniform vec3 cutCam; uniform vec3 cutHero; uniform float cutOn;`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        if (cutOn > 0.5) {
+          vec3 ray = cutHero - cutCam;
+          float t = dot(vCutWorld - cutCam, ray) / max(dot(ray, ray), 1e-4);
+          float off = distance(vCutWorld, cutCam + ray * clamp(t, 0.0, 1.0));
+          float k = step(0.02, t) * (1.0 - smoothstep(0.9, 0.98, t)) * (1.0 - smoothstep(1.4, 3.0, off));
+          float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          if (k > ign * 0.98 + 0.01) discard;
+        }`);
+  };
+  m.customProgramCacheKey = () => 'dungeon-cutaway';
 }
 
 // --- building one dungeon -----------------------------------------------------------------
@@ -932,8 +962,11 @@ export class DungeonView {
   }
 
   /** Each frame: light the dungeon the focus is in (if any) from its nearest sources. */
-  update(d: DungeonDef | undefined, focus: THREE.Vector3, time: number, vh: number) {
+  update(d: DungeonDef | undefined, focus: THREE.Vector3, time: number, vh: number, camera: THREE.Vector3) {
     const b = d ? this.get(d) : null;
+    CUT.cutOn.value = b ? 1 : 0;
+    CUT.cutCam.value.copy(camera);
+    CUT.cutHero.value.set(focus.x, focus.y + 1.3, focus.z);
     if (b !== this.current) {
       if (this.current) this.current.motes.visible = false;
       this.current = b;
