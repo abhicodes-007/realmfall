@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.34.0',
+    date: '2026-11-29',
+    title: 'Everyone in sculpted armour',
+    notes: [
+      'Soldiers, guards, companions, rival heroes and townsfolk near you now wear the same sculpted armour and robes as your own hero, in their class’s colours and their people’s build. Farther away they are drawn more simply, to keep big battles smooth.',
+      'Keep lords wear their crowns.',
+    ],
+  },
+  {
     version: '0.32.0',
     date: '2026-11-29',
     title: 'Spell queuing',

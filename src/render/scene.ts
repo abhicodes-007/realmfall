@@ -24,7 +24,17 @@ interface View {
   plateKey?: string;
   /** drawn as a shadow: hidden, but seen by us */
   ghost?: boolean;
+  /** drawn with a sculpted hero model rather than blocks */
+  sculpted?: boolean;
 }
+
+/**
+ * People near the camera are drawn with the sculpted class models, and with blocks farther out.
+ * They swap in inside SCULPT_IN metres and back out beyond SCULPT_OUT, so nobody flickers at the
+ * edge, and at most SCULPT_MAX at a time, so a big battle stays affordable.
+ */
+const SCULPT_IN = 45, SCULPT_OUT = 60, SCULPT_MAX = 28;
+const PEOPLE = new Set(['player', 'soldier', 'guard', 'lord', 'npc', 'adventurer', 'companion']);
 
 /** One shared shadowy material for anyone hidden whom we can still see. */
 const GHOST = new THREE.MeshLambertMaterial({ color: '#2a2438', transparent: true, opacity: 0.38, depthWrite: false });
@@ -383,11 +393,21 @@ export class Renderer {
       this.heroes.set(model, null);
       loadHero(model).then(asset => {
         this.heroes.set(model, asset);
-        const player = this.w.player;
-        if (player && heroModel(player) === model) this.drop(player.id);
+        // anyone drawn from blocks while it loaded picks it up next frame
       }).catch(error => console.warn('Using the block-built hero:', error));
     }
     return this.heroes.get(model);
+  }
+
+  /** Builds and adds the view for an entity: its creature model, sculpted hero, or blocks. */
+  private makeView(e: Entity, sculpt: boolean, at?: { pos: THREE.Vector3; facing: number }): View {
+    const asset = e.mob?.variant ? this.creatures.get(e.mob.variant) : undefined;
+    const hero = sculpt ? this.heroFor(e) : undefined;
+    const rig = asset ? buildCreature(e, asset) : hero ? buildHero(e, hero) : buildRig(e);
+    const v: View = { e, rig, pos: at?.pos ?? new THREE.Vector3(e.x, e.y, e.z), facing: at?.facing ?? e.facing, sculpted: !!hero };
+    this.views.set(e.id, v);
+    this.scene.add(rig.root);
+    return v;
   }
 
   render(dt: number) {
@@ -401,6 +421,8 @@ export class Renderer {
     const tgt = p ? w.get(p.target) : undefined;
     const seen = new Set<number>();
     const smooth = 1 - Math.exp(-dt * 18);
+    let sculpted = 0;
+    for (const v of this.views.values()) if (v.sculpted) sculpted++;
     for (const e of w.list) {
       const dx = e.x - cam.x, dz = e.z - cam.z;
       const d2 = dx * dx + dz * dz;
@@ -408,13 +430,19 @@ export class Renderer {
       if (e.kind === 'door') continue;
       seen.add(e.id);
       let v = this.views.get(e.id);
+      // swap between sculpted and block-built people as they come near or go far
+      const person = !e.mob && PEOPLE.has(e.kind);
+      const want = person && (e === p || (v?.sculpted ? d2 < SCULPT_OUT * SCULPT_OUT : d2 < SCULPT_IN * SCULPT_IN && sculpted < SCULPT_MAX));
+      if (v && want !== !!v.sculpted && (!want || this.heroFor(e))) {
+        if (v.sculpted) sculpted--;
+        const keep = { pos: v.pos.clone(), facing: v.facing };
+        this.drop(e.id);
+        v = this.makeView(e, want, keep);
+        if (v.sculpted) sculpted++;
+      }
       if (!v) {
-        const asset = e.mob?.variant ? this.creatures.get(e.mob.variant) : undefined;
-        const hero = e === p ? this.heroFor(e) : undefined;
-        const rig = asset ? buildCreature(e, asset) : hero ? buildHero(e, hero) : buildRig(e);
-        v = { e, rig, pos: new THREE.Vector3(e.x, e.y, e.z), facing: e.facing };
-        this.views.set(e.id, v);
-        this.scene.add(rig.root);
+        v = this.makeView(e, want);
+        if (v.sculpted) sculpted++;
       }
       const before = v.pos.clone();
       if (v.pos.distanceToSquared(new THREE.Vector3(e.x, e.y, e.z)) > 100) v.pos.set(e.x, e.y, e.z);
