@@ -4,7 +4,8 @@ import type { World } from '../game/world';
 import type { Entity, GameEvent } from '../game/types';
 import { ABILITIES } from '../game/data';
 import { buildTerrain, buildWater } from './terrain';
-import { buildProps } from './props';
+import { buildProps, wind } from './props';
+import { Grass } from './grass';
 import { buildStructures, ownerColor, type KeepView } from './structures';
 import { buildDungeons, THEMES } from './dungeons';
 import { dungeonAt } from '../game/dungeon';
@@ -48,6 +49,7 @@ export class Renderer {
   readonly camera: THREE.PerspectiveCamera;
   private w: World;
   private creatures = new Map<string, CreatureAsset>();
+  private grass: Grass;
   private hero?: HeroAsset;
   private views = new Map<number, View>();
   private sun = new THREE.DirectionalLight('#fff3dc', 2.2);
@@ -135,6 +137,8 @@ export class Renderer {
     this.water = buildWater();
     this.scene.add(this.water);
     this.scene.add(buildProps(w.geo));
+    this.grass = new Grass(w.geo);
+    this.scene.add(this.grass.group);
     const st = buildStructures(w);
     this.scene.add(st.group);
     this.scene.add(buildDungeons(w));
@@ -379,6 +383,9 @@ export class Renderer {
   render(dt: number) {
     const w = this.w;
     const now = w.t;
+    wind.value += dt;
+    const anchor = w.player ?? this.focus;
+    this.grass.update(anchor.x, anchor.z);
     const cam = this.camera.position;
     const p = w.player;
     const tgt = p ? w.get(p.target) : undefined;

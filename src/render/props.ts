@@ -1,26 +1,77 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Geo, SITES, WORLD_R, FRONTIER_R, sectorOf, roadDist } from '../game/geo';
-import { fbm } from '../game/noise';
-import { Rng } from '../game/rng';
+import { fbm, vnoise } from '../game/noise';
+import { Rng, hash2 } from '../game/rng';
 
-function colored(g: THREE.BufferGeometry, hex: string, jitter = 0, rng?: Rng): THREE.BufferGeometry {
+/** Seconds of wind, advanced by the renderer each frame; every swaying material reads it. */
+export const wind = { value: 0 };
+
+/**
+ * A flat-shaded, vertex-coloured material whose vertices above `from` metres sway in the wind,
+ * each instance on its own phase. `amount` is metres of sway per metre of height.
+ */
+export function swayMaterial(from: number, amount: number, extra: THREE.MeshLambertMaterialParameters = {}) {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...extra });
+  if (amount <= 0) return m;
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uWind = wind;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uWind;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec2 ip = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz;
+        #else
+          vec2 ip = vec2(0.0);
+        #endif
+        float bend = max(0.0, transformed.y - ${from.toFixed(2)}) * ${amount.toFixed(4)};
+        transformed.x += (sin(uWind * 1.3 + ip.x * 0.07 + ip.y * 0.05) + 0.4 * sin(uWind * 3.1 + ip.y * 0.3)) * bend;
+        transformed.z += cos(uWind * 1.1 + ip.x * 0.05 - ip.y * 0.07) * bend * 0.7;`);
+  };
+  return m;
+}
+
+const tmp = new THREE.Color();
+
+/** Non-indexed copy with a colour attribute from `paint(position, normal)`, per vertex or (`flat`) per face. */
+function painted(g: THREE.BufferGeometry, paint: (p: THREE.Vector3, n: THREE.Vector3, out: THREE.Color) => THREE.Color, flat = false) {
   const ng = g.index ? g.toNonIndexed() : g;
-  const n = ng.attributes.position.count;
-  const col = new Float32Array(n * 3);
-  const c = new THREE.Color(hex);
-  for (let i = 0; i < n; i += 3) {
-    const f = 1 + (rng ? rng.range(-jitter, jitter) : 0);
-    for (let k = 0; k < 3; k++) {
-      col[(i + k) * 3] = c.r * f;
-      col[(i + k) * 3 + 1] = c.g * f;
-      col[(i + k) * 3 + 2] = c.b * f;
-    }
-  }
-  ng.setAttribute('color', new THREE.BufferAttribute(col, 3));
   ng.deleteAttribute('uv');
   ng.computeVertexNormals();
+  const pos = ng.attributes.position, nor = ng.attributes.normal;
+  const col = new Float32Array(pos.count * 3);
+  const p = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color();
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    if (flat) {
+      // one colour for the whole face, taken at its centre: crisp edges between colours
+      const f = i - (i % 3);
+      p.fromBufferAttribute(pos, f).add(a.fromBufferAttribute(pos, f + 1)).add(b.fromBufferAttribute(pos, f + 2)).divideScalar(3);
+      n.fromBufferAttribute(nor, f).add(a.fromBufferAttribute(nor, f + 1)).add(b.fromBufferAttribute(nor, f + 2)).normalize();
+    } else {
+      p.fromBufferAttribute(pos, i);
+      n.fromBufferAttribute(nor, i);
+    }
+    paint(p, n, c);
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  ng.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return ng;
+}
+
+/** Pushes vertices in and out with noise so spheres and cones stop looking machined. Shared corners move together. */
+function lumpy(g: THREE.BufferGeometry, amount: number, seed: number, centre = new THREE.Vector3()) {
+  const pos = g.attributes.position;
+  const p = new THREE.Vector3(), d = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i);
+    const k = vnoise(p.x * 1.7 + p.y * .9, p.z * 1.7 - p.y * .6, seed) - 0.5;
+    d.copy(p).sub(centre);
+    if (d.lengthSq() > 1e-6) d.normalize();
+    p.addScaledVector(d, k * amount * 2);
+    pos.setXYZ(i, p.x, p.y, p.z);
+  }
+  return g;
 }
 
 function build(parts: THREE.BufferGeometry[]) {
@@ -29,47 +80,175 @@ function build(parts: THREE.BufferGeometry[]) {
   return g;
 }
 
+/** Light from above and outside: darker low down and toward a canopy's heart, a touch of sun on top. */
+function shadeFoliage(base: string, top: string, centre: THREE.Vector3, radius: number, jitter: number, rng: Rng) {
+  const lo = new THREE.Color(base), hi = new THREE.Color(top);
+  return (p: THREE.Vector3, n: THREE.Vector3, out: THREE.Color) => {
+    const up = THREE.MathUtils.clamp((p.y - centre.y) / radius * 0.5 + 0.5, 0, 1);
+    const outward = THREE.MathUtils.clamp(p.distanceTo(centre) / radius, 0, 1.2);
+    out.copy(lo).lerp(hi, up * 0.8 + Math.max(0, n.y) * 0.2);
+    return out.multiplyScalar((0.72 + 0.32 * outward) * (1 + rng.range(-jitter, jitter)));
+  };
+}
+
+function trunk(h: number, rad: number, col: string, rng: Rng, segs = 1) {
+  const base = new THREE.Color(col);
+  // open-ended: the foot is underground and the top is inside the crown
+  return painted(new THREE.CylinderGeometry(rad * 0.65, rad, h, 6, segs, true).translate(0, h / 2, 0),
+    (p, _n, out) => out.copy(base).multiplyScalar((0.75 + 0.35 * Math.min(1, p.y / h)) * (1 + rng.range(-0.06, 0.06))));
+}
+
+function branch(from: THREE.Vector3, to: THREE.Vector3, rad: number, col: string) {
+  const len = from.distanceTo(to);
+  const g = new THREE.CylinderGeometry(rad * 0.55, rad, len, 5, 1, true).translate(0, len / 2, 0);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize()));
+  g.translate(from.x, from.y, from.z);
+  const c = new THREE.Color(col);
+  return painted(g, (_p, _n, out) => out.copy(c).multiplyScalar(0.85));
+}
+
+/** A cone with one extra ring `at` of the way up, centred like ConeGeometry. */
+function tier(r: number, h: number, at: number, segs = 8) {
+  const pos: number[] = [];
+  const ring = (k: number, f: number) => {
+    const a = (k / segs) * Math.PI * 2;
+    return [Math.sin(a) * r * (1 - f), -h / 2 + h * f, Math.cos(a) * r * (1 - f)];
+  };
+  const apex = [0, h / 2, 0], centre = [0, -h / 2, 0];
+  for (let k = 0; k < segs; k++) {
+    const b0 = ring(k, 0), b1 = ring(k + 1, 0), m0 = ring(k, at), m1 = ring(k + 1, at);
+    pos.push(...m0, ...b0, ...b1, ...m0, ...b1, ...m1, ...apex, ...m0, ...m1, ...centre, ...b1, ...b0);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return g;
+}
+
+function pine(rng: Rng, snow: boolean) {
+  const parts = [trunk(2.2, 0.3, '#5b3d26', rng)];
+  const tiers = 4 + (rng.chance(0.5) ? 1 : 0);
+  let y = 2.0, r = 2.7;
+  const needles = snow ? '#24473a' : '#2b5634', tips = snow ? '#3d6b4e' : '#4f8a4a';
+  for (let t = 0; t < tiers; t++) {
+    const h = r * 1.35;
+    // snowy tiers get one ring of vertices just above the rim, so the snow has an edge of its own
+    const cone = (snow ? tier(r, h, 0.22) : new THREE.ConeGeometry(r, h, 8, 1, false)).translate(0, y + h / 2, 0);
+    // the tier's rim droops and its edge goes ragged
+    const pos = cone.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
+      const rim = Math.hypot(px, pz) / r;
+      pos.setY(i, py - rim * rim * 0.35 + (vnoise(px * 2, pz * 2, t * 13 + 5) - 0.5) * 0.4 * rim);
+    }
+    const centre = new THREE.Vector3(0, y + h * 0.35, 0);
+    const leaf = shadeFoliage(needles, tips, centre, r, 0.08, rng);
+    parts.push(painted(cone, (p, n, out) => {
+      leaf(p, n, out);
+      // snow settles on what faces the sky
+      if (snow) {
+        // snow lies on the upper part of each tier; the drooping rim and the underside stay green
+        const rel = (p.y - y) / h;
+        // (each tier hides its upper half inside the next, so the snow starts just above the rim)
+        const capped = rel > 0.22 || vnoise(p.x * 1.7, p.z * 1.7, 41 + t) > 0.68;
+        if (n.y > 0 && capped) out.lerp(tmp.set('#f2f6f8'), 0.94);
+      }
+      return out;
+    }, snow));
+    y += h * 0.5;
+    r *= 0.74;
+  }
+  return build(parts);
+}
+
+function broadleaf(rng: Rng, size: number, clusters: number, leaf: [string, string], bark: string) {
+  const h = 3.2 * size;
+  const parts = [trunk(h, 0.42 * size, bark, rng)];
+  const crown = new THREE.Vector3(0, h + 1.4 * size, 0);
+  for (let b = 0; b < 2; b++) {
+    const a = rng.range(0, Math.PI * 2);
+    parts.push(branch(new THREE.Vector3(0, h * 0.7, 0),
+      new THREE.Vector3(Math.cos(a) * 1.5 * size, h + 0.6 * size, Math.sin(a) * 1.5 * size), 0.2 * size, bark));
+  }
+  for (let c = 0; c < clusters; c++) {
+    const a = (c / clusters) * Math.PI * 2 + rng.range(-0.4, 0.4);
+    const top = c === 0;
+    const rr = (top ? 2.4 : rng.range(1.5, 2.0)) * size;
+    const centre = top ? crown.clone().add(new THREE.Vector3(0, 0.9 * size, 0))
+      : crown.clone().add(new THREE.Vector3(Math.cos(a) * 1.7 * size, rng.range(-0.6, 0.4) * size, Math.sin(a) * 1.7 * size));
+    const g = new THREE.IcosahedronGeometry(rr, 0).scale(1, 0.82, 1).translate(centre.x, centre.y, centre.z);
+    lumpy(g, rr * 0.22, c * 31 + 7, centre);
+    parts.push(painted(g, shadeFoliage(leaf[0], leaf[1], crown, 3.6 * size, 0.07, rng)));
+  }
+  return build(parts);
+}
+
+function birch(rng: Rng) {
+  const h = 4.8;
+  const bark = new THREE.Color('#e8e4da'), mark = new THREE.Color('#3a3530');
+  const stem = painted(new THREE.CylinderGeometry(0.15, 0.22, h, 6, 4, true).translate(0, h / 2, 0), (p, _n, out) => {
+    const band = vnoise(p.y * 3.1, Math.atan2(p.z, p.x) * 1.5, 77);
+    return out.copy(band > 0.68 ? mark : bark).multiplyScalar(0.8 + 0.25 * Math.min(1, p.y / h));
+  });
+  const parts = [stem];
+  const crown = new THREE.Vector3(0, h - 0.4, 0);
+  for (let c = 0; c < 5; c++) {
+    const a = c * 1.9 + rng.range(-0.3, 0.3);
+    const top = c === 0;
+    const centre = crown.clone().add(top ? new THREE.Vector3(0, 1.3, 0)
+      : new THREE.Vector3(Math.cos(a) * 0.75, rng.range(-1.4, 0.5), Math.sin(a) * 0.75));
+    const g = new THREE.IcosahedronGeometry(top ? 1.2 : 0.95, 0).scale(1, 1.45, 1).translate(centre.x, centre.y, centre.z);
+    lumpy(g, 0.2, c * 17 + 3, centre);
+    parts.push(painted(g, shadeFoliage('#6f9a3a', '#b7d066', crown, 2.4, 0.07, rng)));
+  }
+  return build(parts);
+}
+
+function rock(rng: Rng) {
+  const g = new THREE.IcosahedronGeometry(1.2, 1).scale(1.35, 0.72, 1.05);
+  lumpy(g, 0.28, rng.int(1, 999));
+  const stone = new THREE.Color('#86827b'), dark = new THREE.Color('#5f5b55'), moss = new THREE.Color('#5f7d3a');
+  return build([painted(g, (p, n, out) => {
+    out.copy(dark).lerp(stone, THREE.MathUtils.clamp(p.y / 0.9 + 0.5, 0, 1));
+    if (n.y > 0.55) out.lerp(moss, THREE.MathUtils.smoothstep(n.y, 0.55, 0.9) * 0.7 * vnoise(p.x * 2, p.z * 2, 9));
+    return out.multiplyScalar(1 + rng.range(-0.05, 0.05));
+  })]);
+}
+
+function bush(rng: Rng) {
+  const parts: THREE.BufferGeometry[] = [];
+  const mid = new THREE.Vector3(0, 0.5, 0);
+  for (let c = 0; c < 3; c++) {
+    const a = c * 2.2;
+    const centre = new THREE.Vector3(Math.cos(a) * 0.45, 0.45 + (c === 0 ? 0.25 : 0), Math.sin(a) * 0.45);
+    const g = new THREE.IcosahedronGeometry(c === 0 ? 0.8 : 0.65, 0).scale(1.15, 0.85, 1.15).translate(centre.x, centre.y, centre.z);
+    lumpy(g, 0.14, c * 11 + 2, centre);
+    parts.push(painted(g, shadeFoliage('#335d2a', '#6c9a45', mid, 1.0, 0.08, rng)));
+  }
+  return build(parts);
+}
+
 export function treeGeometries() {
   const r = new Rng(7);
-  const trunk = (h: number, rad: number, col = '#5b3d26') => colored(new THREE.CylinderGeometry(rad * 0.7, rad, h, 6).translate(0, h / 2, 0), col, 0.08, r);
-  const pine = build([
-    trunk(2.4, 0.32),
-    colored(new THREE.ConeGeometry(2.6, 3.6, 7).translate(0, 3.4, 0), '#2f5a33', 0.12, r),
-    colored(new THREE.ConeGeometry(2.0, 3.0, 7).translate(0, 5.3, 0), '#356438', 0.12, r),
-    colored(new THREE.ConeGeometry(1.3, 2.6, 7).translate(0, 7.0, 0), '#3b6e3d', 0.12, r),
-  ]);
-  const snowPine = build([
-    trunk(2.4, 0.32),
-    colored(new THREE.ConeGeometry(2.6, 3.6, 7).translate(0, 3.4, 0), '#2c4f3a', 0.1, r),
-    colored(new THREE.ConeGeometry(2.0, 3.0, 7).translate(0, 5.3, 0), '#dfe9ee', 0.05, r),
-    colored(new THREE.ConeGeometry(1.3, 2.6, 7).translate(0, 7.0, 0), '#f2f6f8', 0.05, r),
-  ]);
-  const oak = build([
-    trunk(3.2, 0.45, '#4f3522'),
-    colored(new THREE.IcosahedronGeometry(2.8, 0).translate(0, 5.0, 0), '#3f7a35', 0.15, r),
-    colored(new THREE.IcosahedronGeometry(2.0, 0).translate(1.6, 4.2, 0.6), '#4a8a3b', 0.15, r),
-    colored(new THREE.IcosahedronGeometry(1.9, 0).translate(-1.4, 4.5, -0.8), '#356b2f', 0.15, r),
-  ]);
-  const bigOak = build([
-    trunk(4.5, 0.8, '#45301f'),
-    colored(new THREE.IcosahedronGeometry(4.2, 0).translate(0, 7.2, 0), '#2f6a2c', 0.15, r),
-    colored(new THREE.IcosahedronGeometry(3.0, 0).translate(2.6, 6.0, 1), '#3a7a32', 0.15, r),
-    colored(new THREE.IcosahedronGeometry(3.0, 0).translate(-2.4, 6.4, -1.2), '#285e27', 0.15, r),
-    colored(new THREE.IcosahedronGeometry(2.4, 0).translate(0.5, 9.4, -0.6), '#3c7f35', 0.15, r),
-  ]);
-  const birch = build([
-    trunk(4.6, 0.22, '#e8e4da'),
-    colored(new THREE.IcosahedronGeometry(1.6, 0).scale(1, 1.6, 1).translate(0, 5.4, 0), '#8fb14a', 0.15, r),
-    colored(new THREE.IcosahedronGeometry(1.1, 0).scale(1, 1.4, 1).translate(0.6, 4.2, 0.3), '#a3c25a', 0.15, r),
-  ]);
-  const rock = build([colored(new THREE.DodecahedronGeometry(1.2, 0).scale(1.3, 0.75, 1), '#85817a', 0.12, r)]);
-  const bush = build([colored(new THREE.IcosahedronGeometry(0.9, 0).scale(1.2, 0.8, 1.2).translate(0, 0.5, 0), '#4c7c39', 0.18, r)]);
-  return { pine, snowPine, oak, bigOak, birch, rock, bush };
+  return {
+    pine: pine(r, false), pine2: pine(r, false),
+    snowPine: pine(r, true), snowPine2: pine(r, true),
+    oak: broadleaf(r, 1, 5, ['#2f6a2a', '#6aa043'], '#4f3522'), oak2: broadleaf(r, 0.95, 4, ['#356f2c', '#78aa4a'], '#4f3522'),
+    bigOak: broadleaf(r, 1.45, 7, ['#285e27', '#5c9640'], '#45301f'),
+    birch: birch(r),
+    rock: rock(r), rock2: rock(r),
+    bush: bush(r),
+  };
 }
 
 type Kind = keyof ReturnType<typeof treeGeometries>;
+type Base = 'pine' | 'snowPine' | 'oak' | 'bigOak' | 'birch' | 'rock' | 'bush';
+const VARIANTS: Record<Base, Kind[]> = {
+  pine: ['pine', 'pine2'], snowPine: ['snowPine', 'snowPine2'], oak: ['oak', 'oak2'], bigOak: ['bigOak'],
+  birch: ['birch'], rock: ['rock', 'rock2'], bush: ['bush'],
+};
 
-const CHUNKS = 8;
+// Larger chunks than the map's grid keep draw calls down now that some kinds come in two shapes.
+const CHUNKS = 6;
 const CHUNK = (WORLD_R * 2) / CHUNKS;
 
 /** Scatters trees, rocks and bushes over the world, as instanced meshes in chunks so the camera can cull them. */
@@ -80,7 +259,11 @@ export function buildProps(geo: Geo): THREE.Group {
   const colors = new Map<string, THREE.Color[]>();
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
-  const put = (kind: Kind, x: number, z: number, scale: number, sink = 0.2) => {
+  const put = (base: Base, x: number, z: number, scale: number, sink = 0.2) => {
+    const options = VARIANTS[base];
+    // Shape and tint come from the spot, not the placement sequence, so the forest stays where it was.
+    const spot = hash2(Math.round(x * 8), Math.round(z * 8), 4242);
+    const kind = options[Math.floor(spot * options.length)];
     const ci = Math.min(CHUNKS - 1, Math.max(0, Math.floor((x + WORLD_R) / CHUNK)));
     const cj = Math.min(CHUNKS - 1, Math.max(0, Math.floor((z + WORLD_R) / CHUNK)));
     const key = `${kind}:${ci}:${cj}`;
@@ -90,7 +273,9 @@ export function buildProps(geo: Geo): THREE.Group {
     s.set(scale * rng.range(0.9, 1.1), scale * rng.range(0.85, 1.2), scale * rng.range(0.9, 1.1));
     p.set(x, geo.height(x, z) - sink, z);
     b.push(m.compose(p, q, s).clone());
-    colors.get(key)!.push(new THREE.Color().setHSL(0, 0, rng.range(0.85, 1.12)));
+    // a little hue and lightness drift per tree, so a forest isn't one colour
+    const l = rng.range(0.86, 1.1), warm = (hash2(Math.round(x * 8), Math.round(z * 8), 4243) - 0.5) * 0.1;
+    colors.get(key)!.push(new THREE.Color(l * (1 + warm), l, l * (1 - warm * 1.5)));
   };
   const clear = (x: number, z: number) => {
     for (const st of SITES) {
@@ -112,7 +297,7 @@ export function buildProps(geo: Geo): THREE.Group {
       const dens = fbm(px / 160, pz / 160, geo.seed + 300);
       const ridge = geo.ridge(px, pz);
       let p0 = 0;
-      let kind: Kind = 'oak';
+      let kind: Base = 'oak';
       if (ridge > 0.3) {
         if (h > 85) continue;
         p0 = 0.18;
@@ -139,10 +324,12 @@ export function buildProps(geo: Geo): THREE.Group {
   }
   const group = new THREE.Group();
   group.name = 'props';
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const trees = swayMaterial(2.5, 0.012), shrubs = swayMaterial(0.3, 0.05), stone = swayMaterial(0, 0);
   for (const [key, mats] of buckets) {
     const kind = key.split(':')[0] as Kind;
+    const material = kind.startsWith('rock') ? stone : kind === 'bush' ? shrubs : trees;
     const mesh = new THREE.InstancedMesh(geoms[kind], material, mats.length);
+    mesh.userData.kind = kind;
     const cols = colors.get(key)!;
     mats.forEach((mm, i) => {
       mesh.setMatrixAt(i, mm);
