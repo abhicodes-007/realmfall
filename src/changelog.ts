@@ -7,6 +7,12 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.23.0',
+    date: '2026-11-29',
+    title: 'Eldwyn’s Ranger',
+    notes: ['The Ranger wears a sage hood and an owl-patterned shoulder wrap. Her recurved elm bow draws an arrow from a fern-green quiver.'],
+  },
+  {
     version: '0.22.0',
     date: '2026-11-29',
     title: 'Eldwyn’s Thornguard',
