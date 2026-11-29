@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.41.0',
+    date: '2026-11-29',
+    title: 'The bog sprite',
+    notes: [
+      'Bog sprites are no longer glowing balls. Each is a small glowing fae with big dark eyes, long pointed ears and a leafy crest, hovering on four see-through dragonfly wings. They lean into flight, throw their spells from an outstretched hand, and drop to the ground when they die.',
+    ],
+  },
+  {
     version: '0.40.0',
     date: '2026-11-29',
     title: 'The will-o’-wisp',

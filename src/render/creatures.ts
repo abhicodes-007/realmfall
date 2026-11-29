@@ -8,6 +8,7 @@ import ratUrl from '../assets/river-rat.glb?url';
 import spiderUrl from '../assets/cave-spider.glb?url';
 import crabUrl from '../assets/shore-crab.glb?url';
 import wispUrl from '../assets/will-o-wisp.glb?url';
+import faeUrl from '../assets/bog-sprite.glb?url';
 import type { MobDef } from '../game/data';
 import type { Entity } from '../game/types';
 import type { Rig } from './models';
@@ -35,6 +36,7 @@ export const CREATURES: Record<string, CreatureDef> = {
   spider: { url: spiderUrl, tints: { Coat: ['color', 2.6], Pattern: ['color2', 1.9] }, stride: 2 },
   crab: { url: crabUrl, tints: { Coat: ['color', 2.4], Pattern: ['color2', 1.2] }, stride: 1.6 },
   wisp: { url: wispUrl, tints: { Flame: ['color2', 1.2], Core: ['color', 1] }, glow: { Flame: 1.3, Core: 3 }, fade: { Flame: 0.45 }, stride: 1.5 },
+  fae: { url: faeUrl, tints: { Skin: ['color', 1], Wing: ['color', 1.2] }, glow: { Skin: 0.55, Wing: 0.9 }, fade: { Wing: 0.4 }, stride: 1.5 },
   bear: { url: bearUrl, tints: { Coat: ['color', 3.6], Moss: ['color2', 1.7] }, stride: 1.5 },
 };
 
