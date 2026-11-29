@@ -7,6 +7,12 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.18.0',
+    date: '2026-11-29',
+    title: 'Hroth’s Huskarl',
+    notes: ['The Huskarl wears a nasal helm and a blue shoulder cloak over riveted armour. A bearded axe and a round painted shield follow him into the fjord.'],
+  },
+  {
     version: '0.17.0',
     date: '2026-11-29',
     title: 'Valmora’s Yeoman',
