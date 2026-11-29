@@ -715,3 +715,23 @@ describe('dungeon bosses', () => {
     }
   }, 120000);
 });
+
+describe('backpack', () => {
+  it('sorts upgrades first, then by slot and strength, and skips what is too high to wear', () => {
+    const w = new World(5, { populate: false, headless: true });
+    const c = World.newChar('Packer', 0, 'warden', 4);
+    w.spawnPlayer(c);
+    const worn = c.equip;
+    c.bag = [
+      { ...worn.feet, uid: 101, af: 0.5 },
+      { ...worn.weapon, uid: 102, dps: 0.5 },
+      { ...worn.weapon, uid: 103, dps: 90, level: 40 },
+      { ...worn.helm, uid: 104, af: 90 },
+      { ...worn.weapon, uid: 105, dps: 1 },
+    ];
+    w.sortBag();
+    expect(c.bag.map((it) => it.uid)).toEqual([104, 103, 105, 102, 101]);
+    w.equip(103);
+    expect(c.equip.weapon.uid).not.toBe(103);
+  });
+});

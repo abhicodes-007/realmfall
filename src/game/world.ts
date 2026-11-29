@@ -9,7 +9,7 @@ import {
   realmRank, RANK_TITLES, classFor, realmName, BOSSES, RACES, racesOf, defaultRace, type RaceId, type BossDef, type Role, type AbilityDef, type ClassId, type MobDef, type EffectDef, type BuffStat,
 } from './data';
 import { classDerived, mobDerived } from './stats';
-import { makeItem, potion, starterKit, SLOTS, shopPrice, type Item } from './items';
+import { makeItem, potion, starterKit, SLOTS, shopPrice, itemScore, isUpgrade, canWear, BAG_SIZE, type Item } from './items';
 import type { Entity, Effect, GameEvent, LogKind, CharSave, Team, Kind, NpcRole, Task } from './types';
 import { thinkMob, thinkCombatant } from './ai';
 import { BeaconMission } from './beacon';
@@ -1561,7 +1561,7 @@ export class World {
 
   giveItem(it: Item) {
     const ch = this.char!;
-    if (ch.bag.length >= 30) {
+    if (ch.bag.length >= BAG_SIZE) {
       this.log(`Your backpack is full! The ${it.name} is lost.`, 'error');
       return false;
     }
@@ -1577,7 +1577,7 @@ export class World {
     const i = ch.bag.findIndex((it) => it.uid === uid);
     if (i < 0) return;
     const it = ch.bag[i];
-    if (it.level > ch.level + 2) {
+    if (!canWear(it, ch.level)) {
       this.log(`You must be level ${it.level - 2} to use that.`, 'error');
       return;
     }
@@ -1597,6 +1597,13 @@ export class World {
     ch.bag.splice(i, 1);
     ch.copper += it.value;
     this.log(`You sell the ${it.name} for ${moneyText(it.value)}.`, 'loot');
+  }
+
+  /** Orders the backpack: upgrades first, then by slot, best first. */
+  sortBag() {
+    const ch = this.char!;
+    const up = (it: Item) => isUpgrade(it, ch.equip[it.slot], ch.level) ? 0 : 1;
+    ch.bag.sort((a, b) => up(a) - up(b) || SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || itemScore(b) - itemScore(a) || a.uid - b.uid);
   }
 
   destroy(uid: number) {
@@ -1628,7 +1635,7 @@ export class World {
       this.log(`You buy a ${it === 'health' ? 'Healing Draught' : 'Draught of Clarity'} for ${moneyText(price)}.`, 'loot');
       return true;
     }
-    if (ch.bag.length >= 30) {
+    if (ch.bag.length >= BAG_SIZE) {
       this.log('Your backpack is full!', 'error');
       return false;
     }
