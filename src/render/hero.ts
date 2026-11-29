@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import heroUrl from '../assets/hero.glb?url';
+import mistweaverUrl from '../assets/mistweaver.glb?url';
 import wardenUrl from '../assets/keep-warden.glb?url';
 import { CLASSES, RUN_SPEED } from '../game/data';
 import type { Entity } from '../game/types';
@@ -15,12 +16,13 @@ export const GEAR = ['Robe', 'Hair', 'Beard', 'Helm', 'Crown', 'Hood', 'Hat', 'C
 
 const MODELS = {
   shared: { url: heroUrl, height: 2.05 },
+  mistweaver: { url: mistweaverUrl, height: 1.83 },
   warden: { url: wardenUrl, height: 1.86 },
 };
 export type HeroModel = keyof typeof MODELS;
 
 export function heroModel(e: Entity): HeroModel {
-  return e.cls === 'warden' ? 'warden' : 'shared';
+  return e.cls === 'warden' || e.cls === 'mistweaver' ? e.cls : 'shared';
 }
 
 function split(clip: THREE.AnimationClip, lower: boolean) {
