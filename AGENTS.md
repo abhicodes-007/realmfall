@@ -17,7 +17,7 @@ A PR with a change a player can see (a release, per the section above) shows it,
 
 - **Before and after screenshots** of each screen the change touches, taken the same way: same viewport (1280×800), same `?seed=` and URL parameters, same selections. Take "before" from `master` (a worktree of it, or the previous version under `/vX.Y.Z/`). Look at each one before posting it: in headless Chromium a WebGL view can come out blank or half-loaded.
 - **Keep the images off `master`.** Commit them to `pr-images/` in one commit, delete them in the next, and push both together. Then link each image by the first commit's SHA (`https://github.com/<owner>/<repo>/raw/<sha>/pr-images/<name>.webp`) in a before/after table in the description. Pushing both at once matters: with auto-merge on, a PR can merge between two pushes and bring the images with it. Prefer WebP to keep the history small.
-- **The beta link.** `.github/workflows/beta.yml` adds the PR's playable beta link (`/pr/N/`) to the end of the description on its first run, so don't edit out the line marked `<!-- beta-link -->`. Mention it when you ask someone to try the change.
+- **The beta link.** `.github/workflows/beta.yml` adds the PR's playable beta link (`https://<owner>.github.io/<repo>/pr/N/`) to the end of the description unless the description already has it, so don't edit it out. Mention it when you ask someone to try the change.
 
 Docs, test and refactor PRs need none of this.
 

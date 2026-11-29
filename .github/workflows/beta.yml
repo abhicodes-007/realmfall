@@ -32,10 +32,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          # The marker keeps this to one link, however often the PR changes. Editing the body
-          # sends an `edited` event without a title change, which the job above skips.
-          body=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
-          case "$body" in *"<!-- beta-link -->"*) echo "Already linked"; exit 0 ;; esac
+          # Once is enough: skip a description that already has the link, whoever put it there.
+          # Editing the body sends an `edited` event without a title change, which the job skips.
           url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/pr/$PR/"
-          printf '%s\n\n<!-- beta-link -->\n**Try it:** %s (rebuilt a few minutes after each push)\n' "$body" "$url" > body.md
+          body=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
+          case "$body" in *"$url"*) echo "Already linked"; exit 0 ;; esac
+          printf '%s\n\n**Try it:** %s (rebuilt a few minutes after each push)\n' "$body" "$url" > body.md
           gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --body-file body.md
