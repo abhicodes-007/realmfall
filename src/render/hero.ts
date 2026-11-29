@@ -8,6 +8,7 @@ import huskarlUrl from '../assets/huskarl.glb?url';
 import wizardUrl from '../assets/wizard.glb?url';
 import druidUrl from '../assets/druid.glb?url';
 import cutthroatUrl from '../assets/cutthroat.glb?url';
+import thornguardUrl from '../assets/thornguard.glb?url';
 import heroUrl from '../assets/hero.glb?url';
 import mistweaverUrl from '../assets/mistweaver.glb?url';
 import wardenUrl from '../assets/keep-warden.glb?url';
@@ -30,6 +31,7 @@ const MODELS = {
   wizard: { url: wizardUrl, height: 1.84 },
   druid: { url: druidUrl, height: 1.82 },
   cutthroat: { url: cutthroatUrl, height: 1.82 },
+  thornguard: { url: thornguardUrl, height: 1.85 },
   shared: { url: heroUrl, height: 2.05 },
   mistweaver: { url: mistweaverUrl, height: 1.83 },
   warden: { url: wardenUrl, height: 1.86 },

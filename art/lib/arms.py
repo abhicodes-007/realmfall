@@ -213,3 +213,26 @@ def forged_blade(figure, style, *, length, width, grip):
         for i in range(4):
             j=(i+1)%4;mesh.face([a[i],a[j],b[j],b[i]],steel,['a4aaac','7e898d','a1a7a9','728085'][i])
     mesh.face(rings[-1],steel,'9aa4a6')
+
+
+def briar_shield(figure):
+    joint='Forearm_L'
+    shield=figure.part('Shield',joint)
+    paint=figure.material('Green hide and antique brass',.79,dyed=True)
+    outline=[(-.20,.23),(-.12,.27),(0,.29),(.12,.27),(.20,.23),(.224,.05),
+             (.17,-.15),(.08,-.29),(0,-.37),(-.08,-.29),(-.17,-.15),(-.224,.05)]
+    def loop(scale,depth):
+        return [shield.add_vert((.04+x*scale,.35+depth,1.08+z*scale),joint) for x,z in outline]
+    a=loop(1,0);shield.face(a[::-1],paint,'5b4330')
+    for scale,depth,color in [(1,.021,'695437'),(.96,.027,'a08b59'),(.91,.032,'52472d'),(.19,.063,'4a5741')]:
+        b=loop(scale,depth)
+        for i in range(len(a)):
+            j=(i+1)%len(a);shield.face([a[i],a[j],b[j],b[i]],paint,color)
+        a=b
+    shield.face(a,paint,'877747')
+    for sign in [-1,1]:
+        points=[(.04,.419,.81),(.04+sign*.08,.411,1.00),(.04+sign*.15,.400,1.16),(.04+sign*.10,.400,1.29)]
+        _rod(shield,joint,paint,[(p,.006,.005) for p in points],['a08851'],6)
+        for z,w in [(1.01,.08),(1.11,.12),(1.22,.135)]:
+            _rod(shield,joint,paint,[((.04+sign*w,.409,z),.010,.006),
+                                    ((.04+sign*(w-.037),.410,z+.047),.002,.002)],['ad9564'],5)

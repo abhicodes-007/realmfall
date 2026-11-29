@@ -95,6 +95,7 @@ Player models use Blender source in `art/` and original costume atlases in `art/
 | Valmora’s Wizard | `art/wizard.py` | `src/assets/wizard.glb` |
 | Eldwyn’s Druid | `art/druid.py` | `src/assets/druid.glb` |
 | Valmora’s Cutthroat | `art/cutthroat.py` | `src/assets/cutthroat.glb` |
+| Eldwyn’s Thornguard | `art/thornguard.py` | `src/assets/thornguard.glb` |
 
 `art/hero.py` exports the shared humanoid model, `src/assets/hero.glb`, with toggleable gear and realm dyes.
 
