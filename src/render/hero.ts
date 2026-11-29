@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import hunterUrl from '../assets/hunter.glb?url';
 import clericUrl from '../assets/cleric.glb?url';
+import yeomanUrl from '../assets/yeoman.glb?url';
 import heroUrl from '../assets/hero.glb?url';
 import mistweaverUrl from '../assets/mistweaver.glb?url';
 import wardenUrl from '../assets/keep-warden.glb?url';
@@ -20,6 +21,7 @@ export const GEAR = ['Robe', 'Hair', 'Beard', 'Helm', 'Crown', 'Hood', 'Hat', 'C
 const MODELS = {
   hunter: { url: hunterUrl, height: 1.84 },
   cleric: { url: clericUrl, height: 1.82 },
+  yeoman: { url: yeomanUrl, height: 1.84 },
   shared: { url: heroUrl, height: 2.05 },
   mistweaver: { url: mistweaverUrl, height: 1.83 },
   warden: { url: wardenUrl, height: 1.86 },

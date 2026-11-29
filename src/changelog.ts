@@ -7,6 +7,12 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.17.0',
+    date: '2026-11-29',
+    title: 'Valmora’s Yeoman',
+    notes: ['The Yeoman wears a red and indigo livery jack and a feathered bycocket. A tall self bow and a sheaf of arrows mark the Marcher longbowman.'],
+  },
+  {
     version: '0.16.0',
     date: '2026-11-29',
     title: "Valmora’s Cleric",

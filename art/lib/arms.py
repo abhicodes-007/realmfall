@@ -65,3 +65,42 @@ def sun_shield(figure):
     band(field,sun,'a4997e')
     medallion=ring(.18,.068);band(sun,medallion,'a77a39')
     shield.face(medallion,hide,'be9754')
+
+
+def longbow(figure, *, length, reflex, wood, quiver):
+    joint = 'Hand_L'
+    bow = figure.part('Bow',joint)
+    tackle = figure.material('Bowstave, horn and leather',.84,dyed=True)
+    grip = (.036,.275,.89)
+    arc=[]
+    for i in range(-20,21):
+        t=i/20
+        x=grip[0]-.18*t*t+reflex*t**8
+        width=.020*(1-abs(t)**1.55)+.003
+        arc.append(((x,grip[1],grip[2]+length*t/2),width,width*.68))
+    _rod(bow,joint,tackle,arc,wood)
+    string=figure.part('RestingString',joint)
+    _rod(string,joint,tackle,[(arc[k][0],.0021,.0021) for k in [0,-1]],['bead90'],5)
+    for p,name in [(arc[0][0],'LowerNock'),(arc[-1][0],'UpperNock'),(grip,'ArrowRest')]:
+        x,y,z=p
+        piece=figure.part(name,joint)
+        _rod(piece,joint,tackle,[((x,y,z-.009),.006,.006),((x,y,z+.009),.006,.006)],['aa956c'],6)
+    for i in range(-5,6):
+        z=grip[2]+i*.011
+        _rod(bow,joint,tackle,[((grip[0],grip[1],z-.004),.025,.020),
+                              ((grip[0],grip[1],z+.004),.025,.020)],['5f4231','71553e'])
+    bag=figure.part('ArrowSheaf','Chest')
+    def spine(t):return (-.147-.045*t,-.14+.277*t,.96+.59*t)
+    leather=['775039','864e3d','684334'] if quiver=='oxblood' else ['515337','666044','53523e']
+    _rod(bag,'Chest',tackle,[(spine(t),r,r*.78) for t,r in [(0,.03),(.06,.046),(.86,.057),(.96,.064),(1,.062)]],leather,16)
+    for i in range(7):
+        a=i*math.tau/7
+        def shaft(t):
+            x,y,z=spine(t)
+            return x+.023*math.cos(a),y+.032*math.sin(a),z
+        top=1.25+(i%3)*.029
+        _rod(bag,'Chest',tackle,[(shaft(1),.003,.003),(shaft(top),.003,.003)],wood,6)
+        for k in range(3):
+            x,y,z=shaft(top)
+            feather=(x+.015*math.cos(k*math.tau/3),y+.015*math.sin(k*math.tau/3),z-.014)
+            bag.face([bag.add_vert(p,'Chest') for p in [shaft(top-.13),shaft(top-.012),feather]],tackle,'bbb6a1')
