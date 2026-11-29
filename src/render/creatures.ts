@@ -7,6 +7,7 @@ import bearUrl from '../assets/moss-bear.glb?url';
 import type { MobDef } from '../game/data';
 import type { Entity } from '../game/types';
 import type { Rig } from './models';
+import { fromZero } from './anim';
 
 /**
  * Creatures with a sculpted model, by MobDef variant. Each GLB comes from a script in `art/`
@@ -23,6 +24,7 @@ export const CREATURES: Record<string, { url: string; tints: Record<string, [key
 
 export async function loadCreature(variant: string) {
   const { scene, animations } = await new GLTFLoader().loadAsync(CREATURES[variant].url);
+  fromZero(animations);
   function clip(name: string) {
     const result = THREE.AnimationClip.findByName(animations, name);
     if (!result) throw new Error(`Missing ${variant} animation: ${name}`);
