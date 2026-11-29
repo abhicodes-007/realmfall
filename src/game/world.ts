@@ -1080,7 +1080,7 @@ export class World {
     if (d.dead) return;
     const real = Math.min(d.maxHp - d.hp, Math.round(amount));
     d.hp += real;
-    this.events.push({ type: 'heal', id: d.id, src: src.id, amount: real });
+    this.events.push({ type: 'heal', id: d.id, src: src.id, amount: real, tick });
     if (src === this.player) {
       if (d === src) this.log(`You heal yourself for ${real} hit points.${tick ? '' : ''}`, 'heal');
       else this.log(`You heal ${d.name} for ${real} hit points.`, 'heal');
@@ -1180,6 +1180,7 @@ export class World {
       if (target && this.hostile(e, target)) e.lastCombat = this.t;
       return null;
     }
+    this.events.push({ type: 'ability', id: e.id, ab: abId, target: target?.id });
     this.resolve(e, ab, target);
     return null;
   }
