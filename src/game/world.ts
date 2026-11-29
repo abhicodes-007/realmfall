@@ -1900,14 +1900,16 @@ export class World {
     return null;
   }
 
+  /** Sends one hireling away. Everyone else stays the same body; later formation slots close up. */
   dismiss(slot: number) {
     const ch = this.char!;
     const m = ch.party[slot];
     if (!m) return;
-    for (const c of this.companions()) this.remove(c);
+    const gone = this.companions().find((c) => c.slot === slot);
+    if (gone) this.remove(gone);
     ch.party.splice(slot, 1);
+    for (const c of this.companions()) if (c.slot != null && c.slot > slot) c.slot -= 1;
     this.log(`${m.name} leaves your company.`, 'system');
-    ch.party.forEach((_, i) => this.spawnCompanion(i));
   }
 
   private spawnCompanion(slot: number): Entity {

@@ -639,6 +639,95 @@ describe('companions', () => {
     expect(w.companions()).toHaveLength(2);
   });
 
+  const bySlot = (w: World) => w.companions().slice().sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
+
+  it('dismissing the middle hireling keeps the healer and moves the last member to slot 1', () => {
+    const { w, ch, p } = hero();
+    for (const r of ['healer', 'caster', 'archer'] as const) expect(w.hire(r)).toBeNull();
+    const [healer, caster, archer] = bySlot(w);
+    const foe = w.add(w.makeMob(MOB_BY_ID.grey_wolf, 5, p.x + 30, p.z));
+    healer.hp = 12;
+    healer.power = 7;
+    healer.cds.blessing = 80;
+    healer.target = foe.id;
+    w.addEffect(healer, p, ABILITIES.blessing.effects![0]);
+    p.target = healer.id;
+
+    w.dismiss(1);
+
+    expect(w.get(caster.id)).toBeUndefined();
+    expect(ch.party.map((m) => m.role)).toEqual(['healer', 'archer']);
+    expect(w.get(healer.id)).toBe(healer);
+    expect(healer.slot).toBe(0);
+    expect(healer.hp).toBe(12);
+    expect(healer.power).toBe(7);
+    expect(healer.cds.blessing).toBe(80);
+    expect(healer.target).toBe(foe.id);
+    expect(healer.dead).toBe(false);
+    expect(healer.effects.map((f) => f.name)).toContain('Blessing of Arms');
+    expect(p.target).toBe(healer.id);
+    expect(w.get(archer.id)).toBe(archer);
+    expect(archer.slot).toBe(1);
+    expect(archer.hp).toBe(archer.maxHp);
+    expect(archer.power).toBe(archer.maxPower);
+  });
+
+  it('a fallen companion stays down, dismissing the selected one clears the target, and the open slot can be filled', () => {
+    const { w, ch, p } = hero();
+    for (const r of ['healer', 'caster', 'archer'] as const) expect(w.hire(r)).toBeNull();
+    const [healer, caster, archer] = bySlot(w);
+    w.kill(healer, p);
+    p.target = caster.id;
+
+    w.dismiss(1);
+
+    expect(w.get(healer.id)).toBe(healer);
+    expect(healer.dead).toBe(true);
+    expect(healer.slot).toBe(0);
+    expect(w.get(caster.id)).toBeUndefined();
+    expect(p.target).toBeNull();
+    expect(w.get(archer.id)).toBe(archer);
+    expect(archer.slot).toBe(1);
+    expect(archer.dead).toBe(false);
+
+    expect(w.hire('tank')).toBeNull();
+    const company = bySlot(w);
+    expect(company.map((c) => c.slot)).toEqual([0, 1, 2]);
+    expect(new Set(company.map((c) => c.id)).size).toBe(3);
+    expect(ch.party.map((m) => m.role)).toEqual(['healer', 'archer', 'tank']);
+    expect(company[0]).toBe(healer);
+    expect(company[0].dead).toBe(true);
+    expect(company[1]).toBe(archer);
+  });
+
+  it('reloads the revised roster, and the survivors still recover out of combat', () => {
+    const { w, ch } = hero();
+    for (const r of ['healer', 'caster', 'archer'] as const) expect(w.hire(r)).toBeNull();
+    const [healer, , archer] = bySlot(w);
+    w.dismiss(1);
+    const roster = ch.party.map((m) => ({ role: m.role, name: m.name }));
+
+    const w2 = new World(70, { populate: false, headless: true });
+    w2.spawnPlayer(ch);
+    const loaded = bySlot(w2);
+    expect(loaded.map((c) => c.name)).toEqual(roster.map((m) => m.name));
+    expect(loaded.map((c) => c.cls)).toEqual(roster.map((m) => classFor(ch.realm, m.role)));
+    expect(w2.char!.party.map((m) => ({ role: m.role, name: m.name }))).toEqual(roster);
+
+    for (const c of w.companions()) for (const ab of c.abilities) c.cds[ab] = w.t + 1000;
+    healer.hp = Math.round(healer.maxHp * 0.4);
+    healer.power = Math.round(healer.maxPower * 0.2);
+    healer.lastCombat = -99;
+    const hp = healer.hp, power = healer.power;
+    w.run(4);
+    expect(w.get(healer.id)).toBe(healer);
+    expect(healer.dead).toBe(false);
+    expect(healer.hp).toBeGreaterThan(hp);
+    expect(healer.hp).toBeLessThan(healer.maxHp);
+    expect(healer.power).toBeGreaterThan(power);
+    expect(archer.slot).toBe(1);
+  });
+
   it('they fight what you fight, heal you, and get up after the fight', () => {
     const { w, ch, p } = hero();
     for (const r of ['healer', 'caster', 'tank'] as const) w.hire(r);
