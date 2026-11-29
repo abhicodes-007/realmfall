@@ -148,3 +148,36 @@ def plank_shield(figure, *, field, design):
     for r,d in [(.063,.082),(.044,.102),(.019,.113)]:
         inner=ring(r,d);band(rim,inner,'636966');rim=inner
     shield.face(rim,paint,'838885')
+
+
+def pilgrim_staff(figure, style, *, wood, accent):
+    bone='Hand_R'
+    staff=figure.part('Staff',bone)
+    bark=figure.material('Carved staff and bindings',.85,dyed=True)
+    ornament=figure.material('Staff finial',.61,dyed=True,metalness=.16)
+    origin=Vector((.035,-.273,.90))
+    def place(x,y,z):return origin+Vector((x,y,z))
+    shaft=[(-.025,-.86,.018),(-.008,-.49,.021),(.006,-.16,.025),(0,.12,.024),
+           (-.012,.49,.026),(.014,.72,.029),(.016,.80,.032)]
+    _rod(staff,bone,bark,[(place(x,0,z),r,r*.9) for x,z,r in shaft],[wood,'715640',wood,'624b37'])
+    for z in [-.065,-.04,-.015,.01,.035,.69,.72,.75]:
+        _rod(staff,bone,bark,[(place(.008,0,z),.030,.030),(place(.008,0,z+.010),.030,.030)],['a38a61'])
+    if style=='armillary':
+        for tilt in [0,1.02,-1.02]:
+            hoop=[]
+            for i in range(33):
+                a=math.tau*i/32
+                hoop.append((place(.013+.094*math.cos(a)*math.cos(tilt),.094*math.cos(a)*math.sin(tilt),.885+.094*math.sin(a)),.007,.007))
+            _rod(staff,bone,ornament,hoop,[accent],7)
+        _rod(staff,bone,ornament,[(place(.013,0,z),r,r) for z,r in [(.857,.01),(.877,.028),(.899,.025),(.910,.008)]],['956241'],12)
+    elif style=='rowan':
+        for sign in [-1,1]:
+            _rod(staff,bone,bark,[(place(.013,0,.76),.025,.020),(place(sign*.049,.01,.825),.016,.013),
+                                 (place(sign*.085,.015,.91),.007,.006),(place(sign*.069,0,.948),.002,.002)],[wood])
+        for x,y,z in [(-.031,0,.858),(0,.016,.86),(.024,0,.874),(-.009,-.014,.881)]:
+            _rod(staff,bone,ornament,[(place(x,y,z-.018),.006,.006),(place(x,y,z),.018,.018),
+                                      (place(x,y,z+.017),.006,.006)],[accent,'a05240'],9)
+    else:
+        _rod(staff,bone,ornament,[(place(.012,0,z),r,r*.70) for z,r in [(.776,.035),(.81,.062),(.925,.055),(.966,.025),(.98,.008)]],[accent,'687e7f','849294','637879'],6)
+        for z in [.82,.85,.88]:
+            _rod(staff,bone,bark,[(place(-.021,-.031,z-.010),.004,.004),(place(.020,-.042,z+.014),.004,.004)],['c2b9a1'],5)
