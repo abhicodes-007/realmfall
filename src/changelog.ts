@@ -7,11 +7,20 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.31.0',
+    version: '0.33.0',
     date: '2026-11-29',
     title: 'Smoother animation',
     notes: [
       'Heroes, wolves and boars no longer freeze for a moment each time a run, stride or idle loop comes round, and swings, bites and falls start the instant they happen, not a frame later.',
+    ],
+  },
+  {
+    version: '0.32.0',
+    date: '2026-11-29',
+    title: 'Spell queuing',
+    notes: [
+      'Press your next spell or shot while you are still casting and it goes off the moment the current one finishes, so you no longer have to keep pressing the key. Its button pulses blue while it waits.',
+      'Pressing another ability swaps what is waiting, and pressing the waiting one again takes it back. Moving, being interrupted or being stunned drops it.',
     ],
   },
   {

@@ -90,6 +90,8 @@ export interface Entity {
   attacking: boolean;
   swingAt: number;
   queuedStyle: string | null;
+  /** The player's next spell, shot or instant, pressed during a cast; it goes off as the cast ends. */
+  queuedCast: string | null;
   lastStyle: { id: string; t: number } | null;
   lastDefense: { kind: 'parry' | 'block' | 'evade'; t: number } | null;
   cast: Cast | null;
