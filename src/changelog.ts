@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.35.0',
+    date: '2026-11-29',
+    title: 'Sculpted outlaws and cultists',
+    notes: [
+      'Brigands, brigand bowmen and their chiefs, mistcallers, grave callers and fallen knights now wear sculpted armour and robes like the realms’ own soldiers. The casters go robed and hooded, and the armoured ones gleam like plate.',
+    ],
+  },
+  {
     version: '0.34.0',
     date: '2026-11-29',
     title: 'Everyone in sculpted armour',

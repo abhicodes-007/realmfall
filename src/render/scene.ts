@@ -29,12 +29,14 @@ interface View {
 }
 
 /**
- * People near the camera are drawn with the sculpted class models, and with blocks farther out.
+ * People, outlaws and cultists included, near the camera are drawn with the sculpted class models, and with blocks farther out.
  * They swap in inside SCULPT_IN metres and back out beyond SCULPT_OUT, so nobody flickers at the
  * edge, and at most SCULPT_MAX at a time, so a big battle stays affordable.
  */
 const SCULPT_IN = 45, SCULPT_OUT = 60, SCULPT_MAX = 28;
 const PEOPLE = new Set(['player', 'soldier', 'guard', 'lord', 'npc', 'adventurer', 'companion']);
+/** Monsters that are people too. Trolls, ogres, giants, ghouls and the undead wait for sculpts of their own. */
+const FOLK = new Set(['brigand', 'brigand_archer', 'brigand_chief', 'cultist', 'grave_caller', 'fallen']);
 
 /** One shared shadowy material for anyone hidden whom we can still see. */
 const GHOST = new THREE.MeshLambertMaterial({ color: '#2a2438', transparent: true, opacity: 0.38, depthWrite: false });
@@ -431,7 +433,7 @@ export class Renderer {
       seen.add(e.id);
       let v = this.views.get(e.id);
       // swap between sculpted and block-built people as they come near or go far
-      const person = !e.mob && PEOPLE.has(e.kind);
+      const person = e.mob ? FOLK.has(e.mob.id) : PEOPLE.has(e.kind);
       const want = person && (e === p || (v?.sculpted ? d2 < SCULPT_OUT * SCULPT_OUT : d2 < SCULPT_IN * SCULPT_IN && sculpted < SCULPT_MAX));
       if (v && want !== !!v.sculpted && (!want || this.heroFor(e))) {
         if (v.sculpted) sculpted--;

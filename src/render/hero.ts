@@ -95,6 +95,8 @@ export function gearFor(e: Entity, L: Look): Set<string> {
   for (const ch of e.name) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   if ((h >>> 0) % 100 < 45) on.add('Beard');
   if (e.cls && CLASSES[e.cls].armor === 'cloth') on.add('Robe');
+  // monster casters go robed and hooded
+  if (e.mob?.caster) { on.add('Robe'); on.add('Hood'); on.delete('Hair'); }
   return on;
 }
 
@@ -113,7 +115,8 @@ export function buildHero(e: Entity, asset: HeroAsset): Rig {
   const body = clone(asset.scene) as THREE.Group;
   const shown = gearFor(e, L);
   const colours = dyes(L);
-  const [metalness, roughness] = FINISH[e.cls ? CLASSES[e.cls].armor : 'cloth'];
+  const armor = e.mob ? (L.helm === 'helm' ? 'plate' : 'leather') : e.cls ? CLASSES[e.cls].armor : 'cloth';
+  const [metalness, roughness] = FINISH[armor];
   const dyed = new Map<string, THREE.MeshStandardMaterial>();
   body.traverse((node) => {
     if (!(node as THREE.Mesh).isMesh) return;
