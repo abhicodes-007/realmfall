@@ -7,6 +7,12 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.16.0',
+    date: '2026-11-29',
+    title: "Valmora’s Cleric",
+    notes: ["The Cleric wears a sun-stitched ivory surcoat over dark mail and carries a flanged mace and a painted sun shield."],
+  },
+  {
     version: '0.15.0',
     date: '2026-11-29',
     title: "Hroth’s Hunter",
