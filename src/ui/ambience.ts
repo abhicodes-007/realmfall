@@ -265,8 +265,84 @@ export { profiles as ambienceProfiles };
 // Playback engine — builds and crossfades the three layers per location.
 // ---------------------------------------------------------------------------
 
+const FADE_SEC = 2.5;
+
+/** Gain of a voice that ramps linearly from 0 to `target` over `fade` seconds. */
+export function fadeHold(target: number, elapsed: number, fade = FADE_SEC): number {
+  const t = fade <= 0 ? 1 : Math.min(1, Math.max(0, elapsed / fade));
+  return target * t;
+}
+
+function waveSample(wave: OscillatorType, phase: number): number {
+  const frac = phase / (2 * Math.PI);
+  const t = frac - Math.floor(frac);
+  if (wave === 'square') return t < 0.5 ? 1 : -1;
+  if (wave === 'sawtooth') return 2 * t - 1;
+  if (wave === 'triangle') return t < 0.5 ? 4 * t - 1 : 3 - 4 * t;
+  return Math.sin(phase);
+}
+
+/** Gentle lowpass, same corner the live biquad used, so saws and squares stay soft. */
+function makeLowpass(sampleRate: number, cutoff: number, Q: number): (x: number) => number {
+  const w0 = 2 * Math.PI * Math.min(cutoff, sampleRate * 0.45) / sampleRate;
+  const alpha = Math.sin(w0) / (2 * Q);
+  const cos = Math.cos(w0);
+  const a0 = 1 + alpha;
+  const b0 = (1 - cos) / 2 / a0;
+  const b1 = (1 - cos) / a0;
+  const b2 = (1 - cos) / 2 / a0;
+  const a1 = -2 * cos / a0;
+  const a2 = (1 - alpha) / a0;
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  return (x: number) => {
+    const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+    x2 = x1;
+    x1 = x;
+    y2 = y1;
+    y1 = y;
+    return y;
+  };
+}
+
+/**
+ * One interval of a chime: a short burst of length `dur` and the silence until
+ * the next one. `startSample` places the burst; omit it to pick a random offset
+ * so chimes that share a location don't all speak together.
+ */
+export function renderChimeLoop(sampleRate: number, ch: ChimeDef, startSample?: number): Float32Array {
+  const length = Math.max(1, Math.round(ch.interval * sampleRate));
+  const data = new Float32Array(length);
+  const note = Math.min(length, Math.max(1, Math.round(ch.dur * sampleRate)));
+  const slack = length - note;
+  const at = startSample === undefined
+    ? (slack <= 0 ? 0 : Math.floor(Math.random() * (slack + 1)))
+    : Math.max(0, Math.min(slack, Math.floor(startSample)));
+  if (note < 3) {
+    data[at] = ch.gain;
+    return data;
+  }
+  const endFreq = ch.freq * (ch.slide ?? 1);
+  const attack = Math.max(1, Math.min(
+    Math.round(Math.min(0.008, ch.dur * 0.15) * sampleRate),
+    note - 2,
+  ));
+  const shape = ch.wave === 'sine' ? null : makeLowpass(sampleRate, Math.min(ch.freq * 4, 8000), 0.3);
+  let phase = 0;
+  for (let i = 0; i < note; i++) {
+    const freq = ch.freq + (endFreq - ch.freq) * (i / (note - 1));
+    phase += (2 * Math.PI * freq) / sampleRate;
+    let sample = waveSample(ch.wave, phase);
+    if (shape) sample = shape(sample);
+    const env = i < attack ? i / attack : (note - 1 - i) / (note - 1 - attack);
+    data[at + i] = sample * env * ch.gain;
+  }
+  return data;
+}
+
 interface Voice {
   started: number;
+  /** Gain the fade-in ramps to. The fade-out has to hold this, not unity. */
+  level: number;
   gain: GainNode;
   sources: AudioScheduledSourceNode[];
   nodes: AudioNode[];
@@ -286,22 +362,24 @@ export class AmbientAudio {
     const c = this.context, now = c.currentTime;
     if (this.voice) {
       const old = this.voice;
-      // Hold the current fade-in level, including during rapid travel. Avoid
-      // cancelAndHoldAtTime, which is missing in some desktop browsers.
+      // Hold the level the fade-in actually reached, including during rapid
+      // travel. It ramps to profile.level, not unity. Avoid cancelAndHoldAtTime,
+      // which is missing in some desktop browsers.
+      const held = fadeHold(old.level, now - old.started);
       old.gain.gain.cancelScheduledValues(now);
-      old.gain.gain.setValueAtTime(Math.min(1, (now - old.started) / 2.5), now);
-      old.gain.gain.linearRampToValueAtTime(0, now + 2.5);
+      old.gain.gain.setValueAtTime(held, now);
+      old.gain.gain.linearRampToValueAtTime(0, now + FADE_SEC);
       // onended also runs if the tab's JS timers are throttled. Disconnect every
       // node, including the modulation oscillators, after the fade completes.
       old.sources[0].onended = () => old.nodes.forEach((node) => node.disconnect());
-      old.sources.forEach((source) => source.stop(now + 2.6));
+      old.sources.forEach((source) => source.stop(now + FADE_SEC + 0.1));
       this.voice = null;
     }
     if (!location) return;
     const profile = profiles[location];
     const gain = c.createGain();
     gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(profile.level, now + 2.5);
+    gain.gain.linearRampToValueAtTime(profile.level, now + FADE_SEC);
     gain.connect(this.output);
     const sources: AudioScheduledSourceNode[] = [];
     const nodes: AudioNode[] = [gain];
@@ -387,78 +465,21 @@ export class AmbientAudio {
     }
 
     // --- Chime / texture layer -------------------------------------------
-    // Each chime is a looping oscillator gated by a gain node whose value
-    // is modulated by a very slow square-ish wave (via a periodic wave that
-    // approximates a soft on/off). We shape the envelope with a custom
-    // PeriodicWave so the chime fades in and out naturally within its period.
+    // A one-shot of length `dur`, looped once per interval, placed at a
+    // random offset so the chimes in a location don't all speak together.
     for (const ch of profile.chimes) {
-      const osc = c.createOscillator();
-      osc.type = ch.wave;
-      osc.frequency.value = ch.freq;
-      if (ch.slide && ch.slide !== 1) {
-        // Slide the frequency back and forth over each interval
-        const target = ch.freq * ch.slide;
-        // Use a triangle LFO routed to frequency for organic pitch movement
-        const slideLfo = c.createOscillator();
-        slideLfo.type = 'triangle';
-        slideLfo.frequency.value = 1 / ch.interval;
-        const slideGain = c.createGain();
-        slideGain.gain.value = (target - ch.freq) * 0.5;
-        slideLfo.connect(slideGain).connect(osc.frequency);
-        sources.push(slideLfo);
-        nodes.push(slideLfo, slideGain);
-      }
-      // Softening filter for non-sine chimes
-      let chain: AudioNode = osc;
-      if (ch.wave !== 'sine') {
-        const f = c.createBiquadFilter();
-        f.type = 'lowpass';
-        f.frequency.value = Math.min(ch.freq * 4, 8000);
-        f.Q.value = 0.3;
-        osc.connect(f);
-        chain = f;
-        nodes.push(f);
-      }
-      // Amplitude envelope: a triangle LFO gates the chime on and off.
-      // The duty is set by clipping with the gain range.
-      const duty = ch.dur / ch.interval;        // fraction of time the chime is "on"
-      const envOsc = c.createOscillator();
-      envOsc.type = 'sine';
-      envOsc.frequency.value = 1 / ch.interval;
-      // Bias + scale so only the top (duty) fraction of the sine peeks above 0.
-      // sin ranges -1..1; we want output 0 when sin < threshold, rising to `ch.gain`
-      // at sin = 1. threshold = 1 - 2*duty (clamped).
-      const bias = c.createGain();
-      bias.gain.value = 0;
-      // We'll use a waveshaper to soft-clip the sine into a gate.
-      const shaper = c.createWaveShaper();
-      const n = 256;
-      const curve = new Float32Array(n);
-      for (let i = 0; i < n; i++) {
-        const x = (i / (n - 1)) * 2 - 1; // -1..1
-        // soft gate: ramp from 0 to 1 over the top `duty` fraction of the sine
-        const threshold = 1 - 2 * Math.min(duty, 0.5);
-        curve[i] = x > threshold ? Math.min(1, (x - threshold) / (Math.max(0.1, 1 - threshold))) : 0;
-      }
-      shaper.curve = curve;
-      envOsc.connect(shaper);
-      const envGain = c.createGain();
-      envGain.gain.value = ch.gain;
-      chain.connect(envGain);
-      // The shaper output (0..1) modulates the envGain's gain.
-      // We need a constant signal * shaper to gate the audio.
-      // Simpler approach: use the shaper output as a multiplier node.
-      const gateGain = c.createGain();
-      gateGain.gain.value = 0; // controlled by shaper
-      shaper.connect(gateGain.gain);
-      envGain.connect(gateGain).connect(gain);
-      sources.push(envOsc);
-      nodes.push(envOsc, shaper, envGain, gateGain);
-      sources.push(osc);
-      nodes.push(osc);
+      const data = renderChimeLoop(c.sampleRate, ch);
+      const buffer = c.createBuffer(1, data.length, c.sampleRate);
+      buffer.getChannelData(0).set(data);
+      const src = c.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      src.connect(gain);
+      sources.push(src);
+      nodes.push(src);
     }
 
     sources.forEach((source) => source.start(now));
-    this.voice = { started: now, gain, sources, nodes };
+    this.voice = { started: now, level: profile.level, gain, sources, nodes };
   }
 }
