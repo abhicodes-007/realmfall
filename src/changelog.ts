@@ -40,6 +40,14 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: '0.33.0',
+    date: '2026-11-29',
+    title: 'Smoother animation',
+    notes: [
+      'Heroes, wolves and boars no longer freeze for a moment each time a run, stride or idle loop comes round, and swings, bites and falls start the instant they happen, not a frame later.',
+    ],
+  },
+  {
     version: '0.32.0',
     date: '2026-11-29',
     title: 'Spell queuing',
