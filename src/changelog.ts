@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.40.0',
+    date: '2026-11-29',
+    title: 'The will-o’-wisp',
+    notes: [
+      'Will-o’-wisps are no longer glowing balls. Each is a teardrop of cold, see-through flame around a bright core, trailing three wisps of light, with motes circling it. They bob and flicker, lean into their drift, flare forward to strike and gutter out when they die.',
+      'Monsters can now glow in their own colours.',
+    ],
+  },
+  {
     version: '0.39.0',
     date: '2026-11-29',
     title: 'The shore crab',
