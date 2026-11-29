@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.36.0',
+    date: '2026-11-29',
+    title: 'The moss bear',
+    notes: [
+      'Moss bears are no longer built from blocks. They carry a shoulder hump furred with moss, walk on broad flat paws with pale claws, sway as they amble, rear back before a heavy swipe and topple when they fall.',
+    ],
+  },
+  {
     version: '0.35.0',
     date: '2026-11-29',
     title: 'Sculpted outlaws and cultists',
