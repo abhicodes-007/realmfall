@@ -7,6 +7,12 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.20.0',
+    date: '2026-11-29',
+    title: 'Eldwyn’s Druid',
+    notes: ['The Druid wears an ochre hide cape and rowan at her belt. Her walking staff forks around a cluster of red berries.'],
+  },
+  {
     version: '0.19.0',
     date: '2026-11-29',
     title: 'Valmora’s Wizard',

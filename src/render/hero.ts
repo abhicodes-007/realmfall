@@ -6,6 +6,7 @@ import clericUrl from '../assets/cleric.glb?url';
 import yeomanUrl from '../assets/yeoman.glb?url';
 import huskarlUrl from '../assets/huskarl.glb?url';
 import wizardUrl from '../assets/wizard.glb?url';
+import druidUrl from '../assets/druid.glb?url';
 import heroUrl from '../assets/hero.glb?url';
 import mistweaverUrl from '../assets/mistweaver.glb?url';
 import wardenUrl from '../assets/keep-warden.glb?url';
@@ -26,6 +27,7 @@ const MODELS = {
   yeoman: { url: yeomanUrl, height: 1.84 },
   huskarl: { url: huskarlUrl, height: 1.91 },
   wizard: { url: wizardUrl, height: 1.84 },
+  druid: { url: druidUrl, height: 1.82 },
   shared: { url: heroUrl, height: 2.05 },
   mistweaver: { url: mistweaverUrl, height: 1.83 },
   warden: { url: wardenUrl, height: 1.86 },
