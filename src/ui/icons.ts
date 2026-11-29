@@ -3,6 +3,7 @@ const cache = new Map<string, string>();
 
 const BG: Record<string, [string, string]> = {
   melee: ['#6b5a48', '#2a2018'], ranged: ['#4f6a3a', '#1c2614'], fire: ['#b8431c', '#3a1006'], cold: ['#3d7fb0', '#0e2234'],
+  r0: ['#5a5348', '#1e1b16'], r1: ['#3d6a34', '#111f0e'], r2: ['#2f5a8a', '#0c1828'], r3: ['#6a3d8a', '#1c0c28'],
   energy: ['#6a4bb0', '#1e1236'], holy: ['#c9a23a', '#3a2a08'], nature: ['#4f8a2e', '#14260a'], void: ['#3a1f5a', '#0a0414'], light: ['#d8c88a', '#4a4020'], potion: ['#7a2030', '#2a0810'], potion2: ['#203a7a', '#08102a'],
 };
 
@@ -154,6 +155,18 @@ function draw(g: CanvasRenderingContext2D, key: string) {
     case 'claws': g.lineWidth = 4; for (const o of [-12, 0, 12]) { g.beginPath(); g.moveTo(22 + o, 10); g.quadraticCurveTo(40 + o, 30, 26 + o, 56); g.stroke(); } break;
     case 'pounce': draw(g, 'claws'); g.lineWidth = 2; g.beginPath(); g.arc(32, 46, 22, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); break;
     case 'purge': g.lineWidth = 3; circle(g, 32, 32, 20); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; line(g, [32 + Math.cos(a) * 8, 32 + Math.sin(a) * 8, 32 + Math.cos(a) * 26, 32 + Math.sin(a) * 26]); } circle(g, 32, 32, 6, true); break;
+    // gear, for the backpack (`item_<weapon kind or slot>`)
+    case 'item_sword': sword(g, 14, 50, 50, 14); g.lineWidth = 6; line(g, [14, 50, 18, 46]); break;
+    case 'item_axe': draw(g, 'axe'); break;
+    case 'item_dagger': draw(g, 'dagger'); g.save(); g.translate(64, 0); g.scale(-1, 1); g.globalAlpha = 0.55; draw(g, 'dagger'); g.restore(); break;
+    case 'item_bow': g.lineWidth = 4; g.beginPath(); g.moveTo(20, 8); g.quadraticCurveTo(56, 32, 20, 56); g.stroke(); g.lineWidth = 1.5; line(g, [20, 8, 20, 56]); break;
+    case 'item_staff': g.lineWidth = 5; line(g, [18, 56, 42, 16]); circle(g, 44, 13, 7, true); break;
+    case 'item_mace': g.lineWidth = 5; line(g, [16, 52, 38, 26]); circle(g, 42, 22, 10, true); g.lineWidth = 3; for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; line(g, [42 + Math.cos(a) * 10, 22 + Math.sin(a) * 10, 42 + Math.cos(a) * 15, 22 + Math.sin(a) * 15]); } break;
+    case 'item_helm': g.beginPath(); g.moveTo(14, 44); g.quadraticCurveTo(14, 12, 32, 12); g.quadraticCurveTo(50, 12, 50, 44); g.lineTo(40, 50); g.lineTo(40, 34); g.lineTo(24, 34); g.lineTo(24, 50); g.closePath(); g.fill(); break;
+    case 'item_chest': g.beginPath(); g.moveTo(22, 10); g.lineTo(10, 18); g.lineTo(14, 32); g.lineTo(18, 30); g.lineTo(18, 54); g.lineTo(46, 54); g.lineTo(46, 30); g.lineTo(50, 32); g.lineTo(54, 18); g.lineTo(42, 10); g.quadraticCurveTo(32, 20, 22, 10); g.fill(); break;
+    case 'item_legs': g.beginPath(); g.moveTo(18, 10); g.lineTo(46, 10); g.lineTo(48, 56); g.lineTo(36, 56); g.lineTo(32, 26); g.lineTo(28, 56); g.lineTo(16, 56); g.closePath(); g.fill(); break;
+    case 'item_hands': g.beginPath(); g.moveTo(20, 56); g.lineTo(20, 26); g.quadraticCurveTo(20, 12, 26, 12); g.lineTo(26, 28); g.lineTo(30, 10); g.lineTo(36, 10); g.lineTo(36, 28); g.lineTo(42, 14); g.lineTo(46, 16); g.lineTo(44, 34); g.lineTo(52, 30); g.lineTo(54, 36); g.lineTo(44, 56); g.closePath(); g.fill(); break;
+    case 'item_feet': g.beginPath(); g.moveTo(20, 10); g.lineTo(36, 10); g.lineTo(36, 38); g.lineTo(54, 44); g.lineTo(54, 54); g.lineTo(20, 54); g.closePath(); g.fill(); break;
     default: circle(g, 32, 32, 14);
   }
 }

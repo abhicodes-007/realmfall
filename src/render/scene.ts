@@ -4,11 +4,13 @@ import type { World } from '../game/world';
 import type { Entity, GameEvent } from '../game/types';
 import { ABILITIES } from '../game/data';
 import { buildTerrain, buildWater } from './terrain';
-import { buildProps } from './props';
+import { buildProps, wind } from './props';
+import { Grass } from './grass';
 import { buildStructures, ownerColor, type KeepView } from './structures';
 import { buildDungeons, THEMES } from './dungeons';
 import { dungeonAt } from '../game/dungeon';
 import { CREATURES, buildCreature, loadCreature, type CreatureAsset } from './creatures';
+import { buildHero, heroModel, loadHero, type HeroAsset, type HeroModel } from './hero';
 import { buildRig, animate, attachGlow, schoolColor, type Rig } from './models';
 
 export interface PlateInfo { text: string; sub?: string; color: string; show: boolean }
@@ -47,6 +49,8 @@ export class Renderer {
   readonly camera: THREE.PerspectiveCamera;
   private w: World;
   private creatures = new Map<string, CreatureAsset>();
+  private grass: Grass;
+  private heroes = new Map<HeroModel, HeroAsset | null>();
   private views = new Map<number, View>();
   private sun = new THREE.DirectionalLight('#fff3dc', 2.2);
   private hemi = new THREE.HemisphereLight('#bcd6ff', '#5a5040', 1.1);
@@ -128,6 +132,8 @@ export class Renderer {
     this.water = buildWater();
     this.scene.add(this.water);
     this.scene.add(buildProps(w.geo));
+    this.grass = new Grass(w.geo);
+    this.scene.add(this.grass.group);
     const st = buildStructures(w);
     this.scene.add(st.group);
     this.scene.add(buildDungeons(w));
@@ -263,6 +269,7 @@ export class Renderer {
       const m = o as THREE.Mesh;
       if (m instanceof THREE.SkinnedMesh) m.skeleton.dispose();
       if (m.isMesh && m.geometry && !m.geometry.userData.shared) m.geometry.dispose();
+      if (m.isMesh && !Array.isArray(m.material) && m.material.userData.raceTint) m.material.dispose();
     });
     this.views.delete(id);
   }
@@ -369,9 +376,26 @@ export class Renderer {
     return sp;
   }
 
+  private heroFor(e: Entity) {
+    const model = heroModel(e);
+    if (!this.heroes.has(model)) {
+      // Keep the player playable while the download is pending or if it fails.
+      this.heroes.set(model, null);
+      loadHero(model).then(asset => {
+        this.heroes.set(model, asset);
+        const player = this.w.player;
+        if (player && heroModel(player) === model) this.drop(player.id);
+      }).catch(error => console.warn('Using the block-built hero:', error));
+    }
+    return this.heroes.get(model);
+  }
+
   render(dt: number) {
     const w = this.w;
     const now = w.t;
+    wind.value += dt;
+    const anchor = w.player ?? this.focus;
+    this.grass.update(anchor.x, anchor.z);
     const cam = this.camera.position;
     const p = w.player;
     const tgt = p ? w.get(p.target) : undefined;
@@ -386,7 +410,8 @@ export class Renderer {
       let v = this.views.get(e.id);
       if (!v) {
         const asset = e.mob?.variant ? this.creatures.get(e.mob.variant) : undefined;
-        const rig = asset ? buildCreature(e, asset) : buildRig(e);
+        const hero = e === p ? this.heroFor(e) : undefined;
+        const rig = asset ? buildCreature(e, asset) : hero ? buildHero(e, hero) : buildRig(e);
         v = { e, rig, pos: new THREE.Vector3(e.x, e.y, e.z), facing: e.facing };
         this.views.set(e.id, v);
         this.scene.add(rig.root);

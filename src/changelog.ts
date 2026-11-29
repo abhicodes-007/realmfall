@@ -7,11 +7,170 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.9.4',
-    date: '2026-11-28',
-    title: 'Smoother wolf strides',
+    version: '0.30.0',
+    date: '2026-11-29',
+    title: 'A better backpack',
     notes: [
-      'Removed a brief hitch at the seam of the wolf trot and idle loops, and at the start of their bite and fall.',
+      'The backpack is now a grid of 30 slots with an icon for every weapon and piece of armour, edged in its rarity’s colour and marked with its level.',
+      'What you wear sits along the top. Click an item to see it side by side with what you wear in that slot, and double-click to put it on.',
+      'Upgrades carry a green arrow, and the Bag button glows while one is waiting. Wear upgrades puts on the best of them in one go.',
+      'Sort puts upgrades first, then everything else by slot, best first. Gear you are too low a level for is greyed out.',
+      'The backpack updates as you pick up loot, and dropping a Superior or Artifact item asks first.',
+    ],
+  },
+  {
+    version: '0.29.0',
+    date: '2026-11-29',
+    title: 'See your hero before you begin',
+    notes: [
+      'The hero creation screen now shows your hero as you choose: their realm’s colours, their people’s size and features, and their calling’s armour and weapon. Drag the figure to turn it around.',
+      'Each people in the picker now carries a line of its lore.',
+      'Your hero’s skin and hair now follow their name, so they look the same every time you play, and just as they did when you made them.',
+    ],
+  },
+  {
+    version: '0.28.0',
+    date: '2026-11-29',
+    title: 'The peoples of the realms',
+    notes: [
+      'Choose your people when you make a hero. Each realm has three: Valmora’s stout Hearthlings, Valmorans and giant-blooded Ironborn; Eldwyn’s knee-high Thistlekin, slender Eldwynn and mossy Barkborn; and Hroth’s wiry Rimelings, Hrothi and hulking, tusked Trolls.',
+      'Your people shift your starting stats a little (a Troll is stronger and tougher but clumsier, a Thistlekin quick and clever but frail), and any of them can take up any of their realm’s classes. The picker shows which callings suit each people best.',
+      'Small folk stand half as tall as a Troll, but every people has the same reach and is just as easy to hit.',
+      'Soldiers, guards, townsfolk and companions now come from all three peoples too, so the war looks a lot less uniform.',
+      'Heroes you already have become Valmorans, Eldwynn or Hrothi, and look as they did before.',
+    ],
+  },
+  {
+    version: '0.27.0',
+    date: '2026-11-29',
+    title: 'Eldwyn’s Shade',
+    notes: ['The Shade wears a lichen-grey hood, a violet tunic and a tarnished moon clasp. A slim, leaf-pointed knife catches the light when he strikes.'],
+  },
+  {
+    version: '0.26.0',
+    date: '2026-11-29',
+    title: 'Hroth’s Seer',
+    notes: ['The Seer wears a madder apron dress and a storm-grey mantle. A bronze-capped antler mace and a shield painted in concentric bands accompany her augury.'],
+  },
+  {
+    version: '0.25.0',
+    date: '2026-11-29',
+    title: 'Hroth’s Nightwolf',
+    notes: ['The Nightwolf wears a charcoal fur hood, a midnight-blue tunic and a silver fang clasp. Her broad-backed seax has a broken-back point.'],
+  },
+  {
+    version: '0.24.0',
+    date: '2026-11-29',
+    title: 'Hroth’s Runecarver',
+    notes: ['The Runecarver wears a storm-blue mantle and tablets across his chest. A rune-cut standing stone caps his bound staff.'],
+  },
+  {
+    version: '0.23.0',
+    date: '2026-11-29',
+    title: 'Eldwyn’s Ranger',
+    notes: ['The Ranger wears a sage hood and an owl-patterned shoulder wrap. Her recurved elm bow draws an arrow from a fern-green quiver.'],
+  },
+  {
+    version: '0.22.0',
+    date: '2026-11-29',
+    title: 'Eldwyn’s Thornguard',
+    notes: ['The Thornguard wears a green split tabard and overlapping bronze scales. A leaf-shaped blade and a shield painted with briars complete her armour.'],
+  },
+  {
+    version: '0.21.0',
+    date: '2026-11-29',
+    title: 'Valmora’s Cutthroat',
+    notes: ['Valmora’s alley fighter wears an oxblood cap and a riveted doublet. A narrow rondel dagger clears the arm when he strikes.'],
+  },
+  {
+    version: '0.20.0',
+    date: '2026-11-29',
+    title: 'Eldwyn’s Druid',
+    notes: ['The Druid wears an ochre hide cape and rowan at her belt. Her walking staff forks around a cluster of red berries.'],
+  },
+  {
+    version: '0.19.0',
+    date: '2026-11-29',
+    title: 'Valmora’s Wizard',
+    notes: ['The Wizard wears a crimson gown embroidered with star charts. A brass armillary sphere crowns the scholar’s staff.'],
+  },
+  {
+    version: '0.18.0',
+    date: '2026-11-29',
+    title: 'Hroth’s Huskarl',
+    notes: ['The Huskarl wears a nasal helm and a blue shoulder cloak over riveted armour. A bearded axe and a round painted shield follow him into the fjord.'],
+  },
+  {
+    version: '0.17.0',
+    date: '2026-11-29',
+    title: 'Valmora’s Yeoman',
+    notes: ['The Yeoman wears a red and indigo livery jack and a feathered bycocket. A tall self bow and a sheaf of arrows mark the Marcher longbowman.'],
+  },
+  {
+    version: '0.16.0',
+    date: '2026-11-29',
+    title: "Valmora’s Cleric",
+    notes: ["The Cleric wears a sun-stitched ivory surcoat over dark mail and carries a flanged mace and a painted sun shield."],
+  },
+  {
+    version: '0.15.0',
+    date: '2026-11-29',
+    title: "Hroth’s Hunter",
+    notes: ["The Hunter wears a wolf pelt over a russet tunic and carries a short ash bow. A hide quiver and feathered arrows sit across his back."],
+  },
+  {
+    version: '0.14.0',
+    date: '2026-11-29',
+    title: 'Eldwyn’s Mistweaver',
+    notes: [
+      'The player’s Mistweaver wears a layered green mantle and a long robe embroidered with a branching tree. A forked ash staff holds a bound quartz stone.',
+    ],
+  },
+  {
+    version: '0.13.0',
+    date: '2026-11-29',
+    title: 'Valmora’s Keep Warden',
+    notes: [
+      'The player’s Valmoran Warden wears a closed iron visor and a weathered red coat over mail. The gate is stitched across the chest and back, and painted on the shield.',
+    ],
+  },
+  {
+    version: '0.12.0',
+    date: '2026-11-28',
+    title: 'Sounds of the realms',
+    notes: [
+      'Quiet background sound now follows your travels: warm tones in town, rustling meadows and forests, cold wind in Hroth and a low drone on the frontier.',
+      'Each dungeon has its own atmosphere, from the deep hum of Barrowdeep to the icy tones of Hrimgard Deep and the rumble of the Cinder Vault. Sounds fade gently as you move between places.',
+      'Menu → Mute sound silences both ambience and effects. Background sound goes quiet when you switch tabs or return to the title screen.',
+    ],
+  },
+  {
+    version: '0.11.0',
+    date: '2026-11-28',
+    title: 'Grass, wildflowers and wind',
+    notes: [
+      'The fields are alive: grass grows thick around you, dotted with wildflowers in Valmora and Eldwyn and thinning to frosted tufts on Hroth’s tundra. Roads, plazas, beaches, rock and snow stay bare.',
+      'Trees, bushes and grass sway in the wind. Oaks have branches and fuller, shaded crowns; birches have marked bark; pines droop at the edges, and in the snow they carry it on their boughs. Rocks are rougher and mossy on top.',
+      'The ground itself has grain up close, with patches of clover, darker and lighter grass and worn earth.',
+    ],
+  },
+  {
+    version: '0.10.1',
+    date: '2026-11-28',
+    title: 'A finer hero',
+    notes: [
+      'Your hero has been re-sculpted with smooth, rounded shapes instead of blocks: a face with eyes, brows, a nose and a mouth, hair in locks, fists with fingers, and a chest, shoulders, arms and calves with some shape to them.',
+      'Armour has more to it: domed shoulder plates, a collar, leather bracers, knee guards, a belt with a pouch and a hemmed tabard. Cloaks, robes and hoods hang in folds, and cloth, leather and metal have a grain to them. Some heroes now wear a beard.',
+    ],
+  },
+  {
+    version: '0.10.0',
+    date: '2026-11-28',
+    title: 'A new look for your hero',
+    notes: [
+      'Your hero has a new, fully animated body: shaped armour in your realm’s colours with shoulder guards and a tabard, boots, a face, and hair under hats and crowns. Every class wears its own gear: plate and capes for tanks, robes with hats or hoods for casters, hoods for archers and stealthers, and the sword, axe, mace, dagger, staff, bow or shield your class fights with.',
+      'Your hero runs with a proper stride (and backs up with one), swings weapons overhead, raises both hands to cast, draws the bow to the cheek before loosing, and falls when slain. You can swing or cast while running.',
+      'Other heroes, soldiers and townsfolk keep their old look for now.',
     ],
   },
   {

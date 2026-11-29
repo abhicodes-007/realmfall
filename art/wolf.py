@@ -282,13 +282,12 @@ def stash():
     action = rig.animation_data.action
     track = rig.animation_data.nla_tracks.new()
     track.name = action.name
-    # Start NLA strips at frame 0 so glTF clips start at t=0 without a 1-frame loop hold.
-    track.strips.new(action.name,0,action)
+    track.strips.new(action.name,1,action)
     track.mute = True
     rig.animation_data.action = None
 
 clip('Idle')
-for f,wave in [(0,0),(12,1),(24,0),(36,-1),(48,0)]:
+for f,wave in [(1,0),(13,1),(25,0),(37,-1),(49,0)]:
     key('Chest',f,-1.8*wave)
     key('Neck',f,1.1*wave)
     key('Head',f,-.6*wave,yaw=2.5*wave)
@@ -299,7 +298,7 @@ stash()
 clip('Stride')
 for n in range(17):
     phase = math.tau*n/16
-    f = n
+    f = n+1
     key('Body',f,1.8*math.cos(phase*2),lift=-.025*math.cos(phase*2))
     key('Neck',f,-3*math.cos(phase*2))
     key('Brush',f,5*math.sin(phase*2))
@@ -318,8 +317,8 @@ for n in range(17):
 stash()
 
 clip('Bite')
-for f,lean,head,jaw,dx,dz in [(0,0,0,0,0,0),(2,-8,-12,19,-.045,-.035),(5,12,10,25,.10,-.07),
-                               (7,8,6,1,.09,-.055),(12,0,0,0,0,0)]:
+for f,lean,head,jaw,dx,dz in [(1,0,0,0,0,0),(3,-8,-12,19,-.045,-.035),(6,12,10,25,.10,-.07),
+                               (8,8,6,1,.09,-.055),(13,0,0,0,0,0)]:
     key('Body',f,lift=dz,forward=dx)
     key('Neck',f,lean)
     key('Head',f,head)
@@ -329,7 +328,7 @@ for f,lean,head,jaw,dx,dz in [(0,0,0,0,0,0),(2,-8,-12,19,-.045,-.035),(5,12,10,2
 stash()
 
 clip('Fall')
-for f,tilt,down,fold in [(0,0,0,0),(5,16,-.16,20),(12,68,-.57,45),(18,83,-.66,55)]:
+for f,tilt,down,fold in [(1,0,0,0),(6,16,-.16,20),(13,68,-.57,45),(19,83,-.66,55)]:
     key('Body',f,roll=tilt,lift=down)
     key('Neck',f,fold*.25)
     key('Brush',f,-fold*.3)
@@ -341,7 +340,7 @@ stash()
 for joint in rig.pose.bones:
     joint.rotation_quaternion = Quaternion()
     joint.location = (0,0,0)
-scene.frame_set(0)
+scene.frame_set(1)
 destination = Path(__file__).resolve().parents[1] / 'src/assets/timber-wolf.glb'
 bpy.ops.export_scene.gltf(filepath=str(destination), export_format='GLB', export_animation_mode='NLA_TRACKS',
                           export_vertex_color='MATERIAL', export_skins=True, export_yup=True,

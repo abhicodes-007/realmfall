@@ -111,6 +111,61 @@ export const CLASSES: Record<ClassId, ClassDef> = {
 export const CLASS_IDS = Object.keys(CLASSES) as ClassId[];
 export const classesOf = (realm: RealmId) => CLASS_IDS.filter((c) => CLASSES[c].realm === realm);
 export const classFor = (realm: RealmId, role: Role) => CLASS_IDS.find((c) => CLASSES[c].realm === realm && CLASSES[c].arch === role)!;
+/** Each realm has a small, a medium and a large people. Any of them can take up any of their realm's classes. */
+export type RaceId =
+  | 'hearthling' | 'valmoran' | 'ironborn' // Valmora
+  | 'thistlekin' | 'eldwynn' | 'barkborn' // Eldwyn
+  | 'rimeling' | 'hrothi' | 'troll'; // Hroth
+export type RaceSize = 'small' | 'medium' | 'large';
+export interface RaceDef {
+  id: RaceId;
+  name: string;
+  realm: RealmId;
+  size: RaceSize;
+  desc: string;
+  /** a line of lore for the race picker */
+  lore: string;
+  /** added to the class's stats; each race's add up to nothing */
+  stats: Partial<Record<StatId, number>>;
+  /** classes it is suited to, for the race picker */
+  suits: ClassId[];
+}
+const race = (id: RaceId, name: string, realm: RealmId, size: RaceSize, stats: Partial<Record<StatId, number>>, suits: ClassId[], desc: string, lore: string): RaceDef =>
+  ({ id, name, realm, size, stats, suits, desc, lore });
+export const RACES: Record<RaceId, RaceDef> = {
+  hearthling: race('hearthling', 'Hearthling', 0, 'small', { str: -4, con: 6, dex: 4, int: -4, pie: -2 }, ['yeoman', 'cutthroat', 'cleric'],
+    'Stout little hill folk who keep the river kingdom’s farms and inns. Hard to knock down and harder to frighten.',
+    'First to the table, last to flee'),
+  valmoran: race('valmoran', 'Valmoran', 0, 'medium', {}, ['warden', 'wizard', 'cleric'],
+    'The people of the river kingdom: knights, scholars and priests, good at whatever they are trained to.',
+    'Sworn to the river and the old oaths'),
+  ironborn: race('ironborn', 'Ironborn', 0, 'large', { str: 8, con: 6, dex: -6, int: -4, pie: -4 }, ['warden', 'cleric'],
+    'Giant-blooded mountain folk, head and shoulders above the crowd. Strong as an ox and nearly as patient.',
+    'Quarried, some say, not born'),
+  thistlekin: race('thistlekin', 'Thistlekin', 1, 'small', { str: -8, con: -4, dex: 6, int: 6 }, ['mistweaver', 'ranger', 'shade'],
+    'Knee-high forest folk with ears like leaves and eyes like lanterns. Quick of hand and quicker of wit.',
+    'Born under foxglove, raised on dew'),
+  eldwynn: race('eldwynn', 'Eldwynn', 1, 'medium', { str: -4, con: -2, dex: 2, int: 4 }, ['ranger', 'mistweaver', 'druid'],
+    'Tall, slender folk of the deep wood, long-lived and long-eared, at home with bow and glamour.',
+    'They remember when the wood was young'),
+  barkborn: race('barkborn', 'Barkborn', 1, 'large', { str: 6, con: 8, dex: -8, int: -4, pie: -2 }, ['thornguard', 'druid'],
+    'Tree-blooded giants with bark for skin and moss in their hair. Slow to anger and very hard to fell.',
+    'A hundred winters is a short nap'),
+  rimeling: race('rimeling', 'Rimeling', 2, 'small', { str: -6, con: -2, dex: 6, int: 2 }, ['hunter', 'nightwolf', 'runecarver'],
+    'Wiry snow-goblins of the northern caves, pale blue and sharp-eared. Nimble, crafty and hard to pin down.',
+    'The cave-dark is their birthright'),
+  hrothi: race('hrothi', 'Hrothi', 2, 'medium', { str: 2, con: 2, int: -2, pie: -2 }, ['huskarl', 'hunter', 'seer'],
+    'The fur-clad people of the fjords: raiders, hunters and storm-readers.',
+    'Every oar-stroke ends in a saga'),
+  troll: race('troll', 'Troll', 2, 'large', { str: 10, con: 8, dex: -8, int: -8, pie: -2 }, ['huskarl', 'seer'],
+    'Hulking, stone-grey and tusked, the trolls of Hroth stand a head taller than anyone. What they lack in grace they make up in sheer weight.',
+    'Old as the fjord stones, and as stubborn'),
+};
+export const RACE_IDS = Object.keys(RACES) as RaceId[];
+export const racesOf = (realm: RealmId) => RACE_IDS.filter((r) => RACES[r].realm === realm);
+/** The medium race of a realm, which heroes from before races become. */
+export const defaultRace = (realm: RealmId) => racesOf(realm).find((r) => RACES[r].size === 'medium')!;
+
 /** The class a hero of the four classes before realm classes became in each realm. */
 export const OLD_CLASS_ROLE: Record<string, Role> = { warden: 'tank', ranger: 'archer', runecaller: 'caster', cleric: 'healer' };
 

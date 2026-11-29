@@ -1,6 +1,11 @@
-/** Small synthesized sound effects. No audio files. */
+/** Synthesized effects and location ambience. No audio files. */
+import { AmbientAudio, type Ambience } from './ambience';
+
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let ambient: AmbientAudio | null = null;
+let location: Ambience | null = null;
+let hidden = false;
 export let muted = false;
 
 function ac() {
@@ -8,18 +13,42 @@ function ac() {
     try {
       ctx = new AudioContext();
       master = ctx.createGain();
-      master.gain.value = 0.35;
+      master.gain.value = muted || hidden ? 0 : 0.35;
       master.connect(ctx.destination);
+      ambient = new AmbientAudio(ctx, master);
+      syncAmbience();
     } catch {
       return null;
     }
   }
-  if (ctx.state === 'suspended') ctx.resume();
+  if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
   return ctx;
 }
 
 export function setMuted(m: boolean) {
   muted = m;
+  if (master) master.gain.value = muted || hidden ? 0 : 0.35;
+  syncAmbience();
+}
+
+function syncAmbience() {
+  ambient?.set(muted || hidden ? null : location);
+}
+
+export function setAmbience(next: Ambience | null) {
+  location = next;
+  syncAmbience();
+}
+
+export function setAudioHidden(value: boolean) {
+  hidden = value;
+  if (master) master.gain.value = muted || hidden ? 0 : 0.35;
+  syncAmbience();
+}
+
+/** Called from a real gesture, including the first input after ?autostart. */
+export function unlockAudio() {
+  if (!muted && !hidden) ac();
 }
 
 function noise(dur: number, freq: number, q: number, gain: number, type: BiquadFilterType = 'bandpass') {

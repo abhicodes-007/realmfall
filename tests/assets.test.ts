@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { MOBS } from '../src/game/data';
 import { CREATURES } from '../src/render/creatures';
+import { GEAR } from '../src/render/hero';
 
 const models = import.meta.glob<string>('../src/assets/*.glb', { query: '?inline', import: 'default', eager: true });
 const scripts = import.meta.glob<string>('../art/*.py', { query: '?raw', import: 'default', eager: true });
 const fileOf = (path: string) => path.split('/').pop()!.split('?')[0];
+const heroClips = ['Aim', 'Cast', 'Die', 'Idle', 'Run', 'Shoot', 'Swing'];
 
 /** A GLB's size and its JSON chunk: scenes, materials, skins and animations. */
 function gltf(file: string) {
@@ -29,9 +31,63 @@ describe('creature models', () => {
     });
   }
 
+  it('the hero has every clip and piece of gear the renderer uses', () => {
+    const { json } = gltf('hero.glb');
+    expect(json.animations.map((a: { name: string }) => a.name).sort()).toEqual(heroClips);
+    const nodes = json.nodes.map((n: { name: string }) => n.name);
+    for (const name of [...GEAR, 'Body', 'Hips', 'Hand_R', 'UpperArm_R']) expect(nodes).toContain(name);
+    const materials = json.materials.map((m: { name: string }) => m.name);
+    for (const name of ['Armor', 'ArmorDark', 'Trim', 'Skin', 'Hair', 'Hood', 'Hat', 'Cape', 'Gem']) expect(materials).toContain(name);
+    expect(json.skins).toHaveLength(1);
+  });
+
+  it('the Keep Warden has separate skinned armour and bone-mounted equipment', () => {
+    const { json } = gltf('keep-warden.glb');
+    expect(json.animations.map((a: { name: string }) => a.name).sort()).toEqual(heroClips);
+    const node = (name: string) => json.nodes.find((n: { name: string }) => n.name === name);
+    for (const name of ['Body', 'Harness', 'Tabard']) expect(node(name).skin).toEqual(expect.any(Number));
+    for (const [name, parent] of [['Sallet', 'Head'], ['Sword', 'Hand_R'], ['Shield', 'Forearm_L']]) {
+      expect(node(parent).children.map((i: number) => json.nodes[i].name)).toContain(name);
+    }
+  });
+
+  it('the Mistweaver has a skinned robe and a staff attached to the casting hand', () => {
+    const { json } = gltf('mistweaver.glb');
+    const node = (name: string) => json.nodes.find((n: { name: string }) => n.name === name);
+    expect(json.animations.map((a: { name: string }) => a.name).sort()).toEqual(heroClips);
+    for (const name of ['Robe', 'Mantle', 'Body']) expect(node(name).skin).toEqual(expect.any(Number));
+    expect(node('Hand_R').children).toContain(json.nodes.indexOf(node('Staff')));
+    expect(node('Head').children).toContain(json.nodes.indexOf(node('PilgrimHood')));
+  });
+
+  it.each([
+    ['hunter', 'WoolCap', 'Hand_L', 'Bow'],
+    ['cleric', 'LinenCoif', 'Hand_R', 'Mace'],
+    ['yeoman', 'FeatheredBycocket', 'Hand_L', 'Bow'],
+    ['huskarl', 'NasalHelm', 'Hand_R', 'Axe'],
+    ['wizard', 'ScholarsCap', 'Hand_R', 'Staff'],
+    ['druid', 'BraidedHead', 'Hand_R', 'Staff'],
+    ['cutthroat', 'NightCap', 'Hand_R', 'Dagger'],
+    ['thornguard', 'KettleHelm', 'Hand_R', 'Sword'],
+    ['ranger', 'SageHood', 'Hand_L', 'Bow'],
+    ['runecarver', 'FeltCap', 'Hand_R', 'Staff'],
+    ['nightwolf', 'WolfCowl', 'Hand_R', 'Dagger'],
+    ['seer', 'WovenHeadwrap', 'Hand_R', 'Mace'],
+    ['shade', 'LichenHood', 'Hand_R', 'Dagger'],
+  ])('%s has its headgear, weapon attachment and animation clips', (model, head, joint, gear) => {
+    const { json } = gltf(`${model}.glb`);
+    const nodes = json.nodes as { name: string; children?: number[] }[];
+    const index = (name: string) => nodes.findIndex(node => node.name === name);
+    expect(nodes[index('Head')].children).toContain(index(head));
+    expect(nodes[index(joint)].children).toContain(index(gear));
+    expect(json.animations.map((clip: { name: string }) => clip.name).sort()).toEqual(heroClips);
+  });
+
   it('every model in src/assets is built by a script in art/ and stays small', () => {
     const built = Object.entries(scripts).map(([path, source]) => source.match(/'src\/assets\/([\w-]+\.glb)'/)?.[1] ?? `${fileOf(path)} builds nothing`);
     expect(Object.keys(models).map(fileOf).sort()).toEqual(built.sort());
-    for (const file of built) expect(gltf(file).size).toBeLessThan(400_000);
+    // Only the player's hero uses a humanoid GLB; creatures come in packs.
+    const budgets: Record<string, number> = { 'hero.glb': 1_500_000, 'wild-boar.glb': 400_000, 'timber-wolf.glb': 400_000 };
+    for (const file of built) expect(gltf(file).size, file).toBeLessThan(budgets[file] ?? 800_000);
   });
 });

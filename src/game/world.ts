@@ -6,10 +6,10 @@ import { Rng } from './rng';
 import { Geo, REALM_DEFS, KEEPS, siteById, KEEP_HALF, FRONTIER_R, homeLevel, roadDist, type RealmId, type Site } from './geo';
 import {
   ABILITIES, CLASSES, MOB_BY_ID, WEAPONS, RUN_SPEED, SPRINT_SPEED, MAX_LEVEL, xpToNext, mobXp, conColor, CON_XP,
-  realmRank, RANK_TITLES, classFor, realmName, BOSSES, type BossDef, type Role, type AbilityDef, type ClassId, type MobDef, type EffectDef, type BuffStat,
+  realmRank, RANK_TITLES, classFor, realmName, BOSSES, RACES, racesOf, defaultRace, type RaceId, type BossDef, type Role, type AbilityDef, type ClassId, type MobDef, type EffectDef, type BuffStat,
 } from './data';
 import { classDerived, mobDerived } from './stats';
-import { makeItem, potion, starterKit, SLOTS, shopPrice, type Item } from './items';
+import { makeItem, potion, starterKit, SLOTS, shopPrice, itemScore, isUpgrade, canWear, BAG_SIZE, type Item } from './items';
 import type { Entity, Effect, GameEvent, LogKind, CharSave, Team, Kind, NpcRole, Task } from './types';
 import { thinkMob, thinkCombatant } from './ai';
 import { BeaconMission } from './beacon';
@@ -21,7 +21,7 @@ import { raValue, raActives, raFree, raBlocked, raCost, raRespecCost, RA_BY_ID, 
 import { LINES, BUILDS, autoSpec, baseSpecs, knownAbilities, lineOf, passiveFrac, freePoints, pointsForLevel, respecCost } from './specs';
 
 /** 2: specialization lines (`specs`). 3: a class for each realm (`cls`). 4: realm abilities (`ras`). 5: companions (`party`). */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 /** A dungeon's door outside, or the way out inside. */
 export interface Portal { portal: 'enter' | 'leave'; dungeon: DungeonDef; x: number; z: number }
 export type Interactable = Entity | KeepState | Portal;
@@ -212,6 +212,8 @@ export class World {
   makeCombatant(kind: Kind, cls: ClassId, realm: RealmId, level: number, x: number, z: number, name: string, hpMul = 1, dmgMul = 1): Entity {
     const e = this.baseEntity(kind, name, realm, level, x, z);
     e.cls = cls;
+    // A companion keeps its race by its name; anyone else is drawn by id, so guards of one name differ.
+    if (kind !== 'door') e.race = raceFor(realm, cls, kind === 'companion' ? name : `${e.id}`);
     e.hpMul = hpMul;
     e.dmgMul = dmgMul;
     this.applyDerived(e);
@@ -253,6 +255,7 @@ export class World {
     e.invulnerable = true;
     e.facing = facing;
     e.maxHp = e.hp = 1000;
+    e.race = raceFor(realm, undefined, name);
     e.cls = classFor(realm, role === 'merchant' ? 'archer' : role === 'healer' ? 'healer' : role === 'teleporter' || role === 'gatekeeper' ? 'caster' : 'tank');
     return e;
   }
@@ -260,7 +263,7 @@ export class World {
   applyDerived(e: Entity) {
     if (!e.cls) return;
     const gear = e.kind === 'player' && this.char ? this.char.equip : undefined;
-    const d = classDerived(e.cls, e.level, gear, e.ras);
+    const d = classDerived(e.cls, e.level, gear, e.ras, e.race);
     const hpFrac = e.maxHp > 1 ? e.hp / e.maxHp : 1;
     e.stats = d.stats;
     e.maxHp = Math.round(d.maxHp * e.hpMul);
@@ -287,7 +290,7 @@ export class World {
 
   // ---------- player ----------
 
-  static newChar(name: string, realm: RealmId, cls: ClassId, seed = Date.now()): CharSave {
+  static newChar(name: string, realm: RealmId, cls: ClassId, seed = Date.now(), race: RaceId = defaultRace(realm)): CharSave {
     const rng = new Rng(seed);
     const town = siteById(`town${realm}`);
     const hotbar: (string | null)[] = new Array(10).fill(null);
@@ -295,7 +298,7 @@ export class World {
     knownAbilities(cls, specs).forEach((a, i) => (hotbar[i] = a));
     return {
       version: SAVE_VERSION, id: `${Date.now().toString(36)}${Math.floor(rng.next() * 1e6).toString(36)}`,
-      name, realm, cls, level: 1, xp: 0, copper: 150, rp: 0, specs, ras: {}, party: [],
+      name, realm, race, cls, level: 1, xp: 0, copper: 150, rp: 0, specs, ras: {}, party: [],
       equip: starterKit(rng, cls), bag: [], potions: { health: 3, power: CLASSES[cls].powerStat ? 2 : 0 },
       hotbar, x: town.x + Math.cos(town.facing) * 8, z: town.z + Math.sin(town.facing) * 8,
       kills: 0, realmKills: 0, deaths: 0, task: null, beacon: 'available', created: Date.now(), played: 0,
@@ -307,6 +310,7 @@ export class World {
     this.char = char;
     const e = this.baseEntity('player', char.name, char.realm, char.level, char.x, char.z);
     e.cls = char.cls;
+    e.race = char.race;
     e.specs = char.specs;
     e.ras = char.ras;
     this.player = e;
@@ -1557,7 +1561,7 @@ export class World {
 
   giveItem(it: Item) {
     const ch = this.char!;
-    if (ch.bag.length >= 30) {
+    if (ch.bag.length >= BAG_SIZE) {
       this.log(`Your backpack is full! The ${it.name} is lost.`, 'error');
       return false;
     }
@@ -1573,7 +1577,7 @@ export class World {
     const i = ch.bag.findIndex((it) => it.uid === uid);
     if (i < 0) return;
     const it = ch.bag[i];
-    if (it.level > ch.level + 2) {
+    if (!canWear(it, ch.level)) {
       this.log(`You must be level ${it.level - 2} to use that.`, 'error');
       return;
     }
@@ -1593,6 +1597,13 @@ export class World {
     ch.bag.splice(i, 1);
     ch.copper += it.value;
     this.log(`You sell the ${it.name} for ${moneyText(it.value)}.`, 'loot');
+  }
+
+  /** Orders the backpack: upgrades first, then by slot, best first. */
+  sortBag() {
+    const ch = this.char!;
+    const up = (it: Item) => isUpgrade(it, ch.equip[it.slot], ch.level) ? 0 : 1;
+    ch.bag.sort((a, b) => up(a) - up(b) || SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || itemScore(b) - itemScore(a) || a.uid - b.uid);
   }
 
   destroy(uid: number) {
@@ -1624,7 +1635,7 @@ export class World {
       this.log(`You buy a ${it === 'health' ? 'Healing Draught' : 'Draught of Clarity'} for ${moneyText(price)}.`, 'loot');
       return true;
     }
-    if (ch.bag.length >= 30) {
+    if (ch.bag.length >= BAG_SIZE) {
       this.log('Your backpack is full!', 'error');
       return false;
     }
@@ -2082,4 +2093,15 @@ export function plural(s: string) {
 }
 function aOrAn(s: string) {
   return /^[aeiou]/i.test(s) ? 'an' : 'a';
+}
+
+/**
+ * The race of a computer hero, guard or townsperson: picked from its realm's peoples by a hash
+ * of the key, so it draws nothing from the world's random numbers. Races suited to the class come up twice as often.
+ */
+export function raceFor(realm: RealmId, cls: ClassId | undefined, key: string): RaceId {
+  const pool = racesOf(realm).flatMap((r) => (cls && RACES[r].suits.includes(cls) ? [r, r] : [r]));
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  return pool[(h >>> 0) % pool.length];
 }

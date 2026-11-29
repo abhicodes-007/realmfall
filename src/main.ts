@@ -1,7 +1,8 @@
+import { raceBody, raceHeight } from './render/race';
 import './style.css';
 import { World, dist } from './game/world';
 import type { CharSave, Entity } from './game/types';
-import { ABILITIES, CON_HEX, conColor, CLASSES, MAX_LEVEL, OLD_CLASS_ROLE, classFor, type ClassId } from './game/data';
+import { ABILITIES, CON_HEX, conColor, CLASSES, MAX_LEVEL, OLD_CLASS_ROLE, classFor, RACES, defaultRace, type ClassId, type RaceId } from './game/data';
 import { REALM_DEFS, KEEPS, type RealmId } from './game/geo';
 import { makeItem, SLOTS } from './game/items';
 import { Rng } from './game/rng';
@@ -12,7 +13,8 @@ import { Hud } from './ui/hud';
 import { Panels } from './ui/panels';
 import { Title } from './ui/title';
 import { saveChar, loadSettings, saveSettings } from './ui/save';
-import { setMuted, sfx } from './ui/audio';
+import { setMuted, setAmbience, setAudioHidden, unlockAudio, sfx } from './ui/audio';
+import { ambienceAt } from './ui/ambience';
 
 const params = new URLSearchParams(location.search);
 const seed = +(params.get('seed') ?? 7);
@@ -31,6 +33,11 @@ function boot() {
   const settings = loadSettings();
   panels.settings = settings;
   setMuted(settings.muted);
+  window.addEventListener('pointerdown', unlockAudio);
+  window.addEventListener('keydown', unlockAudio);
+  const audioVisibility = () => setAudioHidden(document.hidden);
+  document.addEventListener('visibilitychange', audioVisibility);
+  audioVisibility();
   const applyShadows = () => {
     renderer.renderer.shadowMap.enabled = settings.shadows;
     renderer.scene.traverse((o) => {
@@ -184,6 +191,7 @@ function boot() {
     world.player = null;
     world.char = null;
     playing = false;
+    setAmbience(null);
     hud.root.style.display = 'none';
     for (const id of [...panels.open]) panels.close(id);
     title.show();
@@ -216,12 +224,14 @@ function boot() {
       hud.handle(events);
       focus.x += (p.x - focus.x) * Math.min(1, dt * 30);
       focus.z += (p.z - focus.z) * Math.min(1, dt * 30);
-      focus.y = p.y + 1.7;
+      focus.y = p.y + 0.5 + 1.2 * raceHeight(raceBody(p)); // eye level for a troll or a thistlekin
       if (Math.abs(focus.x - p.x) > 20 || Math.abs(focus.z - p.z) > 20) { focus.x = p.x; focus.z = p.z; }
       controls.place(renderer.camera, focus.x, focus.y, focus.z);
       renderer.focus.set(p.x, p.y, p.z);
       renderer.hidePlayer = controls.distance < 3;
-      const z = world.geo.zoneAt(p.x, p.z).name;
+      const zone = world.geo.zoneAt(p.x, p.z);
+      setAmbience(ambienceAt(zone, p.x, p.z));
+      const z = zone.name;
       if (z !== zoneName) {
         if (zoneName) hud.banner(z);
         zoneName = z;
@@ -262,7 +272,7 @@ function boot() {
   requestAnimationFrame(frame);
   loading.style.display = 'none';
 
-  const game = { world, renderer, controls, hud, panels, start, quit, useSlot };
+  const game = { world, renderer, controls, hud, panels, title, start, quit, useSlot };
   (window as unknown as { game: typeof game }).game = game;
 
   if (params.has('autostart')) {
@@ -271,7 +281,10 @@ function boot() {
     const known = CLASSES[asked as ClassId];
     const realm = (params.has('realm') ? +params.get('realm')! : known?.realm ?? 0) as RealmId;
     const cls = classFor(realm, known?.arch ?? OLD_CLASS_ROLE[asked] ?? 'tank');
-    const c = World.newChar('Tester', realm, cls, seed);
+    // ?race= picks one of the realm's peoples; otherwise the realm's medium one
+    const askedRace = params.get('race') as RaceId | null;
+    const race = askedRace && RACES[askedRace]?.realm === realm ? askedRace : defaultRace(realm);
+    const c = World.newChar('Tester', realm, cls, seed, race);
     const lvl = Math.min(MAX_LEVEL, +(params.get('level') ?? 1));
     if (lvl > 1) {
       c.level = lvl;

@@ -2,7 +2,7 @@ import type { CharSave } from '../game/types';
 import { SAVE_VERSION } from '../game/world';
 import { bumpUid } from '../game/items';
 import { autoSpec, BUILDS, knownAbilities, LINES } from '../game/specs';
-import { CLASSES, OLD_CLASS_ROLE, classFor } from '../game/data';
+import { CLASSES, OLD_CLASS_ROLE, classFor, defaultRace } from '../game/data';
 
 const KEY = 'realmfall.chars';
 
@@ -37,7 +37,8 @@ const OLD_LINES: Record<string, string[]> = {
  * Before 3 (version 1 had no specialization lines; version 2 had four classes shared by every
  * realm): the hero becomes its realm's class of the same role, each line's level carried to the
  * line in the same place (or the class's usual build), with a free respec.
- * Before 4: no realm abilities yet. Before 5: no companions.
+ * Before 4: no realm abilities yet. Before 5: no companions. Before 7: no races; the hero
+ * becomes its realm's medium people (Valmoran, Eldwynn or Hrothi), who look as heroes did before.
  */
 export function migrateChar(c: CharSave) {
   if (c.version >= SAVE_VERSION) return;
@@ -60,6 +61,7 @@ export function migrateChar(c: CharSave) {
   if (c.version < 4) c.ras = {};
   if (c.version < 5) c.party = [];
   if (c.version < 6) c.beacon = 'available';
+  if (c.version < 7) c.race = defaultRace(c.realm);
   c.version = SAVE_VERSION;
 }
 

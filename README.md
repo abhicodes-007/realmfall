@@ -1,6 +1,6 @@
 # Realmfall
 
-A single-player realm-war RPG in 3D, in the browser. Pick one of three realms, level a hero in its homeland, then go out to the frontier, where the realms' AI warbands fight over seven keeps whether you're there or not. Three.js renders a procedural world with original animated GLB models for wolves and wild boars.
+A single-player realm-war RPG in 3D, in the browser. Pick one of three realms, level a hero in its homeland, then go out to the frontier, where the realms' AI warbands fight over seven keeps whether you're there or not. Three.js renders a procedural world with original animated GLB models for the player's hero, wolves and wild boars.
 
 ## Play
 
@@ -56,6 +56,8 @@ URL options: `?seed=N` builds a different world (default 7), `?fps` shows the fr
 
 **The Cinder Vault (16–20).** Highcrown opens a stair beside the owning realm’s frontier gate. Each realm’s stair leads to the same forge. Take the side passage for the Keeper of Coals, or press on past the Ash Sentinel to the Forge Regent. If Highcrown changes hands inside a run, the new owners can send a three-person patrol after you. Your group can finish the fight or return to the entrance and climb out with its loot. Falling in the vault returns you to your own stair outside.
 
+Background ambience changes between towns, the three homelands, the frontier and each dungeon theme. It starts after your first click or key press, fades between locations, and goes quiet when the tab is hidden or you return to the title. Menu → **Mute sound** controls both ambience and effects. All audio is synthesized; the editable soundscape profiles and synthesis live in `src/ui/ambience.ts`.
+
 Heroes save to the browser's local storage every ten seconds. The keeps don't: each visit starts the war fresh.
 
 ## Development
@@ -72,15 +74,37 @@ On a machine where Playwright's own browser isn't installed, point `PW_CHROMIUM`
 
 | Path | What |
 |---|---|
-| `src/game/` | The simulation, with no DOM: `geo.ts` (the map), `data.ts` (classes, abilities, monsters, curves), `specs.ts` (specialization lines, points, builds for computer heroes), `world.ts` (entities, movement, combat, rewards), `ai.ts` (monsters, soldiers, guards, adventurers, companions), `dungeon.ts` (dungeon rooms, routing and sight), `war.ts` (keeps, warbands, the war director), `spawn.ts` (populating a new world) |
-| `src/render/` | Three.js: terrain and its painted map, instanced trees, keeps and houses, procedural character rigs (merged per limb to keep draw calls down), sky, day and night, effects, nameplates |
+| `src/game/` | The simulation, with no DOM: `geo.ts` (the map), `data.ts` (classes, races, abilities, monsters, curves), `specs.ts` (specialization lines, points, builds for computer heroes), `world.ts` (entities, movement, combat, rewards), `ai.ts` (monsters, soldiers, guards, adventurers, companions), `dungeon.ts` (dungeon rooms, routing and sight), `war.ts` (keeps, warbands, the war director), `spawn.ts` (populating a new world) |
+| `src/render/` | Three.js: terrain and its painted map, instanced trees, keeps and houses, procedural character rigs (merged per limb to keep draw calls down), race proportions and features for both sculpted and block-built people (`race.ts`), sky, day and night, effects, nameplates |
 | `src/ui/` | DOM HUD, windows, title screen, controls, canvas-drawn icons, synthesized sound, saves |
 
 The simulation runs at a fixed 20 ticks a second, and `World.run(seconds)` runs it as fast as it can, which is how the tests play out the war.
 
-### Creature artwork
+### Model artwork
 
-Each sculpted creature has a Blender script in `art/` that builds its mesh, coat, rig and animations and exports one GLB into `src/assets/`: `art/wolf.py` makes `timber-wolf.glb` and `art/boar.py` makes `wild-boar.glb`. `src/render/creatures.ts` maps a monster's `variant` to its model; a creature without one, or whose model hasn't loaded, uses the block-built rig in `src/render/models.ts`. Edit the script, then export with Blender 4.3.2 from the repository root:
+Player models use Blender source in `art/` and original costume atlases in `art/textures/`. Profiles in each script fit the front, back and side views to a skinned mesh. Equipment attaches to the appropriate bones. The humanoid rig in `art/lib/humanoid.py` animates the legs and upper body separately, so a character can attack or cast while running.
+
+| Player model | Blender source | Game asset |
+| --- | --- | --- |
+| Valmora’s Warden | `art/keep_warden.py` | `src/assets/keep-warden.glb` |
+| Eldwyn’s Mistweaver | `art/mistweaver.py` | `src/assets/mistweaver.glb` |
+| Hroth’s Hunter | `art/hunter.py` | `src/assets/hunter.glb` |
+| Valmora’s Cleric | `art/cleric.py` | `src/assets/cleric.glb` |
+| Valmora’s Yeoman | `art/yeoman.py` | `src/assets/yeoman.glb` |
+| Hroth’s Huskarl | `art/huskarl.py` | `src/assets/huskarl.glb` |
+| Valmora’s Wizard | `art/wizard.py` | `src/assets/wizard.glb` |
+| Eldwyn’s Druid | `art/druid.py` | `src/assets/druid.glb` |
+| Valmora’s Cutthroat | `art/cutthroat.py` | `src/assets/cutthroat.glb` |
+| Eldwyn’s Thornguard | `art/thornguard.py` | `src/assets/thornguard.glb` |
+| Eldwyn’s Ranger | `art/ranger.py` | `src/assets/ranger.glb` |
+| Hroth’s Runecarver | `art/runecarver.py` | `src/assets/runecarver.glb` |
+| Hroth’s Nightwolf | `art/nightwolf.py` | `src/assets/nightwolf.glb` |
+| Hroth’s Seer | `art/seer.py` | `src/assets/seer.glb` |
+| Eldwyn’s Shade | `art/shade.py` | `src/assets/shade.glb` |
+
+`art/hero.py` exports the shared humanoid model, `src/assets/hero.glb`, with toggleable gear and realm dyes.
+
+`art/wolf.py` makes `timber-wolf.glb` and `art/boar.py` makes `wild-boar.glb`. `src/render/creatures.ts` maps a monster's `variant` to its model. Characters and creatures use the procedural rigs in `src/render/models.ts` while their model loads or if it fails to load. Edit the relevant script, then export with Blender 4.3.2 from the repository root:
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P art/boar.py

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { World, SAVE_VERSION } from '../src/game/world';
-import { MOB_BY_ID, ABILITIES, CLASS_IDS, CLASSES, ROLES } from '../src/game/data';
+import { MOB_BY_ID, ABILITIES, CLASS_IDS, CLASSES, ROLES, RACES, RACE_IDS, STATS, racesOf, classesOf } from '../src/game/data';
+import { raceFor } from '../src/game/world';
+import { classDerived } from '../src/game/stats';
 import { REALM_DEFS } from '../src/game/geo';
 import { LINES, autoSpec, BUILDS, freePoints, lineCost, pointsAt, respecCost, spent } from '../src/game/specs';
 import { migrateChar } from '../src/ui/save';
@@ -205,6 +207,56 @@ describe('leading a warband', () => {
     const alive = b.members.map((id) => w.get(id)!).filter((e) => !e.dead);
     const near = alive.filter((e) => Math.hypot(e.x - p.x, e.z - p.z) < 15);
     expect(near.length).toBeGreaterThan(alive.length / 2);
+  });
+});
+
+describe('races', () => {
+  it('every realm has a small, a medium and a large people, and their stat shifts cancel out', () => {
+    for (const realm of [0, 1, 2] as const) {
+      expect(racesOf(realm).map((r) => RACES[r].size).sort()).toEqual(['large', 'medium', 'small']);
+      for (const r of racesOf(realm)) {
+        expect(STATS.reduce((sum, s) => sum + (RACES[r].stats[s] ?? 0), 0)).toBe(0);
+        for (const c of RACES[r].suits) expect(CLASSES[c].realm).toBe(realm);
+      }
+    }
+  });
+
+  it('a race shifts its hero’s stats, and a troll has more life than a rimeling', () => {
+    const plain = classDerived('huskarl', 20);
+    const troll = classDerived('huskarl', 20, undefined, undefined, 'troll');
+    const rimeling = classDerived('huskarl', 20, undefined, undefined, 'rimeling');
+    expect(troll.stats.str - plain.stats.str).toBe(10);
+    expect(rimeling.stats.dex - plain.stats.dex).toBe(6);
+    expect(troll.maxHp).toBeGreaterThan(rimeling.maxHp);
+  });
+
+  it('new heroes keep the race they chose; computer heroes get one of their realm’s by name', () => {
+    const w = new World(4, { populate: false, headless: true });
+    const c = World.newChar('Grum', 2, 'huskarl', 4, 'troll');
+    const p = w.spawnPlayer(c);
+    expect(p.race).toBe('troll');
+    expect(p.stats.str).toBe(classDerived('huskarl', 1, c.equip, {}, 'troll').stats.str);
+    expect(World.newChar('Plain', 1, 'druid', 4).race).toBe('eldwynn');
+    for (const realm of [0, 1, 2] as const) {
+      for (const cls of classesOf(realm)) {
+        const r = raceFor(realm, cls, `${cls}-hero`);
+        expect(RACES[r].realm).toBe(realm);
+        expect(raceFor(realm, cls, `${cls}-hero`)).toBe(r);
+      }
+    }
+    // every people turns up among a realm's computer heroes
+    const seen = new Set(Array.from({ length: 200 }, (_, i) => raceFor(0, 'warden', `hero${i}`)));
+    expect([...seen].sort()).toEqual(racesOf(0).sort());
+    expect(RACE_IDS.length).toBe(9);
+  });
+
+  it('heroes from before races become their realm’s medium people', () => {
+    const c = World.newChar('Old', 2, 'seer', 9) as any;
+    delete c.race;
+    c.version = 6;
+    migrateChar(c);
+    expect(c.race).toBe('hrothi');
+    expect(c.version).toBe(SAVE_VERSION);
   });
 });
 
@@ -662,4 +714,24 @@ describe('dungeon bosses', () => {
       expect(attempt(d, 304, DUNGEONS[d].levels[1], false), `${DUNGEONS[d].name} solo`).toBe(false);
     }
   }, 120000);
+});
+
+describe('backpack', () => {
+  it('sorts upgrades first, then by slot and strength, and skips what is too high to wear', () => {
+    const w = new World(5, { populate: false, headless: true });
+    const c = World.newChar('Packer', 0, 'warden', 4);
+    w.spawnPlayer(c);
+    const worn = c.equip;
+    c.bag = [
+      { ...worn.feet, uid: 101, af: 0.5 },
+      { ...worn.weapon, uid: 102, dps: 0.5 },
+      { ...worn.weapon, uid: 103, dps: 90, level: 40 },
+      { ...worn.helm, uid: 104, af: 90 },
+      { ...worn.weapon, uid: 105, dps: 1 },
+    ];
+    w.sortBag();
+    expect(c.bag.map((it) => it.uid)).toEqual([104, 103, 105, 102, 101]);
+    w.equip(103);
+    expect(c.equip.weapon.uid).not.toBe(103);
+  });
 });

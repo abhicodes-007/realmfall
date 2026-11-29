@@ -14,7 +14,7 @@ Every change a player can notice is a release. Docs, tests and refactors are not
 ## Rules the code relies on
 
 - `src/game/` is the simulation and must not touch the DOM. Randomness goes through a seeded `Rng` (`src/game/rng.ts`), never `Math.random`, so `?seed=` and the tests stay reproducible. (`src/render/` and `src/ui/` may use `Math.random` for cosmetic things.)
-- Document the editable source for each art asset. Sculpted creatures are built by Blender scripts in `art/` (one GLB each in `src/assets/`): edit the script, export it as **Creature artwork** in the README describes, and commit both. CI rebuilds every script and fails if a committed GLB doesn't match.
+- Document the editable source for each art asset. Sculpted models (the hero and creatures) are built by Blender scripts in `art/` (one GLB each in `src/assets/`): edit the script, export it as **Model artwork** in the README describes, and commit both. CI rebuilds every script and fails if a committed GLB doesn't match.
 - Heroes are saved in localStorage under `realmfall.chars` (`src/ui/save.ts`). Renaming the key loses players' heroes. (Archived old versions get their own saves from a localStorage prefix that `scripts/archive.mjs` adds to their built `index.html`, not from anything in the game.) If you change the shape of `CharSave`, bump `SAVE_VERSION` in `src/game/world.ts` and migrate old saves in `loadChars`.
 - The simulation runs at a fixed 20 ticks a second (`World.tick`). `World.run(seconds)` runs it as fast as it can; tests use it to play out the war.
 
