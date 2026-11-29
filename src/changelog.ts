@@ -7,7 +7,7 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.44.0',
+    version: '0.50.0',
     date: '2026-11-29',
     title: 'The sound of battle',
     notes: [
@@ -16,6 +16,65 @@ export const CHANGELOG: Release[] = [
       'Heals sound like heals: a warm chord that blooms with rising chimes, bigger for Greater Mend, and a sweeping harp for Sanctuary. Heal-over-time spells chime softly with each tick, and you hear it when someone else heals you.',
       'Bows creak as you draw, twang when you loose, and the arrow thwacks home or whistles past. Instant abilities, buffs, wards, war cries and stealth make sounds too, where before many were silent, and so does a kill, a breached keep gate and your own death.',
       'Nearby fights you are not in can be heard more quietly, from the left or right depending on where they are.',
+    ],
+  },
+  {
+    version: '0.49.0',
+    date: '2026-11-29',
+    title: 'Three dungeons, three layouts',
+    notes: [
+      'Barrowdeep, Rotheart Hollow and Hrimgard Deep no longer share one floor plan. Each has its own layout, and each has more than one way forward and corners to explore.',
+      'Barrowdeep runs down a long processional with burial crypts on either side, then round a loop of corridors past the ossuary. The king waits beyond an antechamber, out of sight until you turn the last corner.',
+      'Rotheart Hollow twists through crooked root passages. A grotto lies off the first glade, and a fork lets you take the high way or the low way round to Mother Thistle.',
+      'Hrimgard Deep is wide caverns joined by narrow crevasses, with a side cave to explore and a long way round past a frozen chamber.',
+      'Companions and monsters take corners and doorways more cleanly instead of scraping along the walls.',
+    ],
+  },
+  {
+    version: '0.48.0',
+    date: '2026-11-29',
+    title: 'A typed name stays with your hero',
+    notes: [
+      'Type a name while creating a hero and it stays when you change realm, people or calling. The hero in the preview and the hero you enter the game with both wear that name.',
+      'Leave the suggested name alone and it still changes to suit the realm you pick. The dice still offer another name. Clear the name and it stays blank, and you cannot enter until you choose one.',
+    ],
+  },
+  {
+    version: '0.47.0',
+    date: '2026-11-29',
+    title: 'Dungeons by torchlight',
+    notes: [
+      'Every dungeon has been rebuilt to look the part. Rooms and corridors are now cut into dark rock that fades into blackness, so from above you see the lit halls and passages and nothing else.',
+      'Floors and walls have real surfaces: worn flagstones and stone blocks in Barrowdeep, earth, roots and moss in Rotheart Hollow, cracked blue ice in Hrimgard Deep, and dark basalt with glowing seams in the Cinder Vault. Corners and the foot of each wall fall into shadow.',
+      'Light now comes from the dungeon itself. Flickering torches on carved pillars, glowing mushrooms, ice crystals, braziers and lava pools light the stone around them, and your party carries a little light of its own.',
+      'Each dungeon is dressed for its story: sarcophagi, bones, candles, banners and a red runner in the barrow; roots, vines and fallen logs in the hollow; icicles, crystals and snow drifts in the ice caves; anvils, chains and lava in the forge. Doorways have frames, and the way out is a glowing arch at the top of a short stair.',
+      'Dust, spores, snow or embers drift in the air, and the doors in the world have a proper stone arch with braziers either side.',
+    ],
+  },
+  {
+    version: '0.46.0',
+    date: '2026-11-29',
+    title: 'Skeletons, barrow wights and ghouls',
+    notes: [
+      'Skeletons, barrow wights and ghouls are no longer stacks of blocks. Skeletons are bare bones, ribs, skull and all, in hip rags with a notched sword and glowing eyes; barrow wights wear a nasal helm, a breastplate, pauldrons and a tattered cloak over their bones; ghouls are gaunt and hunched, with long clawed arms and pointed ears.',
+      'The undead shamble when they walk, cut overhead with their swords, and collapse in a heap when they fall.',
+    ],
+  },
+  {
+    version: '0.45.0',
+    date: '2026-11-29',
+    title: 'Trolls, ogres and frost giants',
+    notes: [
+      'Frost trolls, hill ogres and frost giants are no longer stacks of blocks. Each has a sculpted body of its own: the troll hunched and long-armed with tusks, pointed ears and a shaggy mane; the ogre pot-bellied with a small head and a spiked club; the giant tall and broad with a great beard and a fur mantle.',
+      'They breathe and look about, lumber when they walk, roar as they bring a fist or club down overhead, and topple onto their backs when they die.',
+    ],
+  },
+  {
+    version: '0.44.0',
+    date: '2026-11-29',
+    title: 'Treants and spriggans',
+    notes: [
+      'Thornback treants and spriggans, The Rotheart and Mother Thistle among them, are no longer stacks of blocks. They are walking trees: a gnarled bark trunk on two root legs, branch arms with twig fingers and leaves, a leafy crown, thorns down the back and two glowing eyes in a knotted face. They lumber and sway, raise both arms and slam them down, and topple like felled trees.',
     ],
   },
   {
