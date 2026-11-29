@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.42.0',
+    date: '2026-11-29',
+    title: 'The ice wraith',
+    notes: [
+      'Ice wraiths, and the Pale Seer with them, are no longer glowing balls. Each is a hooded spectre in a pale, half see-through robe that trails off into ragged mist, with cold eyes burning in the dark of its hood and long claws in its sleeves. They drift and sway, rake forward with both claws, and fold to the ground when they die.',
+    ],
+  },
+  {
     version: '0.41.0',
     date: '2026-11-29',
     title: 'The bog sprite',
