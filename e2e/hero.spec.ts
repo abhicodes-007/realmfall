@@ -2,11 +2,11 @@ import { expect, test } from '@playwright/test';
 
 test.use({ viewport: { width: 640, height: 480 } });
 
-test("the player's hero swaps to its model, wears its class's gear and animates", async ({ page }) => {
+test('the Warden swaps to its own model, wears its gear and animates', async ({ page }) => {
   // Hold the model so the hero is first drawn from blocks, then swapped.
   let deliver!: () => void;
   const held = new Promise<void>(resolve => { deliver = resolve; });
-  await page.route('**/*hero*.glb', async route => {
+  await page.route('**/*warden*.glb', async route => {
     await held;
     await route.continue();
   });
@@ -16,7 +16,7 @@ test("the player's hero swaps to its model, wears its class's gear and animates"
     await page.waitForFunction(() => { const g = (window as any).game; return g.renderer.views.has(g.world.player.id); });
     expect(await page.evaluate(() => { const g = (window as any).game; return g.renderer.views.get(g.world.player.id).rig.legs.length; })).toBe(2);
     deliver();
-    await page.waitForFunction(() => { const g = (window as any).game; return g.renderer.views.get(g.world.player.id)?.rig.body.getObjectByName('Hand_R'); });
+    await page.waitForFunction(() => { const g = (window as any).game; return g.renderer.views.get(g.world.player.id)?.rig.body.getObjectByName('Sallet'); });
 
     const result = await page.evaluate(() => {
       const { world, renderer } = (window as any).game;
@@ -24,7 +24,7 @@ test("the player's hero swaps to its model, wears its class's gear and animates"
       const rig = renderer.views.get(p.id).rig;
       const body = rig.body;
       const shown = (name: string) => { const o = body.getObjectByName(name); let v = !!o; o?.traverse((c: any) => { if (c.isMesh) v = v && c.visible; }); return v; };
-      const gear = { sword: shown('Sword'), shield: shown('Shield'), cape: shown('Cape'), hair: shown('Hair'), bow: shown('Bow'), robe: shown('Robe'), hat: shown('Hat') };
+      const gear = { sword: shown('Sword'), shield: shown('Shield'), helmet: shown('Sallet'), tabard: shown('Tabard') };
       const arm = body.getObjectByName('UpperArm_R'), hips = body.getObjectByName('Hips');
       renderer.render(0.5);
       const rest = arm.quaternion.clone();
@@ -44,11 +44,22 @@ test("the player's hero swaps to its model, wears its class's gear and animates"
       renderer.render(0.05); renderer.render(0.3);
       return { gear, swing, cast, fall, up: hips.quaternion.angleTo(standing) };
     });
-    expect(result.gear).toEqual({ sword: true, shield: true, cape: true, hair: true, bow: false, robe: false, hat: false });
+    expect(result.gear).toEqual({ sword: true, shield: true, helmet: true, tabard: true });
     expect(result.swing).toBeGreaterThan(0.8);
     expect(result.cast).toBeGreaterThan(0.6);
     expect(result.fall).toBeGreaterThan(1.2);
     expect(result.up).toBeLessThan(0.3);
+
+    await page.evaluate(() => {
+      const { world, quit, start } = (window as any).game;
+      quit();
+      start(world.constructor.newChar('Next', 2, 'hunter', 7));
+    });
+    await page.waitForFunction(() => {
+      const g = (window as any).game;
+      const body = g.renderer.views.get(g.world.player.id)?.rig.body;
+      return body?.getObjectByName('Bow')?.visible && !body.getObjectByName('Sallet');
+    });
   } finally {
     deliver();
   }
