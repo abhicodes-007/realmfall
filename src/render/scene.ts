@@ -214,8 +214,9 @@ export class Renderer {
     if (dg) {
       const th = THEMES[dg.theme];
       fog.color.set(th.fog);
-      fog.near = 34;
-      fog.far = 110;
+      // rooms beyond the next one fall into the dark
+      fog.near = 20;
+      fog.far = 68;
       this.hemi.intensity = th.hemi;
       this.hemi.color.set(th.ambient);
       this.hemi.groundColor.set(th.ground);
@@ -231,7 +232,7 @@ export class Renderer {
     this.sun.position.set(p.x + lightDir.x * 200, p.y + lightDir.y * 200, p.z + lightDir.z * 200);
     this.sun.target.position.copy(p);
     this.renderer.toneMappingExposure = dg ? 1.0 : 0.85 + day * 0.2;
-    this.dungeons.update(dg, p, this.w.t, this.renderer.getDrawingBufferSize(this.bufSize).y);
+    this.dungeons.update(dg, p, this.w.t, this.renderer.getDrawingBufferSize(this.bufSize).y, this.camera.position);
   }
 
   handle(events: GameEvent[]) {

@@ -7,11 +7,21 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.50.1',
+    version: '0.51.1',
     date: '2026-11-29',
     title: 'Whole hit points',
     notes: [
       'Heals that top you up to full no longer report long fractions such as "heals you for 6.396000000000015 hit points". They show whole hit points, in the log and in the green numbers over your head.',
+    ],
+  },
+  {
+    version: '0.51.0',
+    date: '2026-11-29',
+    title: 'A closer view underground',
+    notes: [
+      'In a dungeon the camera stays closer and lower, so you see the room you are in and the passages leading off it, but not the whole dungeon at once. Your usual view comes back as soon as you climb out.',
+      'Stone no longer hides your hero. Any wall, pillar or rock between the camera and you dissolves around your hero while it is in the way.',
+      'The dark comes in closer underground: rooms past the next one fade into blackness until you go further in.',
     ],
   },
   {
