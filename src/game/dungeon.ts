@@ -42,23 +42,82 @@ export const DUNGEON_X = 2600;
 export const DUNGEON_FLOOR = 2;
 export const WALL_H = 4.5;
 
-// The shared plan, in metres from the entrance hall's centre. Corridors run 2 m into the
-// rooms they join, so the walkable areas overlap by more than anyone's width.
-const PLAN: Rect[] = [
-  { x0: -10, z0: -10, x1: 10, z1: 10 }, // 0 entrance hall
-  { x0: 8, z0: -3, x1: 42, z1: 3 }, // 1 corridor east
-  { x0: 40, z0: -15, x1: 72, z1: 15 }, // 2 first room
-  { x0: 52, z0: 13, x1: 58, z1: 47 }, // 3 corridor north
-  { x0: 40, z0: 45, x1: 72, z1: 77 }, // 4 first mini-boss
-  { x0: 52, z0: -47, x1: 58, z1: -13 }, // 5 corridor south
-  { x0: 38, z0: -79, x1: 72, z1: -45 }, // 6 side hall
-  { x0: 70, z0: 57, x1: 102, z1: 63 }, // 7 corridor east
-  { x0: 100, z0: 38, x1: 142, z1: 82 }, // 8 great hall
-  { x0: 140, z0: 57, x1: 172, z1: 63 }, // 9 corridor east
-  { x0: 170, z0: 43, x1: 202, z1: 77 }, // 10 second mini-boss
-  { x0: 183, z0: 75, x1: 189, z1: 107 }, // 11 corridor north
-  { x0: 164, z0: 105, x1: 208, z1: 149 }, // 12 boss chamber
-];
+/**
+ * A home dungeon's layout, in metres from the entrance hall's centre: its rooms and corridors as
+ * [x0, z0, x1, z1], and where its six packs (levels 13 to 16, in order), two lieutenants and boss
+ * wait. Every plan starts with the same entrance hall, whose west wall holds the way out.
+ * Neighbouring rectangles overlap by at least 3 m, so anyone up to 1.5 m wide can pass between them.
+ */
+interface Plan {
+  rects: [number, number, number, number][];
+  packs: [number, number][];
+  minis: [[number, number], [number, number]];
+  boss: [number, number];
+}
+
+const HALL: [number, number, number, number] = [-10, -10, 10, 10];
+
+/** Barrowdeep: a processional with burial crypts off it, an ambulatory looping round the ossuary, and the king beyond. */
+const BARROW: Plan = {
+  rects: [
+    HALL,
+    [7, -3, 33, 3], // passage east
+    [30, -8, 90, 8], // the processional
+    [47, 5, 53, 23], [38, 20, 62, 40], // north crypt (empty but for the dead)
+    [47, -23, 53, -5], [38, -40, 62, -20], // south crypt
+    [86, -30, 104, 30], // transept
+    [101, 23, 141, 30], [101, -30, 141, -23], // north and south ambulatories, round the ossuary
+    [118, 11, 124, 26], [110, -14, 132, 14], // the ossuary, entered from the north ambulatory
+    [138, -32, 170, 32], // chapel: Sexton Mord
+    [151, 29, 157, 60], [128, 57, 182, 95], // the great hall
+    [134, 92, 140, 122], [124, 119, 156, 145], // antechamber: Lady Ashgrave
+    [153, 129, 185, 135], [182, 112, 226, 160], // the king's barrow
+  ],
+  packs: [[45, 0], [75, 0], [50, -30], [121, 0], [142, 70], [168, 84]],
+  minis: [[154, 0], [140, 132]],
+  boss: [206, 136],
+};
+
+/** Rotheart Hollow: a crooked root passage, a grotto off the first glade, and a fork that rejoins at the hollow. */
+const HOLLOW: Plan = {
+  rects: [
+    HALL,
+    [7, -4, 28, 3], [24, -7, 39, 1], [35, -4, 50, 4], // a crooked passage east
+    [47, -14, 72, 10], [55, -20, 80, 2], // the first glade
+    [52, -36, 58, -11], [38, -62, 66, -33], [30, -56, 44, -40], // down to the grotto, a dead end
+    [77, -6, 89, 0], [86, -10, 104, 8], // the fork
+    [92, 5, 98, 36], [92, 30, 124, 36], // the high way round
+    [92, -30, 98, -7], [92, -30, 124, -24], // the low way round
+    [120, -34, 152, 40], // the hollow: Mother Thistle
+    [140, 37, 146, 63], [128, 60, 172, 98], [165, 70, 185, 92], // the root cathedral
+    [182, 78, 205, 84], [202, 62, 230, 96], // Gloamwing's roost
+    [210, 93, 216, 125], [183, 119, 216, 125], // a root tunnel doubling back
+    [150, 112, 186, 160], [144, 125, 153, 150], // the heart of the hollow
+  ],
+  packs: [[58, -3], [70, -11], [52, -48], [37, -48], [140, 72], [160, 88]],
+  minis: [[136, 3], [216, 79]],
+  boss: [170, 137],
+};
+
+/** Hrimgard Deep: wide caverns joined by narrow crevasses, a side cave, and a loop past a frozen chamber. */
+const DEEP: Plan = {
+  rects: [
+    HALL,
+    [7, -2, 30, 3], [25, -17, 30, 3], [25, -17, 48, -12], // a crevasse, kinking south
+    [45, -30, 85, 8], [55, -40, 78, -25], // the first cavern
+    [50, 5, 55, 30], [36, 27, 64, 52], // a side cave, a dead end
+    [82, -14, 108, -9], [103, -14, 108, 20], // the short crevasse north-east
+    [75, -36, 113, -31], [110, -50, 132, -30], [115, -33, 120, 20], // the long way, past a frozen chamber
+    [96, 17, 136, 52], // Skadi’s Hound
+    [112, 49, 117, 75], [90, 72, 150, 110], // the great cavern
+    [147, 88, 175, 93], [172, 75, 200, 105], // the Pale Seer
+    [185, 102, 190, 130], [150, 125, 190, 130], // a crevasse turning back west
+    [110, 115, 155, 165], // the giant’s cave
+  ],
+  packs: [[58, -10], [74, -22], [50, 40], [121, -40], [105, 90], [135, 96]],
+  minis: [[116, 35], [186, 90]],
+  boss: [132, 142],
+};
 
 interface Theme0 {
   pack: string[][];
@@ -66,37 +125,32 @@ interface Theme0 {
   boss: [string, string[]];
 }
 
-function build(id: string, realm: RealmId, name: string, theme: Theme, blurb: string, t: Theme0): DungeonDef & { realm: RealmId } {
+function build(id: string, realm: RealmId, name: string, theme: Theme, blurb: string, plan: Plan, t: Theme0): DungeonDef & { realm: RealmId } {
   const ox = DUNGEON_X + realm * 600, oz = 0;
-  const rects = PLAN.map((r) => ({ x0: r.x0 + ox, z0: r.z0 + oz, x1: r.x1 + ox, z1: r.z1 + oz }));
-  const at = (x: number, z: number) => ({ x: x + ox, z: z + oz });
-  const [p0, p1, p2, p3, p4, p5] = t.pack;
+  const rects = plan.rects.map(([x0, z0, x1, z1]) => ({ x0: x0 + ox, z0: z0 + oz, x1: x1 + ox, z1: z1 + oz }));
+  const at = ([x, z]: [number, number]) => ({ x: x + ox, z: z + oz });
+  const levels = [13, 14, 14, 15, 15, 16];
   const spawns: DungeonSpawn[] = [
-    { kind: 'pack', ...at(50, -6), mobs: p0, level: 13 },
-    { kind: 'pack', ...at(63, 7), mobs: p1, level: 14 },
-    { kind: 'pack', ...at(46, -62), mobs: p2, level: 14 },
-    { kind: 'pack', ...at(64, -70), mobs: p3, level: 15 },
-    { kind: 'mini', ...at(56, 66), boss: t.mini[0][0], mobs: t.mini[0][2], level: 16 },
-    { kind: 'pack', ...at(112, 50), mobs: p4, level: 15 },
-    { kind: 'pack', ...at(130, 72), mobs: p5, level: 16 },
-    { kind: 'mini', ...at(188, 60), boss: t.mini[1][0], mobs: t.mini[1][2], level: 17 },
-    { kind: 'boss', ...at(186, 132), boss: t.boss[0], mobs: t.boss[1], level: 18 },
+    ...plan.packs.map((p, i): DungeonSpawn => ({ kind: 'pack', ...at(p), mobs: t.pack[i], level: levels[i] })),
+    { kind: 'mini', ...at(plan.minis[0]), boss: t.mini[0][0], mobs: t.mini[0][2], level: 16 },
+    { kind: 'mini', ...at(plan.minis[1]), boss: t.mini[1][0], mobs: t.mini[1][2], level: 17 },
+    { kind: 'boss', ...at(plan.boss), boss: t.boss[0], mobs: t.boss[1], level: 18 },
   ];
   return { id, realm, name, theme, levels: [13, 18], blurb, ox, oz, rects, spawns };
 }
 
 export const HOME_DUNGEONS = [
-  build('barrowdeep', 0, 'Barrowdeep', 'crypt', 'An old king’s barrow under the downs, where the dead will not stay buried.', {
+  build('barrowdeep', 0, 'Barrowdeep', 'crypt', 'An old king’s barrow under the downs, where the dead will not stay buried.', BARROW, {
     pack: [['skeleton', 'skeleton', 'ghoul'], ['ghoul', 'ghoul', 'grave_caller'], ['skeleton', 'skeleton', 'skeleton'], ['ghoul', 'grave_caller', 'skeleton'], ['skeleton', 'ghoul', 'ghoul', 'grave_caller'], ['wight', 'skeleton', 'grave_caller']],
     mini: [['sexton_mord', 'Sexton Mord', ['skeleton', 'skeleton']], ['lady_ashgrave', 'Lady Ashgrave', ['ghoul']]],
     boss: ['barrow_king', []],
   }),
-  build('rotheart', 1, 'Rotheart Hollow', 'grove', 'A grove gone sour beneath the old wood, where the roots remember every grudge.', {
+  build('rotheart', 1, 'Rotheart Hollow', 'grove', 'A grove gone sour beneath the old wood, where the roots remember every grudge.', HOLLOW, {
     pack: [['wisp', 'wisp', 'spriggan'], ['spriggan', 'sprite', 'sprite'], ['wisp', 'wisp', 'wisp'], ['spriggan', 'spriggan', 'wisp'], ['sprite', 'spriggan', 'wisp', 'wisp'], ['treant', 'wisp', 'sprite']],
     mini: [['mother_thistle', 'Mother Thistle', ['spriggan', 'wisp']], ['gloamwing', 'Gloamwing', ['wisp', 'wisp']]],
     boss: ['the_rotheart', []],
   }),
-  build('hrimgard', 2, 'Hrimgard Deep', 'ice', 'Ice caves under the glacier, where a giant sleeps and the cold has teeth.', {
+  build('hrimgard', 2, 'Hrimgard Deep', 'ice', 'Ice caves under the glacier, where a giant sleeps and the cold has teeth.', DEEP, {
     pack: [['ice_crawler', 'ice_crawler', 'ice_wraith'], ['ice_wolf', 'ice_wolf', 'ice_wraith'], ['ice_crawler', 'ice_crawler', 'ice_crawler'], ['troll', 'ice_wraith'], ['ice_wolf', 'ice_wolf', 'ice_crawler', 'ice_wraith'], ['troll', 'ice_crawler', 'ice_wraith']],
     mini: [['skadis_hound', 'Skadi’s Hound', ['ice_wolf', 'ice_wolf']], ['pale_seer', 'The Pale Seer', ['ice_wraith']]],
     boss: ['hrimthurs', []],
@@ -172,10 +226,15 @@ function graph(d: DungeonDef) {
   return g;
 }
 
+const IN = 1.5;
+
 /** The next point to walk to on the way from (x, z) to (tx, tz): a doorway, or the target itself. */
 export function route(d: DungeonDef, x: number, z: number, tx: number, tz: number): { x: number; z: number } {
   const g = graph(d);
-  const from = d.rects.map((r, i) => (inside(r, x, z) ? i : -1)).filter((i) => i >= 0);
+  // a room counts as entered only once we are well inside it, so nobody cuts a corner on the way
+  // to the next doorway (a doorway's centre is always this far inside both its rooms)
+  const deep = d.rects.map((r, i) => (inside(r, x, z, IN) ? i : -1)).filter((i) => i >= 0);
+  const from = deep.length ? deep : d.rects.map((r, i) => (inside(r, x, z) ? i : -1)).filter((i) => i >= 0);
   const goal = new Set(d.rects.map((r, i) => (inside(r, tx, tz) ? i : -1)).filter((i) => i >= 0));
   if (!from.length || !goal.size || from.some((i) => goal.has(i))) return { x: tx, z: tz };
   // breadth-first over the rooms, remembering each room's doorway in
@@ -197,7 +256,7 @@ export function route(d: DungeonDef, x: number, z: number, tx: number, tz: numbe
   // walk back to the first doorway we are not already standing in
   const steps: { room: number; x: number; z: number }[] = [];
   for (let i = end; prev.has(i); i = prev.get(i)!.from) steps.unshift({ room: i, ...prev.get(i)! });
-  for (const s of steps) if (!inside(d.rects[s.room], x, z)) return { x: s.x, z: s.z };
+  for (const s of steps) if (!inside(d.rects[s.room], x, z, IN)) return { x: s.x, z: s.z };
   return { x: tx, z: tz };
 }
 

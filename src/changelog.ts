@@ -7,11 +7,32 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.47.1',
+    version: '0.49.1',
     date: '2026-11-29',
     title: 'Whole hit points',
     notes: [
       'Heals that top you up to full no longer report long fractions such as "heals you for 6.396000000000015 hit points". They show whole hit points, in the log and in the green numbers over your head.',
+    ],
+  },
+  {
+    version: '0.49.0',
+    date: '2026-11-29',
+    title: 'Three dungeons, three layouts',
+    notes: [
+      'Barrowdeep, Rotheart Hollow and Hrimgard Deep no longer share one floor plan. Each has its own layout, and each has more than one way forward and corners to explore.',
+      'Barrowdeep runs down a long processional with burial crypts on either side, then round a loop of corridors past the ossuary. The king waits beyond an antechamber, out of sight until you turn the last corner.',
+      'Rotheart Hollow twists through crooked root passages. A grotto lies off the first glade, and a fork lets you take the high way or the low way round to Mother Thistle.',
+      'Hrimgard Deep is wide caverns joined by narrow crevasses, with a side cave to explore and a long way round past a frozen chamber.',
+      'Companions and monsters take corners and doorways more cleanly instead of scraping along the walls.',
+    ],
+  },
+  {
+    version: '0.48.0',
+    date: '2026-11-29',
+    title: 'A typed name stays with your hero',
+    notes: [
+      'Type a name while creating a hero and it stays when you change realm, people or calling. The hero in the preview and the hero you enter the game with both wear that name.',
+      'Leave the suggested name alone and it still changes to suit the realm you pick. The dice still offer another name. Clear the name and it stays blank, and you cannot enter until you choose one.',
     ],
   },
   {
