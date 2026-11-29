@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.44.0',
+    date: '2026-11-29',
+    title: 'Treants and spriggans',
+    notes: [
+      'Thornback treants and spriggans, The Rotheart and Mother Thistle among them, are no longer stacks of blocks. They are walking trees: a gnarled bark trunk on two root legs, branch arms with twig fingers and leaves, a leafy crown, thorns down the back and two glowing eyes in a knotted face. They lumber and sway, raise both arms and slam them down, and topple like felled trees.',
+    ],
+  },
+  {
     version: '0.43.0',
     date: '2026-11-29',
     title: 'The storm harpy',
