@@ -7,6 +7,12 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.25.0',
+    date: '2026-11-29',
+    title: 'Hroth’s Nightwolf',
+    notes: ['The Nightwolf wears a charcoal fur hood, a midnight-blue tunic and a silver fang clasp. Her broad-backed seax has a broken-back point.'],
+  },
+  {
     version: '0.24.0',
     date: '2026-11-29',
     title: 'Hroth’s Runecarver',

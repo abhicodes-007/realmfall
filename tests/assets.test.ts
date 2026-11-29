@@ -71,6 +71,7 @@ describe('creature models', () => {
     ['thornguard', 'KettleHelm', 'Hand_R', 'Sword'],
     ['ranger', 'SageHood', 'Hand_L', 'Bow'],
     ['runecarver', 'FeltCap', 'Hand_R', 'Staff'],
+    ['nightwolf', 'WolfCowl', 'Hand_R', 'Dagger'],
   ])('%s has its headgear, weapon attachment and animation clips', (model, head, joint, gear) => {
     const { json } = gltf(`${model}.glb`);
     const nodes = json.nodes as { name: string; children?: number[] }[];
