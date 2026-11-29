@@ -91,6 +91,7 @@ Player models use Blender source in `art/` and original costume atlases in `art/
 | Hroth’s Hunter | `art/hunter.py` | `src/assets/hunter.glb` |
 | Valmora’s Cleric | `art/cleric.py` | `src/assets/cleric.glb` |
 | Valmora’s Yeoman | `art/yeoman.py` | `src/assets/yeoman.glb` |
+| Hroth’s Huskarl | `art/huskarl.py` | `src/assets/huskarl.glb` |
 
 `art/hero.py` exports the shared humanoid model, `src/assets/hero.glb`, with toggleable gear and realm dyes.
 

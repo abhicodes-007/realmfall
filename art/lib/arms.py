@@ -104,3 +104,47 @@ def longbow(figure, *, length, reflex, wood, quiver):
             x,y,z=shaft(top)
             feather=(x+.015*math.cos(k*math.tau/3),y+.015*math.sin(k*math.tau/3),z-.014)
             bag.face([bag.add_vert(p,'Chest') for p in [shaft(top-.13),shaft(top-.012),feather]],tackle,'bbb6a1')
+
+
+def bearded_axe(figure):
+    bone='Hand_R'
+    axe=figure.part('Axe',bone)
+    wood=figure.material('Oiled ash axe haft',.84,dyed=True)
+    steel=figure.material('Forged axe iron',.54,dyed=True,metalness=.42)
+    _rod(axe,bone,wood,[((x,-.274,z),r,r*.78) for x,z,r in [
+        (.018,.66,.024),(.024,.72,.025),(.035,.90,.021),(.030,1.13,.022),(.006,1.40,.025),(.009,1.48,.027)]],['5e4330','86674b','735337'])
+    outline=[(-.045,1.466),(.044,1.47),(.185,1.525),(.216,1.49),(.220,1.418),(.189,1.335),
+             (.111,1.270),(.106,1.365),(.060,1.397),(-.043,1.405)]
+    sides=[[axe.add_vert((x,-.274+s*(.024 if x<.14 else .004),z),bone) for x,z in outline] for s in (-1,1)]
+    for side in sides: axe.face(side,steel,'747875')
+    for i in range(len(outline)):
+        j=(i+1)%len(outline)
+        axe.face([sides[0][i],sides[0][j],sides[1][j],sides[1][i]],steel,'a2a39a')
+    # Cant the haft out of the guarding forearm into the forward swing plane.
+    axe.verts=[(.035+.88*(z-.90)+.475*(x-.035),y,.90+.475*(z-.90)-.88*(x-.035))
+               for x,y,z in axe.verts]
+
+
+def plank_shield(figure, *, field, design):
+    joint='Forearm_L'
+    shield=figure.part('Shield',joint)
+    paint=figure.material('Painted oak and iron',.80,dyed=True)
+    segments=48
+    def ring(r,depth):
+        return [shield.add_vert((.035+r*math.cos(i*math.tau/segments),.35+depth,1.07+r*math.sin(i*math.tau/segments)),joint) for i in range(segments)]
+    def band(a,b,color):
+        for i in range(segments):
+            j=(i+1)%segments
+            col=color(i) if callable(color) else color
+            shield.face([a[i],a[j],b[j],b[i]],paint,col)
+    rear=ring(.318,0);shield.face(rear[::-1],paint,'624c36')
+    lip=ring(.318,.018);band(rear,lip,'584734')
+    edge=ring(.298,.025);band(lip,edge,'967b58')
+    mid=ring(.225,.031);band(edge,mid,field)
+    line=ring(.213,.033);band(mid,line,'ab9670')
+    boss=ring(.083,.040)
+    band(line,boss,lambda i:'ac9271' if design=='schooled' and i%12<3 else field)
+    rim=ring(.073,.048);band(boss,rim,'777875')
+    for r,d in [(.063,.082),(.044,.102),(.019,.113)]:
+        inner=ring(r,d);band(rim,inner,'636966');rim=inner
+    shield.face(rim,paint,'838885')
