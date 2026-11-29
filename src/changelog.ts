@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.39.0',
+    date: '2026-11-29',
+    title: 'The shore crab',
+    notes: [
+      'Shore crabs are no longer built from blocks. They wear a wide ridged shell, peer out from eyes on stalks, scuttle on eight legs, raise both pincers and snap them shut to attack, and flip onto their backs when they die.',
+    ],
+  },
+  {
     version: '0.38.0',
     date: '2026-11-29',
     title: 'Cave spiders and ice crawlers',
