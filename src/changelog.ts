@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.53.0',
+    date: '2026-11-29',
+    title: 'No stall at the door',
+    notes: [
+      'Going into a dungeon for the first time no longer makes the game stutter. It is made ready while you walk up to its door, so you step straight in.',
+      'Dungeons you have left no longer use any of your computer’s effort while you are above ground.',
+    ],
+  },
+  {
     version: '0.52.0',
     date: '2026-11-29',
     title: 'Into the unknown',

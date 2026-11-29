@@ -754,13 +754,33 @@ function cutaway(m: THREE.MeshStandardMaterial, rooms: 'none' | 'roof' | 'rim' =
 
 const ROCK_FADE = 7;
 
-function buildOne(d: DungeonDef) {
+interface Built {
+  def: DungeonDef;
+  group: THREE.Group;
+  sources: Source[];
+  halo: THREE.Points;
+  veil: THREE.Mesh;
+  motes: THREE.Points;
+}
+
+/** Build a dungeon all at once. */
+function buildOne(d: DungeonDef): Built {
+  const steps = buildSteps(d);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** Build a dungeon in a few steps, so it can be spread over frames while the hero nears its door. */
+function* buildSteps(d: DungeonDef): Generator<void, Built> {
   const th = d.theme, look = THEMES[th];
   const rng = new Rng(d.ox + 17);
   const grid = new Grid(d, ROCK_FADE + 2);
   const { minX, minZ, W, H } = grid;
   const floor = new Mesher(), wall = new Mesher(), rock = new Mesher();
   const cell = (i: number, k: number) => k * W + i;
+  yield;
 
   // shading at grid corners: darker where floor meets wall, rock fading out into the dark
   const floorShade = (i: number, k: number) => {
@@ -852,6 +872,7 @@ function buildOne(d: DungeonDef) {
       }
     }
 
+  yield;
   // the roof over every room, opened room by room as the hero sees into them
   if (d.rects.length > MAX_ROOMS) throw new Error(`${d.name} has more rooms than the roof can track`);
   const roofPos: number[] = [], roofRooms: number[] = [], roofUv: number[] = [], roofCol: number[] = [];
@@ -875,6 +896,7 @@ function buildOne(d: DungeonDef) {
   roofGeo.setAttribute('rooms', new THREE.Float32BufferAttribute(roofRooms, 3));
   roofGeo.computeBoundingSphere();
 
+  yield;
   // contiguous stretches of wall, for torches and dressing
   const wallRuns: Run[] = [];
   for (const [key, list] of runs) {
@@ -910,9 +932,11 @@ function buildOne(d: DungeonDef) {
       t.dispose();
     }
   });
+  yield;
   doorways(parts, th, look, d, grid);
   exitPortal(parts, look, d, grid, rng);
 
+  yield;
   const group = new THREE.Group();
   const add = (g: THREE.BufferGeometry, m: THREE.Material, cast: boolean) => {
     const mesh = new THREE.Mesh(g, m);
@@ -997,22 +1021,26 @@ const POOL = 10;
 /** All dungeons, and the lights that follow the hero through the one they are in. */
 export class DungeonView {
   readonly group = new THREE.Group();
-  private built = new Map<DungeonDef, ReturnType<typeof buildOne>>();
+  private built = new Map<DungeonDef, Built>();
+  /** dungeons being built a step a frame while the hero is near their door */
+  private pending = new Map<DungeonDef, Generator<void, Built>>();
+  /** Called once a dungeon is built ahead of time, to compile its shaders before anyone goes in. */
+  onPrepared: (() => void) | null = null;
   private lights: THREE.PointLight[] = [];
   private hero = new THREE.PointLight('#ffe2b8', 0, 16, 2);
   private halosOut: THREE.Points[] = [];
-  private current: ReturnType<typeof buildOne> | null = null;
+  private current: Built | null = null;
   private order: number[] = [];
   /** what the hero has seen of the dungeon they are in, this visit */
   explore: Exploration | null = null;
   private lastT = 0;
 
-  private doors: { x: number; z: number; theme: Theme }[] = [];
+  private doors: { x: number; z: number; dungeon: DungeonDef }[] = [];
   private baking = new Set<Theme>();
 
   constructor(w: World) {
     // a dungeon's textures are baked once the hero nears its door, and its rooms built on entry
-    this.doors = w.entrances.map((e) => ({ x: e.x, z: e.z, theme: e.dungeon.theme }));
+    this.doors = w.entrances.map((e) => ({ x: e.x, z: e.z, dungeon: e.dungeon }));
     const outside = new THREE.Group();
     doors(w, outside);
     this.group.add(outside);
@@ -1030,13 +1058,59 @@ export class DungeonView {
   private get(d: DungeonDef) {
     let b = this.built.get(d);
     if (!b) {
-      b = buildOne(d);
-      this.built.set(d, b);
-      this.group.add(b.group);
-      b.motes.visible = false;
-      this.group.add(b.motes);
+      // finish a build already under way, or do it all now
+      const steps = this.pending.get(d);
+      this.pending.delete(d);
+      if (steps) for (let r = steps.next(); ; r = steps.next()) { if (r.done) { b = r.value; break; } }
+      else b = buildOne(d);
+      this.add(b);
     }
     return b;
+  }
+
+  private add(b: Built) {
+    this.built.set(b.def, b);
+    // only the dungeon the hero is in is drawn; the rest would cost draws from far away
+    b.group.visible = false;
+    this.group.add(b.group);
+    b.motes.visible = false;
+    this.group.add(b.motes);
+  }
+
+  /** Near a door: bake the dungeon's textures, then build it a step a frame and warm its shaders. */
+  private prepare(focus: THREE.Vector3) {
+    for (const door of this.doors) {
+      const far = Math.hypot(door.x - focus.x, door.z - focus.z);
+      const d = door.dungeon;
+      if (far < 120 && !this.baking.has(d.theme)) {
+        this.baking.add(d.theme);
+        for (const part of ['floor', 'wall', 'rock'] as const) themeMat(d.theme, part);
+      }
+      if (far < 70 && !this.built.has(d) && !this.pending.has(d)) this.pending.set(d, buildSteps(d));
+    }
+    // one step of one build per frame
+    for (const [d, steps] of this.pending) {
+      const r = steps.next();
+      if (r.done) {
+        this.pending.delete(d);
+        this.add(r.value);
+        this.onPrepared?.();
+      }
+      break;
+    }
+  }
+
+  /** Run `f` as if underground, with the dungeon's lights on, so shaders compile for them. */
+  asUnderground(f: () => void) {
+    const was = this.lights.map((l) => l.visible);
+    for (const l of this.lights) l.visible = true;
+    this.hero.visible = true;
+    for (const b of this.built.values()) b.group.visible = true;
+    try { f(); } finally {
+      this.lights.forEach((l, i) => { l.visible = was[i]; });
+      this.hero.visible = !!this.current;
+      for (const b of this.built.values()) b.group.visible = b === this.current;
+    }
   }
 
   /** Is this point in a room the hero hasn't seen yet this visit? (Monsters there stay hidden.) */
@@ -1046,18 +1120,15 @@ export class DungeonView {
 
   /** Each frame: light the dungeon the focus is in (if any) from its nearest sources. */
   update(d: DungeonDef | undefined, focus: THREE.Vector3, time: number, vh: number, camera: THREE.Vector3) {
-    for (const door of this.doors) {
-      if (this.baking.has(door.theme) || Math.hypot(door.x - focus.x, door.z - focus.z) > 120) continue;
-      this.baking.add(door.theme);
-      for (const part of ['floor', 'wall', 'rock'] as const) themeMat(door.theme, part);
-    }
+    if (!d) this.prepare(focus);
     const b = d ? this.get(d) : null;
     CUT.cutOn.value = b ? 1 : 0;
     CUT.cutCam.value.copy(camera);
     CUT.cutHero.value.set(focus.x, focus.y + 1.3, focus.z);
     if (b !== this.current) {
-      if (this.current) this.current.motes.visible = false;
+      if (this.current) this.current.motes.visible = this.current.group.visible = false;
       this.current = b;
+      if (b) b.group.visible = true;
       this.explore = d && b ? new Exploration(d, focus.x, focus.z) : null;
       if (b) b.motes.visible = true;
       for (const l of this.lights) l.visible = !!b;
