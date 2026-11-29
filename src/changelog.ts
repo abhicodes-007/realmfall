@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.37.0',
+    date: '2026-11-29',
+    title: 'The river rat',
+    notes: [
+      'River rats are no longer built from blocks. They hunch, sniff the air with twitching whiskers, scurry in quick bounds with their long pink tails trailing, and lunge to bite.',
+    ],
+  },
+  {
     version: '0.36.0',
     date: '2026-11-29',
     title: 'The moss bear',

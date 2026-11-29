@@ -4,6 +4,7 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import wolfUrl from '../assets/timber-wolf.glb?url';
 import boarUrl from '../assets/wild-boar.glb?url';
 import bearUrl from '../assets/moss-bear.glb?url';
+import ratUrl from '../assets/river-rat.glb?url';
 import type { MobDef } from '../game/data';
 import type { Entity } from '../game/types';
 import type { Rig } from './models';
@@ -18,6 +19,7 @@ import type { Rig } from './models';
 export const CREATURES: Record<string, { url: string; tints: Record<string, [keyof Pick<MobDef, 'color' | 'color2'>, number]>; stride: number }> = {
   wolf: { url: wolfUrl, tints: { GuardHair: ['color', 2.8], Underfur: ['color2', 1.45] }, stride: 1.65 },
   boar: { url: boarUrl, tints: { Coat: ['color', 2.6], Bristle: ['color2', 3.3] }, stride: 1.3 },
+  rat: { url: ratUrl, tints: { Coat: ['color', 3.2], Belly: ['color2', 1.7] }, stride: 2.4 },
   bear: { url: bearUrl, tints: { Coat: ['color', 3.6], Moss: ['color2', 1.7] }, stride: 1.5 },
 };
 
