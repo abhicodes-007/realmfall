@@ -51,11 +51,20 @@ describe('creature models', () => {
     }
   });
 
+  it('the Mistweaver has a skinned robe and a staff attached to the casting hand', () => {
+    const { json } = gltf('mistweaver.glb');
+    const node = (name: string) => json.nodes.find((n: { name: string }) => n.name === name);
+    expect(json.animations.map((a: { name: string }) => a.name).sort()).toEqual(heroClips);
+    for (const name of ['Robe', 'Mantle', 'Body']) expect(node(name).skin).toEqual(expect.any(Number));
+    expect(node('Hand_R').children).toContain(json.nodes.indexOf(node('Staff')));
+    expect(node('Head').children).toContain(json.nodes.indexOf(node('PilgrimHood')));
+  });
+
   it('every model in src/assets is built by a script in art/ and stays small', () => {
     const built = Object.entries(scripts).map(([path, source]) => source.match(/'src\/assets\/([\w-]+\.glb)'/)?.[1] ?? `${fileOf(path)} builds nothing`);
     expect(Object.keys(models).map(fileOf).sort()).toEqual(built.sort());
     // Only the player's hero uses a humanoid GLB; creatures come in packs.
-    const budgets: Record<string, number> = { 'hero.glb': 1_500_000, 'keep-warden.glb': 800_000 };
+    const budgets: Record<string, number> = { 'hero.glb': 1_500_000, 'keep-warden.glb': 800_000, 'mistweaver.glb': 800_000 };
     for (const file of built) expect(gltf(file).size, file).toBeLessThan(budgets[file] ?? 400_000);
   });
 });

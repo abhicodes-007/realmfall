@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.14.0',
+    date: '2026-11-29',
+    title: 'Eldwyn’s Mistweaver',
+    notes: [
+      'The player’s Mistweaver wears a layered green mantle and a long robe embroidered with a branching tree. A forked ash staff holds a bound quartz stone.',
+    ],
+  },
+  {
     version: '0.13.0',
     date: '2026-11-29',
     title: 'Valmora’s Keep Warden',
