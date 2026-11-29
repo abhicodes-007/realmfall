@@ -7,6 +7,12 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.19.0',
+    date: '2026-11-29',
+    title: 'Valmora’s Wizard',
+    notes: ['The Wizard wears a crimson gown embroidered with star charts. A brass armillary sphere crowns the scholar’s staff.'],
+  },
+  {
     version: '0.18.0',
     date: '2026-11-29',
     title: 'Hroth’s Huskarl',
