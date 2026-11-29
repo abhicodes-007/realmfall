@@ -7,13 +7,101 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.19.0',
+    version: '0.32.0',
     date: '2026-11-29',
     title: 'Spell queuing',
     notes: [
       'Press your next spell or shot while you are still casting and it goes off the moment the current one finishes, so you no longer have to keep pressing the key. Its button pulses blue while it waits.',
       'Pressing another ability swaps what is waiting, and pressing the waiting one again takes it back. Moving, being interrupted or being stunned drops it.',
     ],
+  },
+  {
+    version: '0.30.0',
+    date: '2026-11-29',
+    title: 'A better backpack',
+    notes: [
+      'The backpack is now a grid of 30 slots with an icon for every weapon and piece of armour, edged in its rarity’s colour and marked with its level.',
+      'What you wear sits along the top. Click an item to see it side by side with what you wear in that slot, and double-click to put it on.',
+      'Upgrades carry a green arrow, and the Bag button glows while one is waiting. Wear upgrades puts on the best of them in one go.',
+      'Sort puts upgrades first, then everything else by slot, best first. Gear you are too low a level for is greyed out.',
+      'The backpack updates as you pick up loot, and dropping a Superior or Artifact item asks first.',
+    ],
+  },
+  {
+    version: '0.29.0',
+    date: '2026-11-29',
+    title: 'See your hero before you begin',
+    notes: [
+      'The hero creation screen now shows your hero as you choose: their realm’s colours, their people’s size and features, and their calling’s armour and weapon. Drag the figure to turn it around.',
+      'Each people in the picker now carries a line of its lore.',
+      'Your hero’s skin and hair now follow their name, so they look the same every time you play, and just as they did when you made them.',
+    ],
+  },
+  {
+    version: '0.28.0',
+    date: '2026-11-29',
+    title: 'The peoples of the realms',
+    notes: [
+      'Choose your people when you make a hero. Each realm has three: Valmora’s stout Hearthlings, Valmorans and giant-blooded Ironborn; Eldwyn’s knee-high Thistlekin, slender Eldwynn and mossy Barkborn; and Hroth’s wiry Rimelings, Hrothi and hulking, tusked Trolls.',
+      'Your people shift your starting stats a little (a Troll is stronger and tougher but clumsier, a Thistlekin quick and clever but frail), and any of them can take up any of their realm’s classes. The picker shows which callings suit each people best.',
+      'Small folk stand half as tall as a Troll, but every people has the same reach and is just as easy to hit.',
+      'Soldiers, guards, townsfolk and companions now come from all three peoples too, so the war looks a lot less uniform.',
+      'Heroes you already have become Valmorans, Eldwynn or Hrothi, and look as they did before.',
+    ],
+  },
+  {
+    version: '0.27.0',
+    date: '2026-11-29',
+    title: 'Eldwyn’s Shade',
+    notes: ['The Shade wears a lichen-grey hood, a violet tunic and a tarnished moon clasp. A slim, leaf-pointed knife catches the light when he strikes.'],
+  },
+  {
+    version: '0.26.0',
+    date: '2026-11-29',
+    title: 'Hroth’s Seer',
+    notes: ['The Seer wears a madder apron dress and a storm-grey mantle. A bronze-capped antler mace and a shield painted in concentric bands accompany her augury.'],
+  },
+  {
+    version: '0.25.0',
+    date: '2026-11-29',
+    title: 'Hroth’s Nightwolf',
+    notes: ['The Nightwolf wears a charcoal fur hood, a midnight-blue tunic and a silver fang clasp. Her broad-backed seax has a broken-back point.'],
+  },
+  {
+    version: '0.24.0',
+    date: '2026-11-29',
+    title: 'Hroth’s Runecarver',
+    notes: ['The Runecarver wears a storm-blue mantle and tablets across his chest. A rune-cut standing stone caps his bound staff.'],
+  },
+  {
+    version: '0.23.0',
+    date: '2026-11-29',
+    title: 'Eldwyn’s Ranger',
+    notes: ['The Ranger wears a sage hood and an owl-patterned shoulder wrap. Her recurved elm bow draws an arrow from a fern-green quiver.'],
+  },
+  {
+    version: '0.22.0',
+    date: '2026-11-29',
+    title: 'Eldwyn’s Thornguard',
+    notes: ['The Thornguard wears a green split tabard and overlapping bronze scales. A leaf-shaped blade and a shield painted with briars complete her armour.'],
+  },
+  {
+    version: '0.21.0',
+    date: '2026-11-29',
+    title: 'Valmora’s Cutthroat',
+    notes: ['Valmora’s alley fighter wears an oxblood cap and a riveted doublet. A narrow rondel dagger clears the arm when he strikes.'],
+  },
+  {
+    version: '0.20.0',
+    date: '2026-11-29',
+    title: 'Eldwyn’s Druid',
+    notes: ['The Druid wears an ochre hide cape and rowan at her belt. Her walking staff forks around a cluster of red berries.'],
+  },
+  {
+    version: '0.19.0',
+    date: '2026-11-29',
+    title: 'Valmora’s Wizard',
+    notes: ['The Wizard wears a crimson gown embroidered with star charts. A brass armillary sphere crowns the scholar’s staff.'],
   },
   {
     version: '0.18.0',

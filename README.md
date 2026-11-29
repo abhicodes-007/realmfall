@@ -74,8 +74,8 @@ On a machine where Playwright's own browser isn't installed, point `PW_CHROMIUM`
 
 | Path | What |
 |---|---|
-| `src/game/` | The simulation, with no DOM: `geo.ts` (the map), `data.ts` (classes, abilities, monsters, curves), `specs.ts` (specialization lines, points, builds for computer heroes), `world.ts` (entities, movement, combat, rewards), `ai.ts` (monsters, soldiers, guards, adventurers, companions), `dungeon.ts` (dungeon rooms, routing and sight), `war.ts` (keeps, warbands, the war director), `spawn.ts` (populating a new world) |
-| `src/render/` | Three.js: terrain and its painted map, instanced trees, keeps and houses, procedural character rigs (merged per limb to keep draw calls down), sky, day and night, effects, nameplates |
+| `src/game/` | The simulation, with no DOM: `geo.ts` (the map), `data.ts` (classes, races, abilities, monsters, curves), `specs.ts` (specialization lines, points, builds for computer heroes), `world.ts` (entities, movement, combat, rewards), `ai.ts` (monsters, soldiers, guards, adventurers, companions), `dungeon.ts` (dungeon rooms, routing and sight), `war.ts` (keeps, warbands, the war director), `spawn.ts` (populating a new world) |
+| `src/render/` | Three.js: terrain and its painted map, instanced trees, keeps and houses, procedural character rigs (merged per limb to keep draw calls down), race proportions and features for both sculpted and block-built people (`race.ts`), sky, day and night, effects, nameplates |
 | `src/ui/` | DOM HUD, windows, title screen, controls, canvas-drawn icons, synthesized sound, saves |
 
 The simulation runs at a fixed 20 ticks a second, and `World.run(seconds)` runs it as fast as it can, which is how the tests play out the war.
@@ -92,6 +92,15 @@ Player models use Blender source in `art/` and original costume atlases in `art/
 | Valmora’s Cleric | `art/cleric.py` | `src/assets/cleric.glb` |
 | Valmora’s Yeoman | `art/yeoman.py` | `src/assets/yeoman.glb` |
 | Hroth’s Huskarl | `art/huskarl.py` | `src/assets/huskarl.glb` |
+| Valmora’s Wizard | `art/wizard.py` | `src/assets/wizard.glb` |
+| Eldwyn’s Druid | `art/druid.py` | `src/assets/druid.glb` |
+| Valmora’s Cutthroat | `art/cutthroat.py` | `src/assets/cutthroat.glb` |
+| Eldwyn’s Thornguard | `art/thornguard.py` | `src/assets/thornguard.glb` |
+| Eldwyn’s Ranger | `art/ranger.py` | `src/assets/ranger.glb` |
+| Hroth’s Runecarver | `art/runecarver.py` | `src/assets/runecarver.glb` |
+| Hroth’s Nightwolf | `art/nightwolf.py` | `src/assets/nightwolf.glb` |
+| Hroth’s Seer | `art/seer.py` | `src/assets/seer.glb` |
+| Eldwyn’s Shade | `art/shade.py` | `src/assets/shade.glb` |
 
 `art/hero.py` exports the shared humanoid model, `src/assets/hero.glb`, with toggleable gear and realm dyes.
 

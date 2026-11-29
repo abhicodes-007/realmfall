@@ -2,7 +2,7 @@
 import type { World } from '../game/world';
 import { nm, cap, plural } from '../game/world';
 import type { Entity, GameEvent, LogKind } from '../game/types';
-import { ABILITIES, CLASSES, type ClassId, CON_HEX, conColor, xpToNext, MAX_LEVEL, realmRank, RANK_TITLES, REALM_RANKS } from '../game/data';
+import { ABILITIES, CLASSES, RACES, type ClassId, CON_HEX, conColor, xpToNext, MAX_LEVEL, realmRank, RANK_TITLES, REALM_RANKS } from '../game/data';
 import { REALM_DEFS, WORLD_R, KEEPS } from '../game/geo';
 import type { Renderer } from '../render/scene';
 import { iconUrl } from './icons';
@@ -408,18 +408,18 @@ export class Hud {
     let color = '#f3e6c4';
     let subText = '';
     if (self) {
-      subText = `${CLASSES[e.cls!].name} · ${REALM_DEFS[e.realm as number].name}${e.title ? ' · ' + e.title : ''}`;
+      subText = `${raceName(e)}${CLASSES[e.cls!].name} · ${REALM_DEFS[e.realm as number].name}${e.title ? ' · ' + e.title : ''}`;
       color = REALM_DEFS[e.realm as number].color;
     } else if (e.kind === 'mob') {
       color = CON_HEX[conColor(p.level, e.level)];
       subText = e.named ? 'Named' : '';
     } else if (e.realm === p.realm) {
       color = '#8fd7ff';
-      subText = e.kind === 'npc' ? roleName(e) : `${e.cls ? CLASSES[e.cls].name : ''}${e.kind === 'guard' ? ' · Guard' : e.kind === 'soldier' ? ' · Warband' : e.kind === 'lord' ? ' · Keep lord' : ''}`;
+      subText = e.kind === 'npc' ? roleName(e) : `${raceName(e)}${e.cls ? CLASSES[e.cls].name : ''}${e.kind === 'guard' ? ' · Guard' : e.kind === 'soldier' ? ' · Warband' : e.kind === 'lord' ? ' · Keep lord' : ''}`;
     } else {
       color = CON_HEX[conColor(p.level, e.level)];
       const realm = e.realm === -1 ? 'Mistborn' : REALM_DEFS[e.realm as number].name;
-      subText = e.kind === 'door' ? `${realm} keep gate` : `${realm} ${e.cls ? CLASSES[e.cls].name : ''}${e.kind === 'lord' ? ' · Keep lord' : ''}`;
+      subText = e.kind === 'door' ? `${realm} keep gate` : `${realm} ${raceName(e)}${e.cls ? CLASSES[e.cls].name : ''}${e.kind === 'lord' ? ' · Keep lord' : ''}`;
     }
     nmEl.style.color = color;
     sub.textContent = subText;
@@ -620,3 +620,8 @@ export function abilityTip(id: string, cls?: ClassId) {
 }
 
 export { nm, KEEPS };
+
+/** "Troll " before a class name, or nothing for those without a race. */
+function raceName(e: Entity) {
+  return e.race ? `${RACES[e.race].name} ` : '';
+}

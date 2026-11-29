@@ -128,6 +128,19 @@ export function itemScore(it: Item | undefined): number {
   return s;
 }
 
+/** How many items the backpack holds. */
+export const BAG_SIZE = 30;
+
+/** Whether a hero of this level can wear the item: up to two levels above their own. */
+export function canWear(it: Item, level: number) {
+  return it.level <= level + 2;
+}
+
+/** Better than what is worn in its slot, and wearable now. */
+export function isUpgrade(it: Item, worn: Item | undefined, level: number) {
+  return canWear(it, level) && itemScore(it) > itemScore(worn);
+}
+
 export function formatMoney(copper: number): string {
   const g = Math.floor(copper / 10000), s = Math.floor((copper % 10000) / 100), c = copper % 100;
   const parts: string[] = [];

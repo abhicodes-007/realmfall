@@ -5,6 +5,15 @@ import hunterUrl from '../assets/hunter.glb?url';
 import clericUrl from '../assets/cleric.glb?url';
 import yeomanUrl from '../assets/yeoman.glb?url';
 import huskarlUrl from '../assets/huskarl.glb?url';
+import wizardUrl from '../assets/wizard.glb?url';
+import druidUrl from '../assets/druid.glb?url';
+import cutthroatUrl from '../assets/cutthroat.glb?url';
+import thornguardUrl from '../assets/thornguard.glb?url';
+import rangerUrl from '../assets/ranger.glb?url';
+import runecarverUrl from '../assets/runecarver.glb?url';
+import nightwolfUrl from '../assets/nightwolf.glb?url';
+import seerUrl from '../assets/seer.glb?url';
+import shadeUrl from '../assets/shade.glb?url';
 import heroUrl from '../assets/hero.glb?url';
 import mistweaverUrl from '../assets/mistweaver.glb?url';
 import wardenUrl from '../assets/keep-warden.glb?url';
@@ -13,6 +22,7 @@ import type { Entity } from '../game/types';
 import { lookOf, type Look, type Rig } from './models';
 import { bowDraw } from './bow';
 import { shade } from './palette';
+import { raceBody, raceHeight, shapeHero } from './race';
 
 /** Bones the legs layer animates; every other bone belongs to the upper body. */
 const LOWER = /^(Hips|Thigh_|Shin_|Foot_)/;
@@ -24,6 +34,15 @@ const MODELS = {
   cleric: { url: clericUrl, height: 1.82 },
   yeoman: { url: yeomanUrl, height: 1.84 },
   huskarl: { url: huskarlUrl, height: 1.91 },
+  wizard: { url: wizardUrl, height: 1.84 },
+  druid: { url: druidUrl, height: 1.82 },
+  cutthroat: { url: cutthroatUrl, height: 1.82 },
+  thornguard: { url: thornguardUrl, height: 1.85 },
+  ranger: { url: rangerUrl, height: 1.83 },
+  runecarver: { url: runecarverUrl, height: 1.85 },
+  nightwolf: { url: nightwolfUrl, height: 1.84 },
+  seer: { url: seerUrl, height: 1.82 },
+  shade: { url: shadeUrl, height: 1.82 },
   shared: { url: heroUrl, height: 2.05 },
   mistweaver: { url: mistweaverUrl, height: 1.83 },
   warden: { url: wardenUrl, height: 1.86 },
@@ -143,18 +162,21 @@ export function buildHero(e: Entity, asset: HeroAsset): Rig {
 
   const root = new THREE.Group();
   root.add(body);
-  root.scale.setScalar(e.scale);
+  const race = raceBody(e);
+  const lean = shapeHero(e, body, L.skin);
+  root.scale.setScalar(e.scale * race.size);
   let lastX = e.x, lastZ = e.z, lastSwing = 9;
 
   const rig: Rig = {
-    root, body, legs: [], arms: [], height: asset.height * e.scale, kind: 'humanoid', phase: 0,
+    root, body, legs: [], arms: [], height: asset.height * e.scale * raceHeight(race), kind: 'humanoid', phase: 0,
     swingT: 9, castT: 0, casting: null, dieT: -1, bow: L.weapon === 'bow', cape: undefined,
     updatePose(dt, moved, dead, swingT) {
+      lean?.(false);
       // Running backwards plays the stride in reverse.
       const dx = e.x - lastX, dz = e.z - lastZ;
       lastX = e.x; lastZ = e.z;
       const back = dx * Math.cos(e.facing) + dz * Math.sin(e.facing) < -0.001;
-      const speed = moved / Math.max(dt, 1e-3) / e.scale;
+      const speed = moved / Math.max(dt, 1e-3) / (e.scale * raceHeight(race));
       if (dead) {
         if (!dying) {
           dying = true;
@@ -163,6 +185,7 @@ export function buildHero(e: Entity, asset: HeroAsset): Rig {
           arms.fadeOut(0.1);
         }
         mixer.update(dt);
+        lean?.(true);
         draw?.(false);
         return;
       }
@@ -185,6 +208,7 @@ export function buildHero(e: Entity, asset: HeroAsset): Rig {
       else next = running ? upper.run : upper.idle;
       arms = fade(arms, next, next === upper.swing || next === upper.shoot ? 0.05 : 0.15, swung && (next === upper.swing || next === upper.shoot));
       mixer.update(dt);
+      lean?.(true);
       draw?.(next === upper.aim);
     },
   };

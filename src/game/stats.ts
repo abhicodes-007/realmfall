@@ -1,4 +1,4 @@
-import { CLASSES, ARMOR_MUL, WEAPONS, weaponDps, armorAf, mobHp, mobDps, STATS, type ClassId, type MobDef, type StatId } from './data';
+import { CLASSES, RACES, ARMOR_MUL, WEAPONS, weaponDps, armorAf, mobHp, mobDps, STATS, type ClassId, type MobDef, type RaceId, type StatId } from './data';
 import type { Item, Slot } from './items';
 import type { Weapon } from './types';
 import { raValue, type RealmAbilities } from './realm';
@@ -17,10 +17,11 @@ export interface Derived {
   shield: boolean;
 }
 
-export function classDerived(cls: ClassId, level: number, gear?: Partial<Record<Slot, Item>>, ras?: RealmAbilities): Derived {
+export function classDerived(cls: ClassId, level: number, gear?: Partial<Record<Slot, Item>>, ras?: RealmAbilities, race?: RaceId): Derived {
   const def = CLASSES[cls];
   const stats = {} as Record<StatId, number>;
   for (const s of STATS) stats[s] = def.base[s] + def.growth[s] * (level - 1);
+  if (race) for (const s of STATS) stats[s] += RACES[race].stats[s] ?? 0;
   stats.str += raValue(ras, 'aug_str');
   stats.con += raValue(ras, 'aug_con');
   stats.dex += raValue(ras, 'aug_dex');
