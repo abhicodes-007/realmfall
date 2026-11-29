@@ -7,6 +7,18 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.49.0',
+    date: '2026-11-29',
+    title: 'Three dungeons, three layouts',
+    notes: [
+      'Barrowdeep, Rotheart Hollow and Hrimgard Deep no longer share one floor plan. Each has its own layout, and each has more than one way forward and corners to explore.',
+      'Barrowdeep runs down a long processional with burial crypts on either side, then round a loop of corridors past the ossuary. The king waits beyond an antechamber, out of sight until you turn the last corner.',
+      'Rotheart Hollow twists through crooked root passages. A grotto lies off the first glade, and a fork lets you take the high way or the low way round to Mother Thistle.',
+      'Hrimgard Deep is wide caverns joined by narrow crevasses, with a side cave to explore and a long way round past a frozen chamber.',
+      'Companions and monsters take corners and doorways more cleanly instead of scraping along the walls.',
+    ],
+  },
+  {
     version: '0.48.0',
     date: '2026-11-29',
     title: 'A typed name stays with your hero',
