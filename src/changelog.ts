@@ -7,6 +7,12 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.21.0',
+    date: '2026-11-29',
+    title: 'Valmora’s Cutthroat',
+    notes: ['Valmora’s alley fighter wears an oxblood cap and a riveted doublet. A narrow rondel dagger clears the arm when he strikes.'],
+  },
+  {
     version: '0.20.0',
     date: '2026-11-29',
     title: 'Eldwyn’s Druid',

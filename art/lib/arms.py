@@ -181,3 +181,35 @@ def pilgrim_staff(figure, style, *, wood, accent):
         _rod(staff,bone,ornament,[(place(.012,0,z),r,r*.70) for z,r in [(.776,.035),(.81,.062),(.925,.055),(.966,.025),(.98,.008)]],[accent,'687e7f','849294','637879'],6)
         for z in [.82,.85,.88]:
             _rod(staff,bone,bark,[(place(-.021,-.031,z-.010),.004,.004),(place(.020,-.042,z+.014),.004,.004)],['c2b9a1'],5)
+
+
+def forged_blade(figure, style, *, length, width, grip):
+    sword=style=='leaf'
+    bone='Hand_R'
+    mesh=figure.part('Sword' if sword else 'Dagger',bone)
+    fittings=figure.material('Guard and leather grip',.72,dyed=True)
+    steel=figure.material('Honed steel',.48,dyed=True,metalness=.52)
+    grip_centre=Vector((.035,-.273,.90))
+    def pos(x,y,z):
+        # The palm points forward in the shared bind pose.
+        along=z+.09
+        return grip_centre+Vector((.94*along+.342*x,y,.342*along-.94*x))
+    for low,high,r,color in [(-.207,-.182,.025,'92816a'),(-.182,-.018,.020,grip),(-.016,0,.032,'aa946f')]:
+        _rod(mesh,bone,fittings,[(pos(0,0,low),r,r*.86),(pos(0,0,high),r,r*.86)],[color])
+    if style=='rondel':
+        for z in [-.19,-.014]:
+            _rod(mesh,bone,fittings,[(pos(0,0,z-.006),.047,.047),(pos(0,0,z+.006),.047,.047)],['8b7961'],16)
+    elif sword or style=='thorn':
+        span=.11 if sword else .062
+        _rod(mesh,bone,fittings,[(pos(-span,0,.007),.008,.009),(pos(0,0,-.010),.020,.018),
+                                 (pos(span,0,.007),.008,.009)],['8f7955','a1906b'])
+    if style=='seax': profile=[(0,-.8,.55),(.62,-.75,.82),(.73,-.68,1),(.98,.67,.70)]
+    elif sword or style=='thorn': profile=[(0,-.73,.73),(.25,-.72,.72),(.57,-1,1),(.77,-.70,.70),(.999,-.02,.02)]
+    else: profile=[(0,-.9,.9),(.15,-1,1),(.62,-.57,.57),(.99,-.025,.025)]
+    rings=[]
+    for z,l,r in profile:
+        rings.append([mesh.add_vert(pos(x,y,z*length),bone) for x,y in [(l*width,0),(0,.006),(r*width,0),(0,-.006)]])
+    for a,b in zip(rings,rings[1:]):
+        for i in range(4):
+            j=(i+1)%4;mesh.face([a[i],a[j],b[j],b[i]],steel,['a4aaac','7e898d','a1a7a9','728085'][i])
+    mesh.face(rings[-1],steel,'9aa4a6')
