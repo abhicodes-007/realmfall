@@ -84,7 +84,7 @@ class Costume:
             return (x,lateral,z), joint
         self.shell(obj, rows, material, core, segments=36)
 
-    def limbs(self, obj, rows, material, *, legs=False, paired_rows=None):
+    def limbs(self, obj, rows, material, *, legs=False, paired_rows=None, shoulder_inset=0):
         for suffix, sign in [('R',-1),('L',1)]:
             sections = rows
             if sign > 0:
@@ -104,10 +104,13 @@ class Costume:
                     weights = blend(b,c,clamp((.16-z)/.10)) if z < .30 else blend(a,b,clamp((.60-z)/.17))
                 else:
                     reach = clamp((1.46-z)/.52)
-                    offset = .209 + .067*reach
+                    offset = .209 + .067*reach - shoulder_inset*clamp((z-1.30)/.17)
                     forward = .033*reach
                     a,b,c = (f'{j}_{suffix}' for j in ('UpperArm','Forearm','Hand'))
                     weights = blend(b,c,clamp((1.01-z)/.10)) if z < 1.08 else blend(a,b,clamp((1.28-z)/.14))
+                    if shoulder_inset and z > 1.43:
+                        chest = .70*clamp((z-1.43)/.08)
+                        weights = blend(a,'Chest',chest)
                 return (x-side_centre+forward, lateral-centre+sign*offset, z), weights
 
             self.shell(obj, sections, material, fit, segments=24)
