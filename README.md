@@ -97,6 +97,7 @@ Player models use Blender source in `art/` and original costume atlases in `art/
 | Valmora’s Cutthroat | `art/cutthroat.py` | `src/assets/cutthroat.glb` |
 | Eldwyn’s Thornguard | `art/thornguard.py` | `src/assets/thornguard.glb` |
 | Eldwyn’s Ranger | `art/ranger.py` | `src/assets/ranger.glb` |
+| Hroth’s Runecarver | `art/runecarver.py` | `src/assets/runecarver.glb` |
 
 `art/hero.py` exports the shared humanoid model, `src/assets/hero.glb`, with toggleable gear and realm dyes.
 
