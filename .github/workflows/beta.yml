@@ -3,12 +3,14 @@ name: Beta
 # Each open PR from this repo is playable at /pr/N/. Pages has one deployment, built from
 # master, so when a PR changes this asks for a new deploy, which rebuilds the betas.
 # (A merged PR needs nothing: the push to master deploys and drops its beta.)
+# It also puts the beta's link at the end of the PR description, once, so every PR has it.
 on:
   pull_request:
     types: [opened, reopened, synchronize, closed, edited, ready_for_review, converted_to_draft]
 
 permissions:
   actions: write
+  pull-requests: write # to add the beta link to the description
 
 jobs:
   redeploy:
@@ -23,3 +25,17 @@ jobs:
         run: |
           gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref master
           echo "Beta: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/pr/${{ github.event.pull_request.number }}/ (after the deploy finishes)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Link the beta in the PR description
+        if: github.event.action != 'closed'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # Once is enough: skip a description that already has the link, whoever put it there.
+          # Editing the body sends an `edited` event without a title change, which the job skips.
+          url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/pr/$PR/"
+          body=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
+          case "$body" in *"$url"*) echo "Already linked"; exit 0 ;; esac
+          printf '%s\n\n**Try it:** %s (rebuilt a few minutes after each push)\n' "$body" "$url" > body.md
+          gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --body-file body.md

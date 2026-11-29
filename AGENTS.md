@@ -11,6 +11,16 @@ Every change a player can notice is a release. Docs, tests and refactors are not
 3. Commit subject: `Realmfall X.Y.Z: <what changed>`.
 4. Once it's on `master`, which deploys to GitHub Pages, `.github/workflows/release.yml` tags the last commit of the PR that brought in the release commit with `vX.Y.Z` and creates a GitHub release from the changelog notes. Don't do this by hand; if a run fails, re-run it. After releasing it runs the Pages deploy again, which adds the new tag to the archive of playable versions (`scripts/archive.mjs`, served at `/vX.Y.Z/`). Tags are built as they are, so never move or re-create a published tag. Each open PR from this repo is also deployed as a playable beta at `/pr/N/`; put that link in the PR description when asking someone to try it. It only releases the version in `package.json`, so put one release in each PR.
 
+## Pull requests
+
+A PR with a change a player can see (a release, per the section above) shows it, so a reviewer can judge it without checking out the branch:
+
+- **Before and after screenshots** of each screen the change touches, taken the same way: same viewport (1280×800), same `?seed=` and URL parameters, same selections. Take "before" from `master` (a worktree of it, or the previous version under `/vX.Y.Z/`). Look at each one before posting it: in headless Chromium a WebGL view can come out blank or half-loaded.
+- **Keep the images off `master`.** Commit them to `pr-images/` in one commit, delete them in the next, and push both together. Then link each image by the first commit's SHA (`https://github.com/<owner>/<repo>/raw/<sha>/pr-images/<name>.webp`) in a before/after table in the description. Pushing both at once matters: with auto-merge on, a PR can merge between two pushes and bring the images with it. Prefer WebP to keep the history small.
+- **The beta link.** `.github/workflows/beta.yml` adds the PR's playable beta link (`https://<owner>.github.io/<repo>/pr/N/`) to the end of the description unless the description already has it. It runs within seconds of each push, so when you rewrite the description, read it again first and keep that line. Mention it when you ask someone to try the change.
+
+Docs, test and refactor PRs need none of this.
+
 ## Rules the code relies on
 
 - `src/game/` is the simulation and must not touch the DOM. Randomness goes through a seeded `Rng` (`src/game/rng.ts`), never `Math.random`, so `?seed=` and the tests stay reproducible. (`src/render/` and `src/ui/` may use `Math.random` for cosmetic things.)
