@@ -82,7 +82,9 @@ The simulation runs at a fixed 20 ticks a second, and `World.run(seconds)` runs 
 
 ### Model artwork
 
-Each sculpted model has a Blender script in `art/` that builds its mesh, rig and animations and exports one GLB into `src/assets/`: `art/hero.py` makes `hero.glb`, `art/wolf.py` makes `timber-wolf.glb` and `art/boar.py` makes `wild-boar.glb`. `src/render/creatures.ts` maps a monster's `variant` to its model. `src/render/hero.ts` builds the player's hero from `hero.glb`: one skinned body, dyed from the hero's look (`lookOf` in `src/render/models.ts`), with only that class's gear shown and its legs and upper body animated as separate layers, so a hero can swing or cast while running. Everyone else, and anything whose model hasn't loaded, uses the block-built rigs in `src/render/models.ts`. Edit the script, then export with Blender 4.3.2 from the repository root:
+Each sculpted model has a Blender script in `art/` that builds its mesh, rig and animations and exports one GLB into `src/assets/`. `art/keep_warden.py` makes `keep-warden.glb` for the player's Warden. The original costume atlas and shield paint are in `art/textures/`. The script maps front, back and side views onto the model. Its body, fitted harness and tabard each use the same skeleton, and its helmet, sword and shield attach to individual bones. `art/hero.py` makes `hero.glb` for the other player classes, with gear and dyes chosen by class and realm. Both scripts use the same animation code in `art/lib/humanoid.py`. Their legs and upper body animate separately, so a hero can swing or cast while running.
+
+`art/wolf.py` makes `timber-wolf.glb` and `art/boar.py` makes `wild-boar.glb`. `src/render/creatures.ts` maps a monster's `variant` to its model. Characters and creatures use the procedural rigs in `src/render/models.ts` while their model loads or if it fails to load. Edit the relevant script, then export with Blender 4.3.2 from the repository root:
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P art/boar.py
