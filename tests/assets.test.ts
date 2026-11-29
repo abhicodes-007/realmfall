@@ -6,6 +6,7 @@ import { GEAR } from '../src/render/hero';
 const models = import.meta.glob<string>('../src/assets/*.glb', { query: '?inline', import: 'default', eager: true });
 const scripts = import.meta.glob<string>('../art/*.py', { query: '?raw', import: 'default', eager: true });
 const fileOf = (path: string) => path.split('/').pop()!.split('?')[0];
+const heroClips = ['Aim', 'Cast', 'Die', 'Idle', 'Run', 'Shoot', 'Swing'];
 
 /** A GLB's size and its JSON chunk: scenes, materials, skins and animations. */
 function gltf(file: string) {
@@ -32,7 +33,7 @@ describe('creature models', () => {
 
   it('the hero has every clip and piece of gear the renderer uses', () => {
     const { json } = gltf('hero.glb');
-    expect(json.animations.map((a: { name: string }) => a.name).sort()).toEqual(['Aim', 'Cast', 'Die', 'Idle', 'Run', 'Shoot', 'Swing']);
+    expect(json.animations.map((a: { name: string }) => a.name).sort()).toEqual(heroClips);
     const nodes = json.nodes.map((n: { name: string }) => n.name);
     for (const name of [...GEAR, 'Body', 'Hips', 'Hand_R', 'UpperArm_R']) expect(nodes).toContain(name);
     const materials = json.materials.map((m: { name: string }) => m.name);
@@ -40,10 +41,21 @@ describe('creature models', () => {
     expect(json.skins).toHaveLength(1);
   });
 
+  it('the Keep Warden has separate skinned armour and bone-mounted equipment', () => {
+    const { json } = gltf('keep-warden.glb');
+    expect(json.animations.map((a: { name: string }) => a.name).sort()).toEqual(heroClips);
+    const node = (name: string) => json.nodes.find((n: { name: string }) => n.name === name);
+    for (const name of ['Body', 'Harness', 'Tabard']) expect(node(name).skin).toEqual(expect.any(Number));
+    for (const [name, parent] of [['Sallet', 'Head'], ['Sword', 'Hand_R'], ['Shield', 'Forearm_L']]) {
+      expect(node(parent).children.map((i: number) => json.nodes[i].name)).toContain(name);
+    }
+  });
+
   it('every model in src/assets is built by a script in art/ and stays small', () => {
     const built = Object.entries(scripts).map(([path, source]) => source.match(/'src\/assets\/([\w-]+\.glb)'/)?.[1] ?? `${fileOf(path)} builds nothing`);
     expect(Object.keys(models).map(fileOf).sort()).toEqual(built.sort());
-    // The hero is one model on screen and carries every class's gear; creatures come in packs.
-    for (const file of built) expect(gltf(file).size, file).toBeLessThan(file === 'hero.glb' ? 1_500_000 : 400_000);
+    // Only the player's hero uses a humanoid GLB; creatures come in packs.
+    const budgets: Record<string, number> = { 'hero.glb': 1_500_000, 'keep-warden.glb': 800_000 };
+    for (const file of built) expect(gltf(file).size, file).toBeLessThan(budgets[file] ?? 400_000);
   });
 });

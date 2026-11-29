@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import heroUrl from '../assets/hero.glb?url';
+import wardenUrl from '../assets/keep-warden.glb?url';
 import { CLASSES, RUN_SPEED } from '../game/data';
 import type { Entity } from '../game/types';
 import { lookOf, type Look, type Rig } from './models';
@@ -12,13 +13,24 @@ const LOWER = /^(Hips|Thigh_|Shin_|Foot_)/;
 /** Gear meshes in the GLB, shown or hidden per hero. */
 export const GEAR = ['Robe', 'Hair', 'Beard', 'Helm', 'Crown', 'Hood', 'Hat', 'Cape', 'Sword', 'Dagger', 'Axe', 'Mace', 'Staff', 'Bow', 'Shield'] as const;
 
+const MODELS = {
+  shared: { url: heroUrl, height: 2.05 },
+  warden: { url: wardenUrl, height: 1.86 },
+};
+export type HeroModel = keyof typeof MODELS;
+
+export function heroModel(e: Entity): HeroModel {
+  return e.cls === 'warden' ? 'warden' : 'shared';
+}
+
 function split(clip: THREE.AnimationClip, lower: boolean) {
   const tracks = clip.tracks.filter((t) => LOWER.test(t.name.split('.')[0]) === lower);
   return new THREE.AnimationClip(`${clip.name}${lower ? 'Lower' : 'Upper'}`, clip.duration, tracks);
 }
 
-export async function loadHero() {
-  const { scene, animations } = await new GLTFLoader().loadAsync(heroUrl);
+export async function loadHero(model: HeroModel) {
+  const { url, height } = MODELS[model];
+  const { scene, animations } = await new GLTFLoader().loadAsync(url);
   const clip = (name: string) => {
     const c = THREE.AnimationClip.findByName(animations, name);
     if (!c) throw new Error(`Missing hero animation: ${name}`);
@@ -26,7 +38,7 @@ export async function loadHero() {
   };
   const idle = clip('Idle'), run = clip('Run');
   return {
-    scene,
+    scene, height,
     lower: { idle: split(idle, true), run: split(run, true) },
     upper: { idle: split(idle, false), run: split(run, false), swing: clip('Swing'), cast: clip('Cast'), aim: clip('Aim'), shoot: clip('Shoot') },
     die: clip('Die'),
@@ -123,7 +135,7 @@ export function buildHero(e: Entity, asset: HeroAsset): Rig {
   let lastX = e.x, lastZ = e.z, lastSwing = 9;
 
   const rig: Rig = {
-    root, body, legs: [], arms: [], height: 2.05 * e.scale, kind: 'humanoid', phase: 0,
+    root, body, legs: [], arms: [], height: asset.height * e.scale, kind: 'humanoid', phase: 0,
     swingT: 9, castT: 0, casting: null, dieT: -1, bow: L.weapon === 'bow', cape: undefined,
     updatePose(dt, moved, dead, swingT) {
       // Running backwards plays the stride in reverse.

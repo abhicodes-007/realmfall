@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.13.0',
+    date: '2026-11-29',
+    title: 'Valmora’s Keep Warden',
+    notes: [
+      'The player’s Valmoran Warden wears fitted steel over mail, an open-faced helmet and a split red tabard. The new shield bears Valmora’s painted gate mark.',
+    ],
+  },
+  {
     version: '0.12.0',
     date: '2026-11-28',
     title: 'Sounds of the realms',
