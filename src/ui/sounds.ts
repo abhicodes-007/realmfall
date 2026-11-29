@@ -1,0 +1,222 @@
+/** Turns the simulation's events into sounds: the hero's fights up close, other fights quieter by distance. */
+import { ABILITIES, type AbilityDef } from '../game/data';
+import type { Entity, GameEvent } from '../game/types';
+import type { World } from '../game/world';
+import { sfx, type Blow, type BuffKind, type Charge, type HealSize, type Place, type Release } from './audio';
+
+/** Other people's fights are heard this far away. */
+const HEAR = 32;
+
+let yaw = 0;
+/** The camera's heading, so sounds to the left come from the left speaker. */
+export function setListener(cameraYaw: number) {
+  yaw = cameraYaw;
+}
+
+let charging: { id: number; ab: string; charge: Charge | null } | null = null;
+/** Sounds from fights the hero isn't in, per second; a keep siege would otherwise be a wall of noise. */
+let budget = 0, budgetAt = 0;
+
+const SPELL = new Set(['fire', 'cold', 'energy', 'holy', 'light', 'void', 'nature']);
+
+/** How a spell's release should sound, from what it does. */
+function shape(ab: AbilityDef): Release {
+  const fx = ab.effects ?? [];
+  return {
+    aoe: ab.target === 'enemyAoe' || ab.target === 'pbaoe',
+    big: (ab.cast ?? 0) >= 3 || (ab.power?.[1] ?? 0) >= 9,
+    drain: !!ab.drain,
+    stun: fx.some((f) => f.type === 'stun'),
+    root: fx.some((f) => f.type === 'root'),
+  };
+}
+
+function healSize(ab: AbilityDef): HealSize {
+  if (ab.school === 'void') return 'dark';
+  if (ab.target === 'pbaoeAlly') return 'group';
+  if (ab.effects?.some((f) => f.type === 'hot')) return ab.school === 'ranged' ? 'bandage' : 'hot';
+  return (ab.power?.[1] ?? 0) >= 12 ? 'big' : 'normal';
+}
+
+/** The sound of a self or group buff, or of an instant without damage. */
+function buffKind(ab: AbilityDef): BuffKind {
+  const fx = ab.effects ?? [];
+  if (fx.some((f) => f.type === 'absorb')) return 'ward';
+  if (ab.id === 'taunt' || ab.id === 'war_cry') return 'shout';
+  switch (ab.school) {
+    case 'holy': case 'light': return 'holy';
+    case 'energy': case 'cold': case 'fire': return 'arcane';
+    case 'void': return 'shadow';
+    case 'nature': return 'nature';
+    default: return ab.keepsHidden ? 'stealth' : 'martial';
+  }
+}
+
+export function playEvents(w: World, events: GameEvent[]) {
+  const p = w.player;
+  if (!p) return;
+  const now = performance.now() / 1000;
+  budget = Math.min(10, budget + (now - budgetAt) * 10);
+  budgetAt = now;
+
+  const right = { x: -Math.sin(yaw), z: Math.cos(yaw) };
+  /** Where an entity is heard from; null if too far, or over budget for a fight we're not in. */
+  const place = (e: Entity | undefined, involved: boolean, delay = 0): Place | null => {
+    if (!e) return involved ? { delay } : null;
+    const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz);
+    const pan = d > 1 ? ((dx * right.x + dz * right.z) / d) * Math.min(1, d / 8) * 0.7 : 0;
+    if (involved) return { pan, delay, vol: d > 12 ? Math.max(0.55, 1 - (d - 12) / 60) : 1 };
+    if (d > HEAR || budget < 1) return null;
+    budget--;
+    const f = 1 - d / HEAR;
+    return { pan, delay, vol: 0.12 + 0.45 * f * f, wet: 0.15 + 0.3 * (1 - f), minor: true };
+  };
+  const flight = (a: Entity | undefined, b: Entity | undefined, arrow: boolean) =>
+    a && b ? Math.max(0.12, Math.hypot(a.x - b.x, a.z - b.z) / (arrow ? 60 : 38)) : 0;
+
+  /** a melee swing waiting to hear whether it landed */
+  const swings = new Map<number, { target: number; blow: Blow; ranged: boolean }>();
+  /** what each attacker just did, so a miss or block knows if it was an arrow or a spell */
+  const last = new Map<number, { ab?: AbilityDef; ranged: boolean }>();
+  /** one sound per attacker and outcome per frame: a sweeping blow on six enemies is one blow */
+  const heard = new Set<string>();
+
+  for (const ev of events) {
+    switch (ev.type) {
+      case 'swing': {
+        const a = w.get(ev.id);
+        if (!a) break;
+        const ranged = !!a.weapon.ranged;
+        last.set(ev.id, { ranged });
+        const involved = ev.id === p.id || ev.target === p.id;
+        if (ranged) {
+          const pl = place(a, involved);
+          if (pl) sfx.bow(pl);
+        }
+        swings.set(ev.id, { target: ev.target, ranged, blow: { weapon: a.weapon.kind, style: !!ev.style } });
+        break;
+      }
+      case 'dmg': {
+        const src = w.get(ev.src), tgt = w.get(ev.id);
+        const involved = ev.src === p.id || ev.id === p.id;
+        const swing = swings.get(ev.src);
+        if (swing) swings.delete(ev.src);
+        const prior = last.get(ev.src);
+        const ab = swing ? undefined : prior?.ab;
+        const arrow = swing ? swing.ranged : ev.school === 'arrow' || ev.school === 'ranged' || !!prior?.ranged;
+        const spell = SPELL.has(ev.school) || (ev.result === 'resist') || (!!ab && SPELL.has(ab.school) && !!ab.power);
+        const key = `${ev.src}:${ev.result}:${ev.school}`;
+        if (ev.school !== 'bleed') {
+          if (heard.has(key)) break;
+          heard.add(key);
+        }
+        if (ev.school === 'bleed') {
+          // a damage-over-time tick: only on the hero, or on what the hero is hurting
+          if (involved) sfx.dot(place(tgt, true) ?? {});
+          break;
+        }
+        const pl = place(tgt ?? src, involved, arrow || spell ? flight(src, tgt, arrow) : 0);
+        if (!pl) break;
+        const blow: Blow = swing?.blow ?? { weapon: src?.weapon.kind };
+        blow.crit = ev.crit;
+        if (ev.result === 'hit') {
+          if (spell) sfx.impact(ev.school, ev.crit, pl);
+          else if (arrow) sfx.arrowHit(ev.crit, pl);
+          else if (tgt?.kind === 'door') sfx.door(blow, pl);
+          else sfx.hit(blow, pl);
+        } else if (ev.result === 'resist') sfx.resist(pl);
+        else if (arrow) ev.result === 'block' ? sfx.block(blow, pl, true) : sfx.arrowWhiz(pl);
+        else if (spell) sfx.resist(pl);
+        else if (ev.result === 'miss') sfx.miss(blow, pl);
+        else if (ev.result === 'evade') sfx.evade(blow, pl);
+        else if (ev.result === 'parry') sfx.parry(blow, pl);
+        else if (ev.result === 'block') sfx.block(blow, pl);
+        break;
+      }
+      case 'castStart': {
+        const ab = ABILITIES[ev.ab];
+        if (!ab) break;
+        if (ev.id === p.id) {
+          charging?.charge?.stop(false);
+          if (ab.kind === 'shot') { sfx.draw(); charging = null; }
+          else charging = { id: ev.id, ab: ev.ab, charge: sfx.charge(ab.school, p.cast ? p.cast.end - p.cast.start : ab.cast ?? 2, !!ab.heal) };
+        }
+        break;
+      }
+      case 'castEnd': {
+        const ab = ABILITIES[ev.ab];
+        if (!ab) break;
+        const mine = ev.id === p.id;
+        if (mine && charging) {
+          charging.charge?.stop(!ev.ok && ab.kind === 'spell');
+          charging = null;
+        }
+        if (!ev.ok) break;
+        const e = w.get(ev.id);
+        last.set(ev.id, { ab, ranged: ab.kind === 'shot' });
+        const pl = place(e, mine);
+        if (!pl) break;
+        if (ab.kind === 'shot') sfx.bow(pl, (ab.cast ?? 0) >= 2.5);
+        else if (ab.heal) sfx.heal(healSize(ab), pl);
+        else sfx.release(ab.school, shape(ab), pl);
+        break;
+      }
+      case 'ability': {
+        // an instant: no cast, so this is the only cue it went off
+        const ab = ABILITIES[ev.ab];
+        if (!ab) break;
+        const e = w.get(ev.id);
+        last.set(ev.id, { ab, ranged: ab.school === 'ranged' && ab.bonus !== undefined });
+        const pl = place(e, ev.id === p.id || ev.target === p.id);
+        if (!pl) break;
+        if (ab.heal) sfx.heal(healSize(ab), pl);
+        else if (ab.school === 'ranged' && ab.target === 'enemy' && ab.bonus !== undefined) sfx.bow(pl);
+        else if (SPELL.has(ab.school) && (ab.power || ab.target === 'enemy' || ab.target === 'pbaoe')) sfx.release(ab.school, shape(ab), pl);
+        else if (ab.school === 'melee' && ab.bonus !== undefined) { /* a weapon blow: its hit or miss carries the sound */ }
+        else sfx.buff(buffKind(ab), pl);
+        break;
+      }
+      case 'heal': {
+        if (ev.amount <= 0) break;
+        const mine = ev.src === p.id, onMe = ev.id === p.id;
+        if (!mine && !onMe) break;
+        if (ev.tick) sfx.healTick(place(w.get(ev.id), true) ?? {});
+        // someone else's heal lands on the hero; the hero's own heals sound as they are cast
+        else if (onMe && !mine) sfx.heal('small');
+        break;
+      }
+      case 'buff':
+        if (ev.id === p.id && ev.name === 'Stealth') sfx.buff('stealth');
+        break;
+      case 'death': {
+        if (ev.id === p.id) { sfx.death(); charging?.charge?.stop(false); charging = null; break; }
+        const d = w.get(ev.id);
+        if (!d) break;
+        const mine = d.dmgBy.has(p.id) || p.target === ev.id;
+        const pl = place(d, mine);
+        if (pl) sfx.kill(pl);
+        break;
+      }
+      case 'levelup':
+        sfx.level();
+        break;
+      case 'capture':
+        if ((ev.realm as number) >= 0) sfx.horn();
+        break;
+      case 'breach': {
+        const k = w.keeps[ev.keep];
+        const d = k ? Math.hypot(k.site.x - p.x, k.site.z - p.z) : Infinity;
+        if (d < 120) sfx.breach({ vol: Math.max(0.3, 1 - d / 120) });
+        break;
+      }
+    }
+  }
+  // a blow that landed but made no damage: a ward or shield spell soaked it all
+  for (const [id, s] of swings) {
+    if (s.ranged) continue;
+    const pl = place(w.get(s.target), id === p.id || s.target === p.id);
+    if (pl) sfx.absorbed(pl);
+  }
+  // the hero's cast ended without an event (death, a new zone): don't leave it humming
+  if (charging && !p.cast) { charging.charge?.stop(false); charging = null; }
+}

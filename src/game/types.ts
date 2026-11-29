@@ -184,9 +184,11 @@ export interface CharSave {
 export type GameEvent =
   | { type: 'swing'; id: number; target: number; style?: string }
   | { type: 'dmg'; id: number; src: number; amount: number; crit: boolean; school: string; result: 'hit' | 'miss' | 'parry' | 'block' | 'evade' | 'resist' }
-  | { type: 'heal'; id: number; src: number; amount: number }
+  | { type: 'heal'; id: number; src: number; amount: number; tick?: boolean }
   | { type: 'castStart'; id: number; ab: string }
   | { type: 'castEnd'; id: number; ab: string; ok: boolean }
+  /** an instant ability goes off (spells and shots end with castEnd instead) */
+  | { type: 'ability'; id: number; ab: string; target?: number }
   | { type: 'projectile'; from: number; to: number; school: string }
   | { type: 'aoe'; x: number; z: number; r: number; school: string; id: number }
   | { type: 'death'; id: number }

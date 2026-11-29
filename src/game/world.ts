@@ -1083,7 +1083,8 @@ export class World {
     d.hp += real;
     // The health bar already rounds up, so a top-up under half a point would read as 0.
     const shown = Math.round(real);
-    this.events.push({ type: 'heal', id: d.id, src: src.id, amount: shown });
+    // tick marks a heal-over-time pulse so it can chime instead of playing a full heal
+    this.events.push({ type: 'heal', id: d.id, src: src.id, amount: shown, ...(tick ? { tick } : {}) });
     if (shown > 0 && src === this.player) {
       if (d === src) this.log(`You heal yourself for ${shown} hit points.${tick ? '' : ''}`, 'heal');
       else this.log(`You heal ${d.name} for ${shown} hit points.`, 'heal');
@@ -1183,6 +1184,7 @@ export class World {
       if (target && this.hostile(e, target)) e.lastCombat = this.t;
       return null;
     }
+    this.events.push({ type: 'ability', id: e.id, ab: abId, target: target?.id });
     this.resolve(e, ab, target);
     return null;
   }

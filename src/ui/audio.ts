@@ -3,18 +3,43 @@ import { AmbientAudio, type Ambience } from './ambience';
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+/** effects bus: a compressor so big spells can be loud without clipping */
+let bus: AudioNode | null = null;
+let reverb: ConvolverNode | null = null;
+let white: AudioBuffer | null = null;
 let ambient: AmbientAudio | null = null;
 let location: Ambience | null = null;
 let hidden = false;
+let voices = 0;
 export let muted = false;
+
+const LEVEL = 0.35;
 
 function ac() {
   if (!ctx) {
     try {
       ctx = new AudioContext();
       master = ctx.createGain();
-      master.gain.value = muted || hidden ? 0 : 0.35;
+      master.gain.value = muted || hidden ? 0 : LEVEL;
       master.connect(ctx.destination);
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.knee.value = 12;
+      comp.ratio.value = 5;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.2;
+      const makeup = ctx.createGain();
+      makeup.gain.value = 1.35;
+      comp.connect(makeup).connect(master);
+      bus = comp;
+      reverb = ctx.createConvolver();
+      reverb.buffer = hall(ctx, 2.4);
+      const wet = ctx.createGain();
+      wet.gain.value = 0.55;
+      reverb.connect(wet).connect(comp);
+      white = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
+      const d = white.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       ambient = new AmbientAudio(ctx, master);
       syncAmbience();
     } catch {
@@ -25,9 +50,26 @@ function ac() {
   return ctx;
 }
 
+/** A stereo impulse: decaying noise, darker as it fades, for a stone-hall tail. */
+function hall(c: AudioContext, secs: number) {
+  const len = Math.floor(c.sampleRate * secs);
+  const buf = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / len;
+      const k = 0.15 + 0.8 * (1 - t); // lowpass closes over the tail
+      lp += k * ((Math.random() * 2 - 1) - lp);
+      d[i] = lp * Math.pow(1 - t, 3) * (i < c.sampleRate * 0.012 ? i / (c.sampleRate * 0.012) : 1);
+    }
+  }
+  return buf;
+}
+
 export function setMuted(m: boolean) {
   muted = m;
-  if (master) master.gain.value = muted || hidden ? 0 : 0.35;
+  if (master) master.gain.value = muted || hidden ? 0 : LEVEL;
   syncAmbience();
 }
 
@@ -42,7 +84,7 @@ export function setAmbience(next: Ambience | null) {
 
 export function setAudioHidden(value: boolean) {
   hidden = value;
-  if (master) master.gain.value = muted || hidden ? 0 : 0.35;
+  if (master) master.gain.value = muted || hidden ? 0 : LEVEL;
   syncAmbience();
 }
 
@@ -51,63 +93,748 @@ export function unlockAudio() {
   if (!muted && !hidden) ac();
 }
 
-function noise(dur: number, freq: number, q: number, gain: number, type: BiquadFilterType = 'bandpass') {
-  const c = ac();
-  if (!c || muted || !master) return;
-  const len = Math.floor(c.sampleRate * dur);
-  const buf = c.createBuffer(1, len, c.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-  const src = c.createBufferSource();
-  src.buffer = buf;
-  const f = c.createBiquadFilter();
-  f.type = type;
-  f.frequency.value = freq;
-  f.Q.value = q;
-  const g = c.createGain();
-  g.gain.value = gain;
-  src.connect(f).connect(g).connect(master);
-  src.start();
+// ---------- voices ----------
+
+/** Where a sound plays: volume (distance), stereo position and how much hall it gets. */
+export interface Place { vol?: number; pan?: number; wet?: number; delay?: number; /** may be dropped when busy */ minor?: boolean }
+
+interface Env { at?: number; dur: number; gain: number; attack?: number; /** hold at full before the decay, in seconds */ hold?: number }
+interface OscOpts extends Env { type?: OscillatorType; f: number; to?: number; /** seconds the slide takes (default: dur) */ slide?: number; detune?: number; vib?: [rate: number, cents: number]; lp?: number; lpTo?: number; q?: number }
+interface NoiseOpts extends Env { f: number; to?: number; slide?: number; q?: number; filter?: BiquadFilterType; rate?: number }
+
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+
+/** One sound: a gain and pan that its voices feed, and a send to the hall. */
+class Snd {
+  readonly t: number;
+  private out: GainNode;
+  private srcs = 0;
+  private nodes: AudioNode[] = [];
+
+  constructor(readonly c: AudioContext, p: Place) {
+    this.t = c.currentTime + 0.005 + (p.delay ?? 0);
+    this.out = c.createGain();
+    this.out.gain.value = p.vol ?? 1;
+    let tail: AudioNode = this.out;
+    if (p.pan && c.createStereoPanner) {
+      const pan = c.createStereoPanner();
+      pan.pan.value = Math.max(-1, Math.min(1, p.pan));
+      this.out.connect(pan);
+      this.nodes.push(pan);
+      tail = pan;
+    }
+    tail.connect(bus!);
+    if (p.wet && reverb) {
+      const send = c.createGain();
+      send.gain.value = p.wet;
+      tail.connect(send).connect(reverb);
+      this.nodes.push(send);
+    }
+  }
+
+  private env(g: AudioParam, o: Env) {
+    const t0 = this.t + (o.at ?? 0), a = o.attack ?? 0.005, h = o.hold ?? 0;
+    g.setValueAtTime(0.0001, t0);
+    g.linearRampToValueAtTime(o.gain, t0 + a);
+    if (h) g.setValueAtTime(o.gain, t0 + a + h);
+    g.exponentialRampToValueAtTime(0.0001, t0 + Math.max(o.dur, a + h + 0.01));
+    return t0 + Math.max(o.dur, a + h + 0.01);
+  }
+
+  private track(s: AudioScheduledSourceNode, ...n: AudioNode[]) {
+    this.srcs++;
+    voices++;
+    this.nodes.push(...n);
+    s.onended = () => {
+      voices--;
+      n.forEach((x) => x.disconnect());
+      if (--this.srcs === 0) { this.out.disconnect(); this.nodes.forEach((x) => x.disconnect()); }
+    };
+  }
+
+  osc(o: OscOpts) {
+    const c = this.c, t0 = this.t + (o.at ?? 0);
+    const s = c.createOscillator(), g = c.createGain();
+    s.type = o.type ?? 'sine';
+    s.frequency.setValueAtTime(o.f, t0);
+    if (o.to) s.frequency.exponentialRampToValueAtTime(Math.max(10, o.to), t0 + (o.slide ?? o.dur));
+    if (o.detune) s.detune.value = o.detune;
+    const nodes: AudioNode[] = [s, g];
+    if (o.vib) {
+      const l = c.createOscillator(), d = c.createGain();
+      l.frequency.value = o.vib[0];
+      d.gain.value = o.vib[1];
+      l.connect(d).connect(s.detune);
+      l.start(t0);
+      l.stop(t0 + o.dur + 0.05);
+      nodes.push(l, d);
+    }
+    let head: AudioNode = s;
+    if (o.lp) {
+      const f = c.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(o.lp, t0);
+      if (o.lpTo) f.frequency.exponentialRampToValueAtTime(o.lpTo, t0 + o.dur);
+      f.Q.value = o.q ?? 0.7;
+      s.connect(f);
+      head = f;
+      nodes.push(f);
+    }
+    head.connect(g).connect(this.out);
+    const end = this.env(g.gain, o);
+    s.start(t0);
+    s.stop(end + 0.05);
+    this.track(s, ...nodes);
+    return this;
+  }
+
+  noise(o: NoiseOpts) {
+    const c = this.c, t0 = this.t + (o.at ?? 0);
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = white;
+    if (o.rate) s.playbackRate.value = o.rate;
+    f.type = o.filter ?? 'bandpass';
+    f.frequency.setValueAtTime(o.f, t0);
+    if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t0 + (o.slide ?? o.dur));
+    f.Q.value = o.q ?? 1;
+    s.connect(f).connect(g).connect(this.out);
+    const end = this.env(g.gain, o);
+    // the noise buffer is 4 s and no one-shot is that long: start anywhere that leaves room
+    s.start(t0, Math.random() * Math.max(0, 3.9 - (end - t0)));
+    s.stop(end + 0.05);
+    this.track(s, s, f, g);
+    return this;
+  }
+
+  /** Inharmonic partials of struck metal, glass or a bell. */
+  ring(base: number, ratios: number[], o: { at?: number; dur: number; gain: number; type?: OscillatorType }) {
+    ratios.forEach((r, i) => this.osc({ at: o.at, f: base * r * rnd(0.99, 1.01), dur: o.dur / (1 + i * 0.35), gain: o.gain / (1 + i * 0.6), attack: 0.002, type: o.type }));
+    return this;
+  }
 }
 
-function tone(freq: number, dur: number, gain: number, type: OscillatorType = 'sine', slide = 0, delay = 0) {
+/** A sound if the context is up; null when muted, or when busy and it is minor. */
+function snd(p: Place = {}) {
   const c = ac();
-  if (!c || muted || !master) return;
-  const o = c.createOscillator();
-  o.type = type;
-  const t0 = c.currentTime + delay;
-  o.frequency.setValueAtTime(freq, t0);
-  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide), t0 + dur);
-  const g = c.createGain();
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g).connect(master);
-  o.start(t0);
-  o.stop(t0 + dur + 0.05);
+  if (!c || muted || hidden || !bus) return null;
+  if (voices > (p.minor ? 90 : 220)) return null;
+  return new Snd(c, p);
+}
+
+// ---------- melee ----------
+
+/** How a weapon sounds: weight (0 light to 1 heavy), and edge (blade) or blunt. */
+export interface Blow { weapon?: string; crit?: boolean; style?: boolean }
+
+function weight(w = 'sword') {
+  return ({ dagger: 0.1, sword: 0.45, spores: 0.2, claws: 0.3, fangs: 0.35, axe: 0.75, mace: 0.8, staff: 0.6, fists: 0.85, branch: 0.95 } as Record<string, number>)[w] ?? 0.5;
+}
+
+function whoosh(s: Snd, w: number, power: number, at = 0) {
+  const len = 0.14 + w * 0.1;
+  s.noise({ at, f: 2600 - w * 1300, to: 520 - w * 250, q: 1.3, dur: len, attack: len * 0.55, gain: 0.32 * power });
+  s.noise({ at: at + 0.01, f: 5200 - w * 2000, to: 1800, q: 2, dur: len * 0.8, attack: len * 0.5, gain: 0.08 * power });
+}
+
+function flesh(s: Snd, w: number, at: number, big: number, weapon?: string) {
+  s.osc({ at, f: 170 - w * 60, to: 42, dur: 0.16 + w * 0.08, gain: 0.75 * big });
+  s.noise({ at, f: 2400, to: 300, filter: 'lowpass', q: 0.8, dur: 0.09 + w * 0.04, gain: 0.7 * big });
+  s.noise({ at: at + 0.004, f: 850, q: 0.9, dur: 0.06, gain: 0.45 * big });
+  if (weapon === 'claws') {
+    for (let i = 0; i < 3; i++) s.noise({ at: at + i * 0.03, f: rnd(1800, 3200), to: 900, q: 3, dur: 0.05, gain: 0.25 * big });
+  } else if (weapon === 'fangs') {
+    s.noise({ at: at - 0.02, f: 3000, q: 1.5, dur: 0.02, gain: 0.35 * big });
+    s.osc({ at, type: 'sawtooth', f: 95, to: 70, lp: 500, dur: 0.22, gain: 0.12 * big });
+  } else if (w < 0.6) {
+    // an edge: a short bright "shk" on top of the thud
+    s.noise({ at, f: 4500, filter: 'highpass', dur: 0.045, gain: 0.22 * big });
+  }
+}
+
+/** A swing that connects: the whoosh, then a meaty impact. Crits crack harder. */
+function meleeHit(b: Blow, p: Place, door = false) {
+  const s = snd(p);
+  if (!s) return;
+  const w = weight(b.weapon), big = b.crit ? 1.35 : b.style ? 1.15 : 1;
+  whoosh(s, w, 0.6);
+  const at = 0.07 + w * 0.03;
+  if (door) {
+    s.osc({ at, f: 120, to: 55, dur: 0.35, gain: 0.8 });
+    s.osc({ at, type: 'triangle', f: 230, to: 160, dur: 0.12, gain: 0.3 });
+    s.noise({ at, f: 900, filter: 'lowpass', dur: 0.25, gain: 0.6 });
+    s.noise({ at: at + 0.04, f: 3000, q: 2, dur: 0.15, gain: 0.08 });
+    return;
+  }
+  flesh(s, w, at, big, b.weapon);
+  if (b.crit) {
+    s.noise({ at, f: 3500, filter: 'highpass', dur: 0.03, gain: 0.6 });
+    s.osc({ at: at + 0.01, f: 85, to: 28, dur: 0.35, gain: 0.65 });
+    s.noise({ at: at + 0.02, f: 600, filter: 'lowpass', dur: 0.3, gain: 0.25 });
+  }
+}
+
+/** All air: a long whoosh that carries on past where the target was. */
+function meleeMiss(b: Blow, p: Place) {
+  const s = snd(p);
+  if (!s) return;
+  const w = weight(b.weapon);
+  const len = 0.28 + w * 0.12;
+  s.noise({ f: 3000 - w * 1200, to: 380, q: 1.6, dur: len, attack: len * 0.45, gain: 0.5 });
+  s.noise({ at: 0.02, f: 6000, to: 1500, q: 2.5, dur: len * 0.9, attack: len * 0.4, gain: 0.12 });
+  // the follow-through falls away, a little quieter and lower
+  s.noise({ at: len * 0.6, f: 900, to: 250, q: 1.2, dur: 0.2, attack: 0.06, gain: 0.14 });
+}
+
+/** The target slips aside: the swing's whoosh, then a quick body-and-cloth swish. */
+function meleeEvade(b: Blow, p: Place) {
+  const s = snd(p);
+  if (!s) return;
+  const w = weight(b.weapon);
+  whoosh(s, w, 0.7);
+  s.noise({ at: 0.08, f: 3200, to: 1400, filter: 'highpass', q: 0.7, dur: 0.22, attack: 0.05, gain: 0.18 });
+  s.noise({ at: 0.1, f: 1500, to: 700, q: 1.5, dur: 0.18, attack: 0.07, gain: 0.2 });
+  s.noise({ at: 0.24, f: 300, filter: 'lowpass', dur: 0.06, gain: 0.25 }); // a foot lands
+}
+
+/** Steel meets steel: a bright ringing clang with a scrape. */
+function meleeParry(b: Blow, p: Place) {
+  const s = snd({ ...p, wet: (p.wet ?? 0) + 0.25 });
+  if (!s) return;
+  const w = weight(b.weapon);
+  whoosh(s, w, 0.5);
+  const at = 0.06 + w * 0.03;
+  s.noise({ at, f: 3500, filter: 'highpass', dur: 0.03, gain: 0.7 });
+  s.ring(rnd(760, 900), [1, 1.48, 2.09, 2.76, 3.64, 4.9], { at, dur: 0.75, gain: 0.3 });
+  s.ring(rnd(1500, 1700), [1, 1.33], { at: at + 0.003, dur: 0.4, gain: 0.08 });
+  s.noise({ at: at + 0.05, f: 4200, to: 2200, q: 5, dur: 0.2, attack: 0.02, gain: 0.12 });
+}
+
+/** A shield takes it: a deep wooden thunk with a dull iron rim. */
+function meleeBlock(b: Blow, p: Place, arrow = false) {
+  const s = snd(p);
+  if (!s) return;
+  const w = weight(b.weapon);
+  if (!arrow) whoosh(s, w, 0.5);
+  const at = arrow ? 0 : 0.06 + w * 0.03;
+  const k = arrow ? 0.7 : 1;
+  s.osc({ at, f: 210, to: 85, dur: 0.18, gain: 0.85 * k });
+  s.osc({ at, type: 'triangle', f: 125, to: 100, dur: 0.24, gain: 0.3 * k });
+  s.noise({ at, f: 1100, filter: 'lowpass', q: 1.2, dur: 0.12, gain: 0.8 * k });
+  s.ring(rnd(300, 360), [1, 1.62, 2.31], { at, dur: 0.22, gain: 0.1 * k, type: 'triangle' });
+}
+
+/** A ward soaks the blow: a muffled thump and a glassy ting. */
+function absorbed(p: Place) {
+  const s = snd({ ...p, wet: 0.3 });
+  if (!s) return;
+  s.noise({ f: 500, filter: 'lowpass', dur: 0.12, gain: 0.7 });
+  s.ring(1250, [1, 1.5, 2.25], { at: 0.005, dur: 0.45, gain: 0.2 });
+}
+
+// ---------- bows ----------
+
+function draw(p: Place = {}) {
+  const s = snd(p);
+  if (!s) return;
+  s.noise({ f: 380, to: 950, q: 7, dur: 0.85, attack: 0.6, gain: 0.18 });
+  s.osc({ type: 'sawtooth', f: 62, to: 96, lp: 420, q: 4, dur: 0.85, attack: 0.6, gain: 0.05 });
+  for (let i = 0; i < 4; i++) s.noise({ at: 0.1 + i * 0.16 + rnd(0, 0.05), f: rnd(500, 900), q: 9, dur: 0.05, gain: 0.05 });
+}
+
+function loose(p: Place = {}, big = false) {
+  const s = snd(p);
+  if (!s) return;
+  s.osc({ type: 'triangle', f: 190, to: 150, slide: 0.08, dur: 0.3, gain: 0.4 });
+  s.osc({ type: 'square', f: 380, to: 300, lp: 1500, dur: 0.1, gain: 0.06 });
+  s.noise({ f: 4000, filter: 'highpass', dur: 0.05, gain: 0.25 });
+  s.noise({ at: 0.02, f: 3200, to: 1300, q: 1.5, dur: big ? 0.45 : 0.3, attack: 0.03, gain: big ? 0.25 : 0.16 });
+}
+
+function arrowHit(crit: boolean, p: Place) {
+  const s = snd(p);
+  if (!s) return;
+  const k = crit ? 2.1 : 1.6;
+  s.noise({ f: 2200, filter: 'lowpass', dur: 0.06, gain: 0.55 * k });
+  s.osc({ f: 320, to: 110, dur: 0.09, gain: 0.45 * k });
+  s.osc({ type: 'triangle', f: 640, to: 420, dur: 0.05, gain: 0.16 });
+  if (crit) s.osc({ at: 0.005, f: 90, to: 32, dur: 0.3, gain: 0.5 });
+}
+
+function arrowWhiz(p: Place) {
+  const s = snd(p);
+  if (!s) return;
+  s.noise({ f: 4500, to: 1800, q: 3, dur: 0.3, attack: 0.12, gain: 0.38 });
+  s.noise({ at: 0.2, f: 400, filter: 'lowpass', dur: 0.05, gain: 0.22 }); // into the dirt
+}
+
+// ---------- spells ----------
+
+export type School = 'fire' | 'cold' | 'energy' | 'holy' | 'light' | 'void' | 'nature';
+const SCHOOLS = new Set(['fire', 'cold', 'energy', 'holy', 'light', 'void', 'nature']);
+const school = (s: string): School => (SCHOOLS.has(s) ? s : 'energy') as School;
+
+/** Pentatonic notes for sparkles and chimes. */
+const PENTA = [1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3, 2637, 3136, 3520];
+
+function sparkle(s: Snd, n: number, from: number, span: number, gain: number, lo = 0) {
+  for (let i = 0; i < n; i++) {
+    const f = PENTA[Math.floor(rnd(lo, PENTA.length))];
+    s.osc({ at: from + rnd(0, span), f, dur: rnd(0.25, 0.5), gain: gain * rnd(0.6, 1), attack: 0.003 });
+  }
+}
+
+function crackle(s: Snd, n: number, from: number, span: number, gain: number) {
+  for (let i = 0; i < n; i++) s.noise({ at: from + rnd(0, span), f: rnd(1800, 5000), filter: 'highpass', dur: rnd(0.008, 0.025), gain: gain * rnd(0.4, 1) });
+}
+
+/** A sustained build while a spell is cast. Fades in, climbs, and stops when the cast ends. */
+export interface Charge { stop(fizzle: boolean): void }
+
+export function charge(sch: string, dur: number, heal = false): Charge | null {
+  const c = ac();
+  if (!c || muted || hidden || !bus) return null;
+  const t0 = c.currentTime + 0.01, len = Math.max(0.5, dur), end = t0 + len + 2;
+  const out = c.createGain();
+  out.gain.setValueAtTime(0.0001, t0);
+  out.gain.exponentialRampToValueAtTime(1, t0 + Math.min(0.6, len * 0.4));
+  out.connect(bus);
+  const send = c.createGain();
+  send.gain.value = 0.35;
+  out.connect(send);
+  if (reverb) send.connect(reverb);
+  const nodes: AudioNode[] = [out, send];
+  const srcs: AudioScheduledSourceNode[] = [];
+  const S = school(sch);
+
+  const add = (s: AudioScheduledSourceNode, ...n: AudioNode[]) => { srcs.push(s); nodes.push(s, ...n); s.start(t0); s.stop(end); };
+  /** a held oscillator; gain swells from a to b over the cast */
+  const tone = (type: OscillatorType, f: number, to: number, a: number, b: number, o: { lp?: number; lpTo?: number; q?: number; vib?: [number, number]; trem?: [number, number]; detune?: number } = {}) => {
+    const s = c.createOscillator(), g = c.createGain();
+    s.type = type;
+    s.frequency.setValueAtTime(f, t0);
+    s.frequency.exponentialRampToValueAtTime(to, t0 + len);
+    if (o.detune) s.detune.value = o.detune;
+    g.gain.setValueAtTime(a, t0);
+    g.gain.linearRampToValueAtTime(b, t0 + len);
+    let head: AudioNode = s;
+    if (o.lp) {
+      const fl = c.createBiquadFilter();
+      fl.type = 'lowpass';
+      fl.frequency.setValueAtTime(o.lp, t0);
+      fl.frequency.exponentialRampToValueAtTime(o.lpTo ?? o.lp, t0 + len);
+      fl.Q.value = o.q ?? 1;
+      s.connect(fl);
+      head = fl;
+      nodes.push(fl);
+    }
+    if (o.vib) {
+      const l = c.createOscillator(), d = c.createGain();
+      l.frequency.value = o.vib[0];
+      d.gain.value = o.vib[1];
+      l.connect(d).connect(s.detune);
+      add(l, d);
+    }
+    if (o.trem) {
+      const tg = c.createGain(), l = c.createOscillator(), d = c.createGain();
+      tg.gain.value = 1 - o.trem[1];
+      l.frequency.setValueAtTime(o.trem[0], t0);
+      l.frequency.linearRampToValueAtTime(o.trem[0] * 2, t0 + len);
+      d.gain.value = o.trem[1];
+      l.connect(d).connect(tg.gain);
+      head.connect(tg);
+      head = tg;
+      add(l, d, tg);
+    }
+    head.connect(g).connect(out);
+    add(s, g);
+  };
+  const hiss = (filter: BiquadFilterType, f: number, to: number, a: number, b: number, q = 1) => {
+    const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = white;
+    s.loop = true;
+    fl.type = filter;
+    fl.frequency.setValueAtTime(f, t0);
+    fl.frequency.exponentialRampToValueAtTime(to, t0 + len);
+    fl.Q.value = q;
+    g.gain.setValueAtTime(a, t0);
+    g.gain.linearRampToValueAtTime(b, t0 + len);
+    s.connect(fl).connect(g).connect(out);
+    add(s, fl, g);
+  };
+
+  if (heal) {
+    // a warm major chord blooming, with a soft airy rise
+    const root = S === 'void' ? 196 : 261.6;
+    const third = S === 'void' ? 1.189 : 1.26;
+    [1, third, 1.5, 2].forEach((r, i) => {
+      tone('triangle', root * r, root * r * 1.01, 0.01, 0.05, { vib: [4.5 + i * 0.4, 6], lp: 1400, lpTo: 2600 });
+      tone('sine', root * r * 2, root * r * 2.02, 0, 0.018, { detune: 7 });
+    });
+    hiss('bandpass', 1200, 3200, 0.005, 0.05, 1.5);
+  } else if (S === 'fire') {
+    tone('sine', 62, 110, 0.08, 0.28);
+    tone('sawtooth', 58, 98, 0.02, 0.07, { lp: 220, lpTo: 600 });
+    hiss('lowpass', 500, 2600, 0.04, 0.26, 0.8);
+    hiss('bandpass', 2400, 4200, 0.005, 0.05, 2);
+  } else if (S === 'cold') {
+    [1318.5, 1760, 2093, 2637].forEach((f, i) => tone('sine', f, f * 1.06, 0.004, 0.025, { vib: [5 + i * 1.3, 18], detune: (i - 1.5) * 6 }));
+    tone('triangle', 330, 392, 0.01, 0.05, { lp: 900 });
+    hiss('highpass', 5000, 7000, 0.01, 0.08, 0.5);
+    hiss('bandpass', 1800, 3600, 0.004, 0.05, 6);
+  } else if (S === 'holy' || S === 'light') {
+    // a choir-like pad of detuned saws, opening up
+    const root = S === 'holy' ? 220 : 293.7;
+    [1, 1.26, 1.5, 2].forEach((r) => {
+      tone('sawtooth', root * r, root * r * 1.02, 0.006, 0.03, { lp: 500, lpTo: 2400, vib: [5.2, 9], detune: -8 });
+      tone('sawtooth', root * r, root * r * 1.02, 0.006, 0.03, { lp: 500, lpTo: 2400, vib: [4.7, 9], detune: 8 });
+    });
+    tone('sine', root * 8, root * 8.2, 0, 0.02, { trem: [7, 0.6] });
+    hiss('bandpass', 2500, 6000, 0.004, 0.04, 3);
+  } else if (S === 'void') {
+    tone('sawtooth', 55, 41, 0.05, 0.14, { lp: 380, lpTo: 700, q: 3 });
+    tone('sawtooth', 55.9, 41.6, 0.05, 0.14, { lp: 380, lpTo: 700, q: 3 });
+    tone('sine', 110, 82, 0.05, 0.18, { trem: [3, 0.5] });
+    hiss('bandpass', 250, 1400, 0.03, 0.2, 2);
+    hiss('bandpass', 2200, 1600, 0.01, 0.05, 9);
+  } else if (S === 'nature') {
+    hiss('bandpass', 1500, 2400, 0.03, 0.12, 0.8);
+    tone('sawtooth', 190, 230, 0.01, 0.04, { lp: 1200, vib: [17, 35] });
+    tone('sawtooth', 280, 300, 0.005, 0.025, { lp: 1600, vib: [23, 40] });
+    tone('sine', 98, 130, 0.04, 0.12);
+  } else {
+    // energy: a crackling buzz whose pulse speeds up
+    tone('sawtooth', 110, 330, 0.03, 0.12, { lp: 600, lpTo: 2600, q: 6, trem: [11, 0.7] });
+    tone('square', 55, 82, 0.02, 0.05, { lp: 400 });
+    tone('sine', 880, 1760, 0, 0.03, { vib: [9, 25] });
+    hiss('highpass', 3000, 5000, 0.005, 0.04, 1);
+  }
+  voices += srcs.length;
+  let done = false;
+  srcs[0].onended = () => { voices -= srcs.length; nodes.forEach((n) => n.disconnect()); };
+  return {
+    stop(fizzle: boolean) {
+      if (done) return;
+      done = true;
+      const now = c.currentTime;
+      out.gain.cancelScheduledValues(now);
+      out.gain.setValueAtTime(Math.max(0.0001, out.gain.value), now);
+      out.gain.exponentialRampToValueAtTime(0.0001, now + (fizzle ? 0.25 : 0.06));
+      srcs.forEach((s) => { try { s.stop(now + 0.3); } catch { /* already stopped */ } });
+      if (fizzle) fizzleOut();
+    },
+  };
+}
+
+function fizzleOut(p: Place = {}) {
+  const s = snd(p);
+  if (!s) return;
+  s.osc({ f: 700, to: 90, type: 'triangle', dur: 0.35, gain: 0.12 });
+  s.noise({ f: 2400, to: 300, q: 1.2, dur: 0.35, gain: 0.25 });
+  crackle(s, 5, 0.02, 0.2, 0.15);
+}
+
+export interface Release { aoe?: boolean; radius?: number; big?: boolean; drain?: boolean; stun?: boolean; root?: boolean }
+
+/** The moment the spell leaves the hands: loud, wide and wet. */
+function release(sch: string, r: Release, p: Place) {
+  const S = school(sch);
+  const s = snd({ ...p, wet: (p.wet ?? 0) + (r.aoe ? 0.55 : 0.35) });
+  if (!s) return;
+  const k = r.aoe ? 1.25 : r.big ? 1.15 : 1;
+  switch (S) {
+    case 'fire':
+      s.noise({ f: 300, to: 3200, slide: 0.12, filter: 'lowpass', q: 1.2, dur: 0.75 * k, attack: 0.06, gain: 0.7 * k });
+      s.noise({ at: 0.12, f: 3000, to: 250, filter: 'lowpass', dur: 0.6 * k, gain: 0.35 });
+      s.osc({ f: 95, to: 36, dur: 0.6 * k, attack: 0.02, gain: 0.65 * k });
+      crackle(s, r.aoe ? 16 : 8, 0.05, 0.7 * k, 0.3);
+      break;
+    case 'cold':
+      s.noise({ f: 6000, to: 1400, filter: 'highpass', dur: 0.5 * k, attack: 0.02, gain: 0.45 * k });
+      for (let i = 0; i < (r.aoe ? 18 : 12); i++) s.osc({ at: rnd(0, 0.18), f: rnd(2200, 6500), dur: rnd(0.08, 0.4), gain: 0.08, attack: 0.001 });
+      s.ring(rnd(1900, 2100), [1, 1.34, 1.79, 2.51], { at: 0.01, dur: 0.9, gain: 0.1 });
+      s.osc({ f: 240, to: 90, dur: 0.25, gain: 0.45 * k });
+      s.noise({ at: 0.01, f: 1800, to: 500, filter: 'lowpass', dur: 0.3, gain: 0.3 * k }); // the crack
+      break;
+    case 'holy':
+      s.ring(523.3, [1, 2.0, 2.76, 4.07, 5.4], { dur: 1.8, gain: 0.25 * k });
+      s.noise({ f: 2500, filter: 'highpass', dur: 0.05, gain: 0.35 });
+      [1, 1.26, 1.5, 2].forEach((x, i) => s.osc({ at: 0.01, type: 'sawtooth', f: 220 * x, lp: 2400, lpTo: 600, dur: 1.1 * k, attack: 0.05, gain: 0.05, detune: i % 2 ? 7 : -7 }));
+      sparkle(s, 6, 0.05, 0.5, 0.04, 3);
+      break;
+    case 'light':
+      [1, 1.26, 1.5, 2, 2.52].forEach((x, i) => s.osc({ type: 'sawtooth', f: 293.7 * x, lp: 600, lpTo: 5000, dur: 0.9 * k, attack: 0.12, gain: 0.05, detune: i * 3 }));
+      s.ring(1174.7, [1, 2.0, 2.76], { at: 0.1, dur: 1.2, gain: 0.15 });
+      s.noise({ f: 1500, to: 7000, q: 1.5, dur: 0.4, attack: 0.1, gain: 0.25 * k });
+      sparkle(s, 8, 0.1, 0.6, 0.04, 4);
+      break;
+    case 'void':
+      // a reversed swell that sucks in, then a deep thump
+      s.noise({ f: 300, to: 2400, q: 1.5, dur: 0.32, attack: 0.3, gain: 0.45 * k });
+      s.osc({ at: 0.28, f: 140, to: 30, dur: 0.7 * k, gain: 0.75 * k });
+      s.osc({ at: 0.28, type: 'sawtooth', f: 62, to: 36, lp: 500, dur: 0.8 * k, gain: 0.25 });
+      s.osc({ at: 0.28, type: 'sawtooth', f: 63.2, to: 36.4, lp: 500, dur: 0.8 * k, gain: 0.25 });
+      s.noise({ at: 0.28, f: 900, filter: 'lowpass', dur: 0.4, gain: 0.35 });
+      if (r.drain) s.noise({ at: 0.35, f: 600, to: 3000, q: 4, dur: 0.6, attack: 0.5, gain: 0.15 });
+      break;
+    case 'nature':
+      s.noise({ f: 2800, to: 600, q: 1.4, dur: 0.25, attack: 0.02, gain: 0.6 * k });
+      s.osc({ type: 'triangle', f: 950, to: 280, dur: 0.08, gain: 0.25 });
+      s.noise({ at: 0.06, f: 1800, q: 0.8, dur: 0.45 * k, attack: 0.1, gain: 0.18 });
+      s.osc({ at: 0.02, f: 140, to: 60, dur: 0.3, gain: 0.5 * k });
+      for (let i = 0; i < 5; i++) s.osc({ at: 0.05 + i * 0.07, type: 'triangle', f: [392, 440, 523, 587, 659][i] * 2, dur: 0.18, gain: 0.04 });
+      break;
+    default: // energy: a crack of lightning and a falling zap
+      s.noise({ f: 1500, filter: 'highpass', dur: 0.05, gain: 0.8 * k });
+      s.osc({ type: 'sawtooth', f: 2200, to: 70, dur: 0.3, gain: 0.22 * k, lp: 6000 });
+      s.osc({ type: 'square', f: 1100, to: 60, dur: 0.2, gain: 0.06, lp: 3000 });
+      crackle(s, 10, 0.0, 0.25, 0.35);
+      s.noise({ at: 0.04, f: 500, to: 70, filter: 'lowpass', dur: (r.big || r.aoe ? 1.6 : 0.7), gain: (r.big || r.aoe ? 0.7 : 0.4) });
+      s.ring(880, [1, 1.5], { at: 0.02, dur: 0.5, gain: 0.05 });
+  }
+  if (r.aoe) {
+    // a wide blast under everything
+    s.osc({ at: 0.04, f: 70, to: 24, dur: 1.4, gain: 0.8 });
+    s.noise({ at: 0.04, f: 3500, to: 120, filter: 'lowpass', dur: 1.5, gain: 0.55 });
+  }
+  if (r.stun) s.ring(1180, [1, 1.04, 2.1], { at: 0.15, dur: 1.1, gain: 0.08 });
+  if (r.root) {
+    s.noise({ at: 0.1, f: 250, filter: 'lowpass', dur: 0.5, attack: 0.1, gain: 0.4 });
+    s.osc({ at: 0.1, f: 70, to: 45, dur: 0.6, gain: 0.35 });
+  }
+}
+
+/** The spell lands on its target: a short, punchy version of its school. */
+function impact(sch: string, crit: boolean, p: Place) {
+  const S = school(sch);
+  const s = snd({ ...p, wet: (p.wet ?? 0) + 0.2 });
+  if (!s) return;
+  const k = crit ? 1.35 : 1;
+  switch (S) {
+    case 'fire':
+      s.noise({ f: 2500, to: 300, filter: 'lowpass', dur: 0.35, gain: 0.6 * k });
+      s.osc({ f: 110, to: 40, dur: 0.3, gain: 0.5 * k });
+      crackle(s, 7, 0.02, 0.35, 0.25);
+      break;
+    case 'cold':
+      s.noise({ f: 5000, filter: 'highpass', dur: 0.06, gain: 0.5 * k });
+      for (let i = 0; i < 6; i++) s.osc({ at: rnd(0, 0.06), f: rnd(2500, 6000), dur: rnd(0.05, 0.2), gain: 0.06, attack: 0.001 });
+      s.osc({ f: 300, to: 120, dur: 0.12, gain: 0.35 * k });
+      break;
+    case 'holy':
+    case 'light':
+      s.noise({ f: 3000, to: 900, q: 1, dur: 0.3, gain: 0.35 * k });
+      s.ring(S === 'holy' ? 1046.5 : 1174.7, [1, 2.0, 2.76], { dur: 0.6, gain: 0.14 });
+      s.osc({ f: 160, to: 60, dur: 0.2, gain: 0.4 * k });
+      break;
+    case 'void':
+      s.osc({ f: 120, to: 32, dur: 0.4, gain: 0.7 * k });
+      s.noise({ f: 700, filter: 'lowpass', dur: 0.3, gain: 0.4 * k });
+      s.osc({ type: 'sawtooth', f: 90, to: 50, lp: 600, dur: 0.3, gain: 0.12 });
+      break;
+    case 'nature':
+      s.noise({ f: 1600, q: 0.9, dur: 0.18, gain: 0.5 * k });
+      for (let i = 0; i < 3; i++) s.osc({ at: i * 0.025, type: 'triangle', f: rnd(700, 1100), to: 300, dur: 0.05, gain: 0.15 });
+      s.osc({ f: 130, to: 55, dur: 0.18, gain: 0.35 * k });
+      break;
+    default:
+      s.noise({ f: 2000, filter: 'highpass', dur: 0.04, gain: 0.6 * k });
+      s.osc({ type: 'sawtooth', f: 1500, to: 90, dur: 0.18, gain: 0.18 * k, lp: 5000 });
+      crackle(s, 6, 0.01, 0.15, 0.3);
+      s.osc({ f: 140, to: 50, dur: 0.2, gain: 0.35 * k });
+  }
+  if (crit) s.osc({ at: 0.01, f: 80, to: 26, dur: 0.45, gain: 0.5 });
+}
+
+function resisted(p: Place) {
+  const s = snd(p);
+  if (!s) return;
+  s.noise({ f: 1400, to: 250, q: 1.1, dur: 0.3, gain: 0.6 });
+  s.osc({ f: 420, to: 140, dur: 0.22, gain: 0.16, type: 'triangle' });
+}
+
+/** A soft hiss for a damage-over-time tick: bleeding, burning, withering. */
+function tickDmg(p: Place) {
+  const s = snd({ ...p, minor: true });
+  if (!s) return;
+  s.noise({ f: 900, to: 400, q: 0.9, dur: 0.12, gain: 0.18 });
+  s.osc({ f: 120, to: 70, dur: 0.1, gain: 0.12 });
+}
+
+// ---------- heals ----------
+
+export type HealSize = 'small' | 'normal' | 'big' | 'group' | 'hot' | 'bandage' | 'dark';
+
+/** A warm chord bloom, rising glints and an airy lift: the sound of being made whole. */
+function healBloom(size: HealSize, p: Place) {
+  const s = snd({ ...p, wet: (p.wet ?? 0) + 0.6 });
+  if (!s) return;
+  const dark = size === 'dark';
+  const root = dark ? 196 : 523.25;
+  const chord = dark ? [1, 1.189, 1.5, 2] : [1, 1.26, 1.5, 2];
+  const big = size === 'big' || size === 'group';
+  if (size === 'bandage') {
+    s.noise({ f: 2500, to: 1200, q: 0.8, dur: 0.25, attack: 0.05, gain: 0.15 });
+    s.noise({ at: 0.2, f: 3000, to: 1500, q: 0.8, dur: 0.2, attack: 0.04, gain: 0.12 });
+  }
+  if (size === 'hot') {
+    // three rising chimes and a shimmer
+    [1, 1.5, 2].forEach((r, i) => s.osc({ at: i * 0.09, f: root * r, dur: 0.9, gain: 0.09, attack: 0.004 }));
+    sparkle(s, 5, 0.2, 0.6, 0.03, 4);
+    s.noise({ f: 1500, to: 5000, q: 2, dur: 0.6, attack: 0.3, gain: 0.05 });
+    return;
+  }
+  const g = size === 'small' ? 0.6 : 1;
+  // the arpeggio
+  chord.forEach((r, i) => {
+    s.osc({ at: i * 0.07, type: 'triangle', f: root * r, dur: big ? 1.6 : 1.1, attack: 0.02, gain: 0.11 * g });
+    s.osc({ at: i * 0.07, f: root * r * 2, dur: big ? 1.2 : 0.8, attack: 0.01, gain: 0.03 * g, detune: 6 });
+  });
+  // a pad underneath
+  if (size !== 'small') chord.forEach((r) => s.osc({ type: 'sine', f: root * r * 0.5, dur: big ? 2 : 1.3, attack: 0.25, gain: 0.05 * g, vib: [5, 6] }));
+  if (big) {
+    s.osc({ type: 'sine', f: root * 0.25, dur: 2.2, attack: 0.3, gain: 0.12 });
+    // a harp glissando up
+    for (let i = 0; i < 10; i++) s.osc({ at: 0.15 + i * 0.045, type: 'triangle', f: PENTA[i] * (dark ? 0.5 : 0.5), dur: 0.7, attack: 0.003, gain: 0.05 });
+  }
+  if (!dark) sparkle(s, big ? 14 : size === 'small' ? 4 : 8, 0.15, big ? 1.1 : 0.7, 0.035, 2);
+  s.noise({ f: 900, to: 4500, q: 1.6, dur: big ? 1 : 0.7, attack: big ? 0.5 : 0.35, gain: 0.07 * g });
+}
+
+/** One heal-over-time tick: a single soft glint. */
+function healTick(p: Place) {
+  const s = snd({ ...p, wet: 0.5, minor: true });
+  if (!s) return;
+  const f = PENTA[Math.floor(rnd(2, 7))];
+  s.osc({ f, dur: 0.5, gain: 0.075, attack: 0.004 });
+  s.osc({ at: 0.06, f: f * 1.5, dur: 0.4, gain: 0.04, attack: 0.004 });
+}
+
+// ---------- buffs and other instants ----------
+
+export type BuffKind = 'holy' | 'arcane' | 'martial' | 'shout' | 'ward' | 'shadow' | 'nature' | 'stealth';
+
+function buff(kind: BuffKind, p: Place) {
+  const s = snd({ ...p, wet: (p.wet ?? 0) + 0.45 });
+  if (!s) return;
+  switch (kind) {
+    case 'holy':
+      s.ring(659.3, [1, 2.0, 2.76, 4.07], { dur: 1.6, gain: 0.16 });
+      [1, 1.26, 1.5, 2].forEach((r, i) => s.osc({ at: 0.05 + i * 0.05, type: 'triangle', f: 392 * r, dur: 1.2, attack: 0.08, gain: 0.06 }));
+      sparkle(s, 8, 0.1, 0.8, 0.035, 3);
+      break;
+    case 'arcane':
+      for (let i = 0; i < 4; i++) s.osc({ at: i * 0.04, f: 300 * (i + 1), to: 1200 * (i + 1), dur: 0.6, attack: 0.25, gain: 0.05, detune: i * 9 });
+      s.ring(1568, [1, 1.5, 2.0], { at: 0.45, dur: 1, gain: 0.1 });
+      s.noise({ f: 800, to: 6000, q: 2, dur: 0.55, attack: 0.4, gain: 0.08 });
+      break;
+    case 'martial':
+      s.osc({ f: 110, to: 50, dur: 0.35, gain: 0.7 });
+      s.noise({ f: 700, filter: 'lowpass', dur: 0.2, gain: 0.5 });
+      s.osc({ at: 0.05, type: 'sawtooth', f: 146.8, lp: 500, lpTo: 1800, dur: 0.7, attack: 0.08, hold: 0.25, gain: 0.12 });
+      s.osc({ at: 0.05, type: 'sawtooth', f: 220, lp: 500, lpTo: 1800, dur: 0.7, attack: 0.08, hold: 0.25, gain: 0.08 });
+      s.noise({ at: 0.02, f: 5000, filter: 'highpass', dur: 0.1, gain: 0.1 }); // armour rattle
+      break;
+    case 'shout':
+      // a war horn and drums
+      s.osc({ type: 'sawtooth', f: 110, to: 131, slide: 0.15, lp: 400, lpTo: 2200, dur: 0.9, attack: 0.05, hold: 0.4, gain: 0.16, vib: [5, 12] });
+      s.osc({ type: 'sawtooth', f: 165, to: 196, slide: 0.15, lp: 400, lpTo: 2200, dur: 0.9, attack: 0.05, hold: 0.4, gain: 0.1, vib: [5.5, 12] });
+      s.noise({ f: 600, to: 1400, q: 3, dur: 0.7, attack: 0.1, gain: 0.12 });
+      [0, 0.18, 0.36].forEach((t) => s.osc({ at: t, f: 95, to: 45, dur: 0.25, gain: 0.55 }));
+      break;
+    case 'ward':
+      s.osc({ f: 180, to: 90, dur: 0.3, gain: 0.45 });
+      s.noise({ f: 400, to: 2500, q: 1.4, dur: 0.35, attack: 0.15, gain: 0.15 });
+      [440, 660, 880].forEach((f, i) => s.osc({ at: 0.15, f, dur: 1.1, attack: 0.1, gain: 0.05, vib: [6 + i, 15] }));
+      s.ring(1320, [1, 1.5], { at: 0.18, dur: 0.8, gain: 0.08 });
+      break;
+    case 'shadow':
+      s.noise({ f: 2400, to: 300, q: 1.2, dur: 0.6, attack: 0.15, gain: 0.25 });
+      s.osc({ type: 'sawtooth', f: 98, to: 55, lp: 600, dur: 0.8, attack: 0.1, gain: 0.1 });
+      s.osc({ f: 196, to: 98, dur: 0.6, attack: 0.1, gain: 0.08, vib: [4, 20] });
+      break;
+    case 'nature':
+      s.noise({ f: 1200, to: 2600, q: 0.8, dur: 0.6, attack: 0.2, gain: 0.15 });
+      [392, 523.3, 659.3, 784].forEach((f, i) => s.osc({ at: i * 0.08, type: 'triangle', f, dur: 0.7, gain: 0.07 }));
+      break;
+    case 'stealth':
+      s.noise({ f: 1800, to: 250, q: 1, dur: 0.5, attack: 0.08, gain: 0.18 });
+      s.osc({ f: 160, to: 80, dur: 0.4, gain: 0.08 });
+      break;
+  }
+}
+
+function kill(p: Place) {
+  const s = snd(p);
+  if (!s) return;
+  s.osc({ at: 0.1, f: 110, to: 38, dur: 0.35, gain: 0.55 });
+  s.noise({ at: 0.1, f: 500, filter: 'lowpass', dur: 0.3, gain: 0.45 });
+  s.osc({ at: 0.32, f: 80, to: 35, dur: 0.25, gain: 0.3 });
+  s.noise({ at: 0.32, f: 350, filter: 'lowpass', dur: 0.2, gain: 0.25 });
+}
+
+function breach(p: Place) {
+  const s = snd({ ...p, wet: 0.6 });
+  if (!s) return;
+  s.osc({ f: 60, to: 22, dur: 1.8, gain: 0.9 });
+  s.noise({ f: 2500, to: 100, filter: 'lowpass', dur: 1.8, gain: 0.8 });
+  for (let i = 0; i < 12; i++) s.noise({ at: 0.15 + rnd(0, 1.2), f: rnd(300, 1500), q: 2, dur: rnd(0.05, 0.15), gain: rnd(0.1, 0.3) });
 }
 
 export const sfx = {
-  swing: () => noise(0.18, 900, 0.8, 0.5),
-  hit: () => { noise(0.12, 300, 1.2, 0.9, 'lowpass'); tone(120, 0.1, 0.25, 'triangle', 0.5); },
-  block: () => { tone(900, 0.12, 0.15, 'square', 0.6); noise(0.08, 2500, 2, 0.3); },
-  bow: () => { tone(220, 0.15, 0.2, 'triangle', 1.8); noise(0.1, 3000, 1, 0.2); },
-  cast: (school: string) => {
-    const base = school === 'fire' ? 180 : school === 'cold' ? 520 : school === 'holy' ? 440 : 330;
-    tone(base, 0.5, 0.08, 'sine', 1.5);
-    tone(base * 1.5, 0.5, 0.05, 'sine', 1.5, 0.05);
+  // melee, resolved: what happened to the swing
+  hit: (b: Blow = {}, p: Place = {}) => meleeHit(b, p),
+  door: (b: Blow = {}, p: Place = {}) => meleeHit(b, p, true),
+  miss: (b: Blow = {}, p: Place = {}) => meleeMiss(b, p),
+  evade: (b: Blow = {}, p: Place = {}) => meleeEvade(b, p),
+  parry: (b: Blow = {}, p: Place = {}) => meleeParry(b, p),
+  block: (b: Blow = {}, p: Place = {}, arrow = false) => meleeBlock(b, p, arrow),
+  absorbed: (p: Place = {}) => absorbed(p),
+  // bows
+  draw: (p: Place = {}) => draw(p),
+  bow: (p: Place = {}, big = false) => loose(p, big),
+  arrowHit: (crit = false, p: Place = {}) => arrowHit(crit, p),
+  arrowWhiz: (p: Place = {}) => arrowWhiz(p),
+  // spells
+  charge,
+  release: (school: string, r: Release = {}, p: Place = {}) => release(school, r, p),
+  impact: (school: string, crit = false, p: Place = {}) => impact(school, crit, p),
+  resist: (p: Place = {}) => resisted(p),
+  fizzle: (p: Place = {}) => fizzleOut(p),
+  dot: (p: Place = {}) => tickDmg(p),
+  heal: (size: HealSize = 'normal', p: Place = {}) => healBloom(size, p),
+  healTick: (p: Place = {}) => healTick(p),
+  buff: (kind: BuffKind, p: Place = {}) => buff(kind, p),
+  teleport: () => { release('energy', { big: true }, {}); buff('arcane', {}); },
+  kill: (p: Place = {}) => kill(p),
+  breach: (p: Place = {}) => breach(p),
+  // game and interface
+  level: () => {
+    const s = snd({ wet: 0.5 });
+    if (!s) return;
+    [392, 523.3, 659.3, 784, 1046.5].forEach((f, i) => { s.osc({ at: i * 0.09, type: 'triangle', f, dur: 0.9, gain: 0.12 }); s.osc({ at: i * 0.09, f: f * 2, dur: 0.6, gain: 0.03 }); });
+    [523.3, 659.3, 784].forEach((f) => s.osc({ at: 0.45, type: 'sawtooth', f, lp: 800, lpTo: 3000, dur: 1.4, attack: 0.05, gain: 0.05 }));
+    s.osc({ at: 0.45, f: 65.4, to: 60, dur: 1.2, gain: 0.3 });
+    sparkle(s, 12, 0.45, 1, 0.035, 2);
   },
-  release: (school: string) => {
-    if (school === 'fire') noise(0.4, 600, 0.6, 0.6, 'lowpass');
-    else if (school === 'cold') { tone(1200, 0.3, 0.08, 'sine', 0.5); noise(0.25, 4000, 2, 0.2); }
-    else if (school === 'holy') { tone(660, 0.6, 0.1, 'sine'); tone(990, 0.6, 0.07, 'sine', 1, 0.08); }
-    else { tone(80, 0.3, 0.25, 'sawtooth', 0.4); noise(0.3, 1500, 0.7, 0.4); }
+  death: () => {
+    const s = snd({ wet: 0.6 });
+    if (!s) return;
+    s.osc({ f: 120, to: 35, dur: 0.6, gain: 0.6 });
+    s.noise({ f: 600, filter: 'lowpass', dur: 0.4, gain: 0.4 });
+    [220, 261.6, 329.6].forEach((f, i) => s.osc({ at: 0.15 + i * 0.12, type: 'sawtooth', f, to: f * 0.5, lp: 900, lpTo: 200, dur: 2, attack: 0.1, gain: 0.07 }));
   },
-  heal: () => { tone(523, 0.4, 0.07); tone(659, 0.4, 0.07, 'sine', 1, 0.08); tone(784, 0.5, 0.07, 'sine', 1, 0.16); },
-  level: () => { [392, 523, 659, 784, 1046].forEach((f, i) => tone(f, 0.7, 0.09, 'triangle', 1, i * 0.09)); },
-  death: () => { tone(220, 1.2, 0.15, 'sawtooth', 0.4); },
-  click: () => tone(700, 0.05, 0.06, 'square'),
-  error: () => tone(160, 0.12, 0.08, 'square'),
-  horn: () => { tone(147, 1.4, 0.12, 'sawtooth', 1.02); tone(220, 1.4, 0.08, 'sawtooth', 1.02, 0.1); },
-  coin: () => { tone(1320, 0.08, 0.06, 'square'); tone(1760, 0.12, 0.05, 'square', 1, 0.06); },
+  click: () => snd()?.osc({ type: 'square', f: 700, dur: 0.05, gain: 0.06 }),
+  error: () => snd()?.osc({ type: 'square', f: 160, dur: 0.12, gain: 0.08 }),
+  horn: () => {
+    const s = snd({ wet: 0.5 });
+    if (!s) return;
+    s.osc({ type: 'sawtooth', f: 147, to: 150, lp: 500, lpTo: 1800, dur: 1.5, attack: 0.15, hold: 0.7, gain: 0.12, vib: [4.5, 8] });
+    s.osc({ at: 0.1, type: 'sawtooth', f: 220, to: 224, lp: 500, lpTo: 1800, dur: 1.4, attack: 0.15, hold: 0.6, gain: 0.08, vib: [5, 8] });
+  },
+  coin: () => {
+    const s = snd();
+    if (!s) return;
+    s.ring(1320, [1, 2.4], { dur: 0.12, gain: 0.08 });
+    s.ring(1760, [1, 2.4], { at: 0.06, dur: 0.2, gain: 0.07 });
+  },
 };

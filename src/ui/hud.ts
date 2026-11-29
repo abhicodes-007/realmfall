@@ -199,45 +199,21 @@ export class Hud {
           if (!mine && !onMe && !tgt) break;
           if (ev.result === 'hit') {
             this.float(ev.id, `${ev.amount}${ev.crit ? '!' : ''}`, onMe ? 'in' : mine ? (ev.crit ? 'crit' : 'out') : 'other');
-            if (mine || onMe) ev.school === 'melee' ? sfx.hit() : ev.school === 'arrow' ? sfx.hit() : null;
-          } else {
-            this.float(ev.id, ev.result, 'miss');
-            if ((mine || onMe) && (ev.result === 'block' || ev.result === 'parry')) sfx.block();
-          }
+          } else this.float(ev.id, ev.result, 'miss');
           break;
         }
         case 'heal':
           if ((ev.id === p.id || ev.src === p.id) && ev.amount > 0) this.float(ev.id, `+${ev.amount}`, 'heal');
           break;
-        case 'swing':
-          if (ev.id === p.id) p.weapon.ranged ? sfx.bow() : sfx.swing();
-          break;
-        case 'castStart':
-          if (ev.id === p.id) {
-            const ab = ABILITIES[ev.ab];
-            ab.kind === 'shot' ? sfx.bow() : sfx.cast(ab.school);
-          }
-          break;
-        case 'castEnd':
-          if (ev.id === p.id && ev.ok) {
-            const ab = ABILITIES[ev.ab];
-            if (ab.kind === 'spell') ab.heal ? sfx.heal() : sfx.release(ab.school);
-          }
-          break;
         case 'levelup':
-          sfx.level();
           if (ev.level > 0) this.banner(`Level ${ev.level}`, '#ffe58a');
           else this.banner(RANK_TITLES[w.char!.realm][realmRank(w.char!.rp)], '#ff9f4a');
-          break;
-        case 'death':
-          if (ev.id === p.id) sfx.death();
           break;
         case 'capture': {
           const k = w.keeps[ev.keep];
           const r = ev.realm as number;
           if (r >= 0) {
             this.banner(`${REALM_DEFS[r].name} captures ${k.site.name}`, REALM_DEFS[r].color);
-            sfx.horn();
           }
           break;
         }

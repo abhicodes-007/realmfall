@@ -601,7 +601,7 @@ export class Panels {
     this.updateVaultDoor();
     body.querySelectorAll<HTMLButtonElement>('[data-travel]').forEach((b) => b.addEventListener('click', () => {
       const o = w.travelOptions()[+b.dataset.travel!];
-      if (o && w.teleport(o.x, o.z, o.name)) { this.close('dialog'); sfx.cast('energy'); }
+      if (o && w.teleport(o.x, o.z, o.name)) { this.close('dialog'); sfx.teleport(); }
     }));
     body.querySelectorAll<HTMLButtonElement>('[data-lead]').forEach((b) => b.addEventListener('click', () => {
       if (!('kind' in t)) return;
@@ -621,7 +621,7 @@ export class Panels {
       if (!('portal' in t)) return;
       const why = b.dataset.dungeon === 'enter' ? w.enterDungeon(t.dungeon.id) : w.leaveDungeon();
       if (why) w.log(why, 'error');
-      else sfx.cast('energy');
+      else sfx.teleport();
       this.close('dialog');
     }));
     body.querySelectorAll<HTMLButtonElement>('[data-beacon]').forEach((b) => b.addEventListener('click', () => {

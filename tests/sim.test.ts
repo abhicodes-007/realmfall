@@ -22,6 +22,21 @@ describe('realm war', () => {
 });
 
 describe('combat', () => {
+  it('instants announce themselves, and heal-over-time ticks say they are ticks', () => {
+    const w = new World(2, { populate: false, headless: true });
+    const c = World.newChar('Bot', 0, 'cleric', 2);
+    c.level = 10;
+    c.specs = autoSpec('cleric', 10, BUILDS.cleric[0]);
+    c.x = -606; c.z = 350;
+    const p = w.spawnPlayer(c);
+    p.hp = Math.round(p.maxHp * 0.3);
+    w.events.length = 0;
+    expect(w.useAbility(p, 'renew', p.id)).toBeNull();
+    expect(w.events.some((ev) => ev.type === 'ability' && ev.id === p.id && ev.ab === 'renew')).toBe(true);
+    w.run(3);
+    expect(w.events.some((ev) => ev.type === 'heal' && ev.id === p.id && ev.tick)).toBe(true);
+  });
+
   it('a level 5 warden beats a level 5 grey wolf', () => {
     const w = new World(2, { populate: false, headless: true });
     const c = World.newChar('Bot', 0, 'warden', 2);
