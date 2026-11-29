@@ -51,6 +51,8 @@ const MODELS = {
 export type HeroModel = keyof typeof MODELS;
 
 export function heroModel(e: Entity): HeroModel {
+  // keep lords wear the shared model, which has their crown
+  if (e.kind === 'lord') return 'shared';
   return e.cls && Object.hasOwn(MODELS, e.cls) ? e.cls as HeroModel : 'shared';
 }
 
