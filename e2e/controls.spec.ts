@@ -47,3 +47,20 @@ test('underground the camera stays close and level, and the outdoor view comes b
   await expect.poll(async () => (await cam()).d).toBe(34);
   expect((await cam()).p).toBeCloseTo(1.3);
 });
+
+test('a dungeon starts dark beyond the first rooms and opens up as the hero sees into it', async ({ page }) => {
+  await page.goto('/?autostart&class=warden&level=15');
+  await page.waitForFunction(() => (window as any).game?.world.player);
+  expect(await page.evaluate(() => (window as any).game.world.enterDungeon('barrowdeep'))).toBeNull();
+  await page.waitForFunction(() => (window as any).game.renderer.explored);
+  const boss = () => page.evaluate(() => {
+    const { world: w, renderer: r } = (window as any).game;
+    const b = w.list.find((e: any) => e.rank === 'boss');
+    return { covered: r.dungeons.covered(b.x, b.z), seen: r.explored.seen.filter(Boolean).length, rooms: r.explored.seen.length, x: b.x, z: b.z };
+  });
+  const start = await boss();
+  expect(start.covered).toBe(true);
+  expect(start.seen).toBeLessThan(start.rooms / 2);
+  await page.evaluate(({ x, z }) => { const p = (window as any).game.world.player; p.x = x - 12; p.z = z; }, start);
+  await expect.poll(async () => (await boss()).covered).toBe(false);
+});
