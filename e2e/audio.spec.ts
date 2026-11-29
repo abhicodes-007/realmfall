@@ -27,31 +27,41 @@ test('ambience unlocks, follows travel, mutes and releases looping sources', asy
   await page.waitForFunction(() => (window as any).game, null, { timeout: 90_000 });
   expect(await page.evaluate(() => (window as any).audioProbe.contexts.length)).toBe(0);
   await page.keyboard.press('Shift');
-  await expect.poll(() => page.evaluate(() => (window as any).audioProbe.count())).toBe(1);
+  await expect.poll(() => page.evaluate(() => (window as any).audioProbe.count())).toBeGreaterThan(0);
   expect(await page.evaluate(() => (window as any).audioProbe.contexts[0].state)).toBe('running');
 
-  // Keep a reference to the town loop: travel must replace it, and subsequent
-  // frames in the same dungeon must not keep allocating new loops.
+  // Keep a reference to the town loops: travel must replace them, and subsequent
+  // frames in the same dungeon must not keep allocating new loops. Wind plus one
+  // loop per chime, so the count depends on the location.
   await page.evaluate(() => {
     const probe = (window as any).audioProbe;
-    probe.town = probe.loops.find((source: AudioBufferSourceNode) => source.loop);
+    probe.town = probe.loops.filter((source: AudioBufferSourceNode) => source.loop);
     const p = (window as any).game.world.player;
     p.x = 2600; p.z = 0;
   });
   await expect.poll(() => page.evaluate(() => {
     const probe = (window as any).audioProbe;
-    return probe.count() === 1 && !probe.loops.includes(probe.town);
+    const live = probe.loops.filter((source: AudioBufferSourceNode) => source.loop);
+    return live.length > 0 && probe.town.length > 0
+      && probe.town.every((source: AudioBufferSourceNode) => !probe.loops.includes(source));
   })).toBe(true);
-  await page.evaluate(() => {
+  const dungeonLoops = await page.evaluate(() => {
     const probe = (window as any).audioProbe;
-    probe.dungeon = probe.loops.find((source: AudioBufferSourceNode) => source.loop);
+    probe.dungeon = probe.loops.filter((source: AudioBufferSourceNode) => source.loop);
+    return probe.dungeon.length;
   });
+  await page.waitForTimeout(1200);
+  expect(await page.evaluate(() => {
+    const probe = (window as any).audioProbe;
+    return probe.count() === probe.dungeon.length
+      && probe.dungeon.every((source: AudioBufferSourceNode) => probe.loops.includes(source));
+  })).toBe(true);
   await page.keyboard.press('Escape');
   await page.locator('[data-s="muted"]').check();
   expect(await page.evaluate(() => (window as any).audioProbe.gains[0].gain.value)).toBe(0);
   await expect.poll(() => page.evaluate(() => (window as any).audioProbe.count())).toBe(0);
   await page.locator('[data-s="muted"]').uncheck();
-  await expect.poll(() => page.evaluate(() => (window as any).audioProbe.count())).toBe(1);
+  await expect.poll(() => page.evaluate(() => (window as any).audioProbe.count())).toBe(dungeonLoops);
 
   // Exercise the visibility event without relying on headless tab focus behavior.
   await page.evaluate(() => {
@@ -64,7 +74,7 @@ test('ambience unlocks, follows travel, mutes and releases looping sources', asy
     Object.defineProperty(document, 'hidden', { configurable: true, value: false });
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await expect.poll(() => page.evaluate(() => (window as any).audioProbe.count())).toBe(1);
+  await expect.poll(() => page.evaluate(() => (window as any).audioProbe.count())).toBe(dungeonLoops);
   await page.evaluate(() => (window as any).game.quit());
   await expect.poll(() => page.evaluate(() => (window as any).audioProbe.count())).toBe(0);
   expect(errors).toEqual([]);
