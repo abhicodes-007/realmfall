@@ -7,11 +7,21 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.51.1',
+    version: '0.52.1',
     date: '2026-11-29',
     title: 'Whole hit points',
     notes: [
       'Heals that top you up to full no longer report long fractions such as "heals you for 6.396000000000015 hit points". They show whole hit points, in the log and in the green numbers over your head.',
+    ],
+  },
+  {
+    version: '0.52.0',
+    date: '2026-11-29',
+    title: 'Into the unknown',
+    notes: [
+      'Dungeons keep their secrets until you find them. The minimap now shows only the rooms you have seen on this visit, with short passages marking the ways on. Each visit starts unexplored again.',
+      'Rooms you have not seen yet lie under dark rock, along with whatever waits in them. The rock melts away the moment you see into a room, from its doorway or down a corridor.',
+      'The game starts a little faster: a dungeon’s stone and ice are only prepared once you come near its door.',
     ],
   },
   {

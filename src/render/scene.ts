@@ -464,7 +464,8 @@ export class Renderer {
       v.rig.root.rotation.y = -v.facing;
       const moved = Math.hypot(v.pos.x - before.x, v.pos.z - before.z);
       if (d2 < 110 * 110 || e === p) animate(v.rig, e, dt, moved, now);
-      const unseen = !!p && !!e.stealthed && !w.canSee(p, e);
+      // stealthed, or in a room of the dungeon the hero hasn't seen yet (the party is always shown)
+      const unseen = !!p && ((!!e.stealthed && !w.canSee(p, e)) || (e !== p && e.leader !== p.id && this.dungeons.covered(e.x, e.z)));
       v.rig.root.visible = !(e === p && this.hidePlayer) && !unseen;
       setGhost(v, !!e.stealthed && !unseen);
       // nameplates
@@ -535,6 +536,11 @@ export class Renderer {
   }
 
   hidePlayer = false;
+
+  /** What the hero has seen of the dungeon they are in, for the minimap (null above ground). */
+  get explored() {
+    return this.dungeons.explore;
+  }
 
   /** Screen-space position of an entity's head, for floating text. */
   project(id: number, out: { x: number; y: number }, lift = 0.2): boolean {
