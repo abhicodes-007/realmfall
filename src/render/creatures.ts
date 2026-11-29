@@ -11,6 +11,7 @@ import wispUrl from '../assets/will-o-wisp.glb?url';
 import faeUrl from '../assets/bog-sprite.glb?url';
 import wraithUrl from '../assets/ice-wraith.glb?url';
 import harpyUrl from '../assets/storm-harpy.glb?url';
+import treantUrl from '../assets/treant.glb?url';
 import type { MobDef } from '../game/data';
 import type { Entity } from '../game/types';
 import type { Rig } from './models';
@@ -41,6 +42,7 @@ export const CREATURES: Record<string, CreatureDef> = {
   fae: { url: faeUrl, tints: { Skin: ['color', 1], Wing: ['color', 1.2] }, glow: { Skin: 0.55, Wing: 0.9 }, fade: { Wing: 0.4 }, stride: 1.5 },
   wraith: { url: wraithUrl, tints: { Robe: ['color', 0.85], Rag: ['color2', 1], Eyes: ['color2', 1] }, glow: { Robe: 0.25, Rag: 0.4, Eyes: 4 }, fade: { Robe: 0.72, Rag: 0.6 }, stride: 1.4 },
   harpy: { url: harpyUrl, tints: { Feather: ['color', 2.8], Pale: ['color2', 1] }, stride: 1.8 },
+  treant: { url: treantUrl, tints: { Bark: ['color', 2.6], Leaf: ['color2', 1.9], Eyes: ['color2', 1] }, glow: { Eyes: 3 }, stride: 1.2 },
   bear: { url: bearUrl, tints: { Coat: ['color', 3.6], Moss: ['color2', 1.7] }, stride: 1.5 },
 };
 
