@@ -7,6 +7,12 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.24.0',
+    date: '2026-11-29',
+    title: 'Hroth’s Runecarver',
+    notes: ['The Runecarver wears a storm-blue mantle and tablets across his chest. A rune-cut standing stone caps his bound staff.'],
+  },
+  {
     version: '0.23.0',
     date: '2026-11-29',
     title: 'Eldwyn’s Ranger',
