@@ -12,6 +12,9 @@ import faeUrl from '../assets/bog-sprite.glb?url';
 import wraithUrl from '../assets/ice-wraith.glb?url';
 import harpyUrl from '../assets/storm-harpy.glb?url';
 import treantUrl from '../assets/treant.glb?url';
+import trollUrl from '../assets/frost-troll.glb?url';
+import ogreUrl from '../assets/hill-ogre.glb?url';
+import giantUrl from '../assets/frost-giant.glb?url';
 import type { MobDef } from '../game/data';
 import type { Entity } from '../game/types';
 import type { Rig } from './models';
@@ -43,6 +46,9 @@ export const CREATURES: Record<string, CreatureDef> = {
   wraith: { url: wraithUrl, tints: { Robe: ['color', 0.85], Rag: ['color2', 1], Eyes: ['color2', 1] }, glow: { Robe: 0.25, Rag: 0.4, Eyes: 4 }, fade: { Robe: 0.72, Rag: 0.6 }, stride: 1.4 },
   harpy: { url: harpyUrl, tints: { Feather: ['color', 2.8], Pale: ['color2', 1] }, stride: 1.8 },
   treant: { url: treantUrl, tints: { Bark: ['color', 2.6], Leaf: ['color2', 1.9], Eyes: ['color2', 1] }, glow: { Eyes: 3 }, stride: 1.2 },
+  troll: { url: trollUrl, tints: { Skin: ['color', 1.9], Cloth: ['color2', 2.2] }, stride: 1.3 },
+  ogre: { url: ogreUrl, tints: { Skin: ['color', 1.9], Cloth: ['color2', 2.4] }, stride: 1.3 },
+  giant: { url: giantUrl, tints: { Skin: ['color', 1.8], Cloth: ['color2', 1.3] }, stride: 1.2 },
   bear: { url: bearUrl, tints: { Coat: ['color', 3.6], Moss: ['color2', 1.7] }, stride: 1.5 },
 };
 

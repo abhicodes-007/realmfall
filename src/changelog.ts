@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.45.0',
+    date: '2026-11-29',
+    title: 'Trolls, ogres and frost giants',
+    notes: [
+      'Frost trolls, hill ogres and frost giants are no longer stacks of blocks. Each has a sculpted body of its own: the troll hunched and long-armed with tusks, pointed ears and a shaggy mane; the ogre pot-bellied with a small head and a spiked club; the giant tall and broad with a great beard and a fur mantle.',
+      'They breathe and look about, lumber when they walk, roar as they bring a fist or club down overhead, and topple onto their backs when they die.',
+    ],
+  },
+  {
     version: '0.44.0',
     date: '2026-11-29',
     title: 'Treants and spriggans',
