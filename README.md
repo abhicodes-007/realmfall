@@ -94,6 +94,7 @@ Player models use Blender source in `art/` and original costume atlases in `art/
 | Hroth’s Huskarl | `art/huskarl.py` | `src/assets/huskarl.glb` |
 | Valmora’s Wizard | `art/wizard.py` | `src/assets/wizard.glb` |
 | Eldwyn’s Druid | `art/druid.py` | `src/assets/druid.glb` |
+| Valmora’s Cutthroat | `art/cutthroat.py` | `src/assets/cutthroat.glb` |
 
 `art/hero.py` exports the shared humanoid model, `src/assets/hero.glb`, with toggleable gear and realm dyes.
 
