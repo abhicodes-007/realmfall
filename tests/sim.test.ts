@@ -746,6 +746,84 @@ describe('dungeon bosses', () => {
   }, 120000);
 });
 
+describe('heals', () => {
+  const wounded = () => {
+    const w = new World(9, { populate: false, headless: true });
+    const c = World.newChar('Bot', 0, 'cleric', 9);
+    c.level = 20;
+    const p = w.spawnPlayer(c);
+    const wolf = w.makeMob(MOB_BY_ID.grey_wolf, 5, p.x + 2, p.z);
+    return { w, p, wolf };
+  };
+  const said = (w: World, from: number) => w.logs.slice(from).filter((l) => l.kind === 'heal').map((l) => l.text);
+  const heals = (w: World, from: number) => w.events.slice(from).filter((e) => e.type === 'heal');
+
+  it('a top-up to full reports whole hit points and still fills you exactly', () => {
+    const { w, p } = wounded();
+    p.hp = p.maxHp - 6.396000000000015;
+    const logs = w.logs.length, ev = w.events.length;
+    w.heal(p, p, 80);
+    expect(p.hp).toBe(p.maxHp);
+    expect(said(w, logs)).toEqual(['You heal yourself for 6 hit points.']);
+    expect(heals(w, ev)).toEqual([{ type: 'heal', id: p.id, src: p.id, amount: 6 }]);
+  });
+
+  it('keeps a fractional remainder when the heal does not fill you', () => {
+    const { w, p } = wounded();
+    p.hp = 50.2;
+    const logs = w.logs.length, ev = w.events.length;
+    w.heal(p, p, 10.2);
+    expect(p.hp).toBe(60.2);
+    expect(said(w, logs)).toEqual(['You heal yourself for 10 hit points.']);
+    expect(heals(w, ev)).toEqual([{ type: 'heal', id: p.id, src: p.id, amount: 10 }]);
+  });
+
+  it('rounds a half up, and says nothing for a top-up under half a point or no heal at all', () => {
+    const { w, p, wolf } = wounded();
+    p.hp = p.maxHp - 6.6;
+    let logs = w.logs.length;
+    w.heal(p, wolf, 20);
+    expect(p.hp).toBe(p.maxHp);
+    expect(said(w, logs)).toEqual(['The grey wolf heals you for 7 hit points.']);
+
+    p.hp = p.maxHp - 0.5;
+    logs = w.logs.length;
+    w.heal(p, p, 4, true);
+    expect(p.hp).toBe(p.maxHp);
+    expect(said(w, logs)).toEqual(['You heal yourself for 1 hit points.']);
+
+    p.hp = p.maxHp - 0.4;
+    logs = w.logs.length;
+    const ev = w.events.length;
+    w.heal(p, p, 30);
+    expect(p.hp).toBe(p.maxHp);
+    expect(said(w, logs)).toEqual([]);
+    expect(heals(w, ev)).toEqual([{ type: 'heal', id: p.id, src: p.id, amount: 0 }]);
+
+    logs = w.logs.length;
+    w.heal(p, p, 12);
+    expect(p.hp).toBe(p.maxHp);
+    expect(said(w, logs)).toEqual([]);
+  });
+
+  it('reports a whole number when you heal someone else, and does nothing to the dead', () => {
+    const { w, p, wolf } = wounded();
+    wolf.hp = wolf.maxHp - 6.396000000000015;
+    const logs = w.logs.length, ev = w.events.length;
+    w.heal(wolf, p, 40);
+    expect(wolf.hp).toBe(wolf.maxHp);
+    expect(said(w, logs)).toEqual(['You heal grey wolf for 6 hit points.']);
+    expect(heals(w, ev)).toEqual([{ type: 'heal', id: wolf.id, src: p.id, amount: 6 }]);
+
+    wolf.dead = true;
+    wolf.hp = 10;
+    const after = w.logs.length;
+    w.heal(wolf, p, 8);
+    expect(wolf.hp).toBe(10);
+    expect(said(w, after)).toEqual([]);
+  });
+});
+
 describe('backpack', () => {
   it('sorts upgrades first, then by slot and strength, and skips what is too high to wear', () => {
     const w = new World(5, { populate: false, headless: true });

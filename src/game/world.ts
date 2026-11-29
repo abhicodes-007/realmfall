@@ -1081,12 +1081,13 @@ export class World {
     // regeneration leaves hp fractional, so topping someone up can heal a fraction
     const real = Math.min(d.maxHp - d.hp, Math.round(amount));
     d.hp += real;
+    // The health bar already rounds up, so a top-up under half a point would read as 0.
     const shown = Math.round(real);
     this.events.push({ type: 'heal', id: d.id, src: src.id, amount: shown });
-    if (src === this.player) {
+    if (shown > 0 && src === this.player) {
       if (d === src) this.log(`You heal yourself for ${shown} hit points.${tick ? '' : ''}`, 'heal');
       else this.log(`You heal ${d.name} for ${shown} hit points.`, 'heal');
-    } else if (d === this.player && shown > 0) this.log(`${capNm(src)} heals you for ${shown} hit points.`, 'heal');
+    } else if (shown > 0 && d === this.player) this.log(`${capNm(src)} heals you for ${shown} hit points.`, 'heal');
     // healing draws the attention of whatever is fighting the healed
     if (real > 0 && this.t - d.lastCombat < 6) {
       this.near(d.x, d.z, 40, (o) => {
