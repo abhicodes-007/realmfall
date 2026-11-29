@@ -272,7 +272,7 @@ function boot() {
   requestAnimationFrame(frame);
   loading.style.display = 'none';
 
-  const game = { world, renderer, controls, hud, panels, start, quit, useSlot };
+  const game = { world, renderer, controls, hud, panels, title, start, quit, useSlot };
   (window as unknown as { game: typeof game }).game = game;
 
   if (params.has('autostart')) {

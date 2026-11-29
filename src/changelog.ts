@@ -7,6 +7,16 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.29.0',
+    date: '2026-11-29',
+    title: 'See your hero before you begin',
+    notes: [
+      'The hero creation screen now shows your hero as you choose: their realm’s colours, their people’s size and features, and their calling’s armour and weapon. Drag the figure to turn it around.',
+      'Each people in the picker now carries a line of its lore.',
+      'Your hero’s skin and hair now follow their name, so they look the same every time you play, and just as they did when you made them.',
+    ],
+  },
+  {
     version: '0.28.0',
     date: '2026-11-29',
     title: 'The peoples of the realms',
