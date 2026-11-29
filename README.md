@@ -98,6 +98,7 @@ Player models use Blender source in `art/` and original costume atlases in `art/
 | Eldwyn’s Thornguard | `art/thornguard.py` | `src/assets/thornguard.glb` |
 | Eldwyn’s Ranger | `art/ranger.py` | `src/assets/ranger.glb` |
 | Hroth’s Runecarver | `art/runecarver.py` | `src/assets/runecarver.glb` |
+| Hroth’s Nightwolf | `art/nightwolf.py` | `src/assets/nightwolf.glb` |
 
 `art/hero.py` exports the shared humanoid model, `src/assets/hero.glb`, with toggleable gear and realm dyes.
 
