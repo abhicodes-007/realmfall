@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.46.0',
+    date: '2026-11-29',
+    title: 'Skeletons, barrow wights and ghouls',
+    notes: [
+      'Skeletons, barrow wights and ghouls are no longer stacks of blocks. Skeletons are bare bones, ribs, skull and all, in hip rags with a notched sword and glowing eyes; barrow wights wear a nasal helm, a breastplate, pauldrons and a tattered cloak over their bones; ghouls are gaunt and hunched, with long clawed arms and pointed ears.',
+      'The undead shamble when they walk, cut overhead with their swords, and collapse in a heap when they fall.',
+    ],
+  },
+  {
     version: '0.45.0',
     date: '2026-11-29',
     title: 'Trolls, ogres and frost giants',
