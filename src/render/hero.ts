@@ -12,6 +12,7 @@ import thornguardUrl from '../assets/thornguard.glb?url';
 import rangerUrl from '../assets/ranger.glb?url';
 import runecarverUrl from '../assets/runecarver.glb?url';
 import nightwolfUrl from '../assets/nightwolf.glb?url';
+import seerUrl from '../assets/seer.glb?url';
 import heroUrl from '../assets/hero.glb?url';
 import mistweaverUrl from '../assets/mistweaver.glb?url';
 import wardenUrl from '../assets/keep-warden.glb?url';
@@ -38,6 +39,7 @@ const MODELS = {
   ranger: { url: rangerUrl, height: 1.83 },
   runecarver: { url: runecarverUrl, height: 1.85 },
   nightwolf: { url: nightwolfUrl, height: 1.84 },
+  seer: { url: seerUrl, height: 1.82 },
   shared: { url: heroUrl, height: 2.05 },
   mistweaver: { url: mistweaverUrl, height: 1.83 },
   warden: { url: wardenUrl, height: 1.86 },
