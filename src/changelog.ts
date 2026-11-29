@@ -7,6 +7,18 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.28.0',
+    date: '2026-11-29',
+    title: 'The peoples of the realms',
+    notes: [
+      'Choose your people when you make a hero. Each realm has three: Valmora’s stout Hearthlings, Valmorans and giant-blooded Ironborn; Eldwyn’s knee-high Thistlekin, slender Eldwynn and mossy Barkborn; and Hroth’s wiry Rimelings, Hrothi and hulking, tusked Trolls.',
+      'Your people shift your starting stats a little (a Troll is stronger and tougher but clumsier, a Thistlekin quick and clever but frail), and any of them can take up any of their realm’s classes. The picker shows which callings suit each people best.',
+      'Small folk stand half as tall as a Troll, but every people has the same reach and is just as easy to hit.',
+      'Soldiers, guards, townsfolk and companions now come from all three peoples too, so the war looks a lot less uniform.',
+      'Heroes you already have become Valmorans, Eldwynn or Hrothi, and look as they did before.',
+    ],
+  },
+  {
     version: '0.27.0',
     date: '2026-11-29',
     title: 'Eldwyn’s Shade',

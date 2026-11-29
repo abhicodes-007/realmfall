@@ -5,6 +5,7 @@ import { mat, C, shade } from './palette';
 import type { Entity } from '../game/types';
 import { REALM_DEFS } from '../game/geo';
 import { CLASSES } from '../game/data';
+import { raceBody, raceHeight, shapeBlocks } from './race';
 
 const gcache = new Map<string, THREE.BufferGeometry>();
 function box(w: number, h: number, d: number, oy = 0, ox = 0, oz = 0) {
@@ -78,8 +79,10 @@ export interface Look {
 }
 
 export function lookOf(e: Entity): Look {
-  const skin = C.skin[Math.floor(hashId(e.id, 1) * C.skin.length)];
-  const hair = C.hair[Math.floor(hashId(e.id, 2) * C.hair.length)];
+  const rb = raceBody(e);
+  const skins = rb.skin ?? C.skin, hairs = rb.hair ?? C.hair;
+  const skin = skins[Math.floor(hashId(e.id, 1) * skins.length)];
+  const hair = hairs[Math.floor(hashId(e.id, 2) * hairs.length)];
   if (e.mob) {
     const l = e.mob.look!;
     return {
@@ -230,9 +233,11 @@ function humanoid(e: Entity): Rig {
     body.add(cp);
     cape = cp;
   }
-  const s = e.scale;
+  shapeBlocks(e, { body, legs, head, arms }, L.skin, L.helm !== 'none', mat);
+  const rb = raceBody(e);
+  const s = e.scale * rb.size;
   root.scale.setScalar(s);
-  return { root, body, legs, arms, height: 2.05 * s, kind: 'humanoid', phase: hashId(e.id, 3) * 6, swingT: 9, castT: 0, casting: null, dieT: -1, bow: L.weapon === 'bow', cape };
+  return { root, body, legs, arms, height: 2.05 * e.scale * raceHeight(rb), kind: 'humanoid', phase: hashId(e.id, 3) * 6, swingT: 9, castT: 0, casting: null, dieT: -1, bow: L.weapon === 'bow', cape };
 }
 
 function quadruped(e: Entity): Rig {

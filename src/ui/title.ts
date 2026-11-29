@@ -1,6 +1,6 @@
 /** Title screen: saved heroes and hero creation, over a live view of the war. */
 import { REALM_DEFS, type RealmId } from '../game/geo';
-import { CLASSES, classesOf, classFor, realmName, type ClassId } from '../game/data';
+import { CLASSES, RACES, STAT_NAMES, STATS, classesOf, classFor, defaultRace, racesOf, realmName, type ClassId, type RaceId } from '../game/data';
 import type { CharSave } from '../game/types';
 import { World } from '../game/world';
 import { loadChars, deleteChar } from './save';
@@ -14,6 +14,7 @@ export class Title {
   onPlay: (c: CharSave) => void = () => {};
   private realm: RealmId = 0;
   private cls: ClassId = 'warden';
+  private race: RaceId = 'valmoran';
 
   constructor(parent: HTMLElement) {
     this.el = document.createElement('div');
@@ -49,7 +50,7 @@ export class Title {
       <h2>Your heroes</h2>
       <div class="chars">${chars.map((c) => `<div class="char" data-id="${c.id}">
         <span class="sw" style="background:${REALM_DEFS[c.realm].color}"></span>
-        <div><b>${c.name}</b><br><small>Level ${c.level} ${CLASSES[c.cls].name} of ${REALM_DEFS[c.realm].name}</small></div>
+        <div><b>${c.name}</b><br><small>Level ${c.level} ${RACES[c.race].name} ${CLASSES[c.cls].name} of ${REALM_DEFS[c.realm].name}</small></div>
         <button class="play">Play</button><button class="del" title="Delete">✕</button></div>`).join('')}</div>
       <button class="big ghost" data-new>Create a new hero</button>
       </div><button class="ver" title="Release notes">v${__APP_VERSION__} · release notes</button>`;
@@ -75,6 +76,10 @@ export class Title {
       <h2>Choose your realm</h2>
       <div class="realms">${REALM_DEFS.map((r) => `<button class="realm ${r.id === this.realm ? 'on' : ''}" data-r="${r.id}" style="--c:${r.color};--d:${r.dark}">
         <span class="crest"></span><b>${r.name}</b><small>${r.blurb}</small></button>`).join('')}</div>
+      <h2>Choose your people</h2>
+      <div class="races">${racesOf(this.realm).map((r) => `<button class="race ${r === this.race ? 'on' : ''} ${RACES[r].size}" data-race="${r}" style="--c:${REALM_DEFS[this.realm].color}">
+        <span class="fig"></span><b>${RACES[r].name}</b><small>${RACES[r].size}</small></button>`).join('')}</div>
+      <p class="clsdesc">${RACES[this.race].desc}<br><small class="shifts">${raceShifts(this.race)}</small></p>
       <h2>Choose your calling</h2>
       <div class="classes">${classesOf(this.realm).map((c) => `<button class="cls ${c === this.cls ? 'on' : ''}" data-c="${c}"><b>${CLASSES[c].name}</b><small>${CLASSES[c].role}</small></button>`).join('')}</div>
       <p class="clsdesc">${CLASSES[this.cls].desc}</p>
@@ -86,11 +91,19 @@ export class Title {
       sfx.click();
       this.realm = +b.dataset.r! as RealmId;
       this.cls = classFor(this.realm, CLASSES[this.cls].arch);
+      this.race = defaultRace(this.realm);
       this.create();
     }));
     this.el.querySelectorAll<HTMLButtonElement>('.cls').forEach((b) => b.addEventListener('click', () => {
       sfx.click();
       this.cls = b.dataset.c as ClassId;
+      const keep = input.value;
+      this.create();
+      this.el.querySelector('input')!.value = keep;
+    }));
+    this.el.querySelectorAll<HTMLButtonElement>('.race').forEach((b) => b.addEventListener('click', () => {
+      sfx.click();
+      this.race = b.dataset.race as RaceId;
       const keep = input.value;
       this.create();
       this.el.querySelector('input')!.value = keep;
@@ -101,12 +114,21 @@ export class Title {
       const n = input.value.trim().replace(/[^A-Za-z' -]/g, '').slice(0, 14);
       if (!n) { input.focus(); return; }
       sfx.click();
-      this.onPlay(World.newChar(n[0].toUpperCase() + n.slice(1), this.realm, this.cls));
+      this.onPlay(World.newChar(n[0].toUpperCase() + n.slice(1), this.realm, this.cls, Date.now(), this.race));
     };
     this.el.querySelector('[data-go]')!.addEventListener('click', go);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
     this.wireVersion();
   }
+}
+
+/** "+10 Strength, −8 Dexterity · Suited to Huskarl and Seer" */
+function raceShifts(id: RaceId) {
+  const r = RACES[id];
+  const shifts = STATS.filter((s) => r.stats[s]).map((s) => `${r.stats[s]! > 0 ? '+' : '−'}${Math.abs(r.stats[s]!)} ${STAT_NAMES[s]}`);
+  const suits = r.suits.map((c) => CLASSES[c].name);
+  const list = suits.length > 1 ? `${suits.slice(0, -1).join(', ')} and ${suits[suits.length - 1]}` : suits[0];
+  return `${shifts.length ? shifts.join(', ') : 'No strengths or weaknesses'} · Suited to ${list}`;
 }
 
 /** A modal with the release notes, over whatever is behind it. */
