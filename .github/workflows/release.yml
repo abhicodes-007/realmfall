@@ -37,26 +37,38 @@ jobs:
             exit 0
           fi
 
-          # The release commit: the newest one whose subject starts "Realmfall X.Y.Z: ".
-          # A hash is 40 characters, so the subject starts at column 42.
-          line=$(git log --format='%H %s' HEAD | awk -v p="Realmfall $version: " 'index(substr($0, 42), p) == 1 { print; exit }')
-          release=${line%% *}
-          what=${line#*"Realmfall $version: "}
-          if [ -z "$line" ] || [ -z "$what" ]; then
-            echo "::error::No commit with subject 'Realmfall $version: ...' found"
+          # The release commit: the newest one whose subject starts "Realmfall X.Y.Z: ", or a PR
+          # merge whose body (GitHub puts the PR title there) does. The second covers a PR that
+          # was re-released under a newer version after master moved on, whose commits still carry
+          # the old one: retitling the PR is enough.
+          release= what= merged=
+          for c in $(git log --format=%H HEAD); do
+            s=$(git log -1 --format=%s "$c")
+            case "$s" in "Realmfall $version: "*) release=$c; what=${s#"Realmfall $version: "}; break ;; esac
+            if git rev-parse -q --verify "$c^2" >/dev/null; then
+              b=$(git log -1 --format=%b "$c" | head -n 1)
+              case "$b" in "Realmfall $version: "*) release=$c; what=${b#"Realmfall $version: "}; merged=1; break ;; esac
+            fi
+          done
+          if [ -z "$release" ] || [ -z "$what" ]; then
+            echo "::error::No commit or PR merge titled 'Realmfall $version: ...' found"
             exit 1
           fi
           # Tag what shipped: the last commit of the PR that brought the release commit in, so
           # fixes pushed to that PR after the bump are included. Without a merge, the release commit.
           target=$release
-          for c in $(git rev-list --first-parent --reverse "$release..HEAD"); do
-            if git merge-base --is-ancestor "$release" "$c"; then
-              if git rev-parse -q --verify "$c^2" >/dev/null && git merge-base --is-ancestor "$release" "$c^2"; then
-                target=$(git rev-parse "$c^2")
+          if [ -n "$merged" ]; then
+            target=$(git rev-parse "$release^2")
+          else
+            for c in $(git rev-list --first-parent --reverse "$release..HEAD"); do
+              if git merge-base --is-ancestor "$release" "$c"; then
+                if git rev-parse -q --verify "$c^2" >/dev/null && git merge-base --is-ancestor "$release" "$c^2"; then
+                  target=$(git rev-parse "$c^2")
+                fi
+                break
               fi
-              break
-            fi
-          done
+            done
+          fi
           what="$(echo "${what:0:1}" | tr '[:lower:]' '[:upper:]')${what:1}"
 
           node --experimental-strip-types -e '
