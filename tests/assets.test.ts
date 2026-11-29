@@ -60,11 +60,20 @@ describe('creature models', () => {
     expect(node('Head').children).toContain(json.nodes.indexOf(node('PilgrimHood')));
   });
 
+  it('the hunter has its class gear attached to the rig', () => {
+    const { json } = gltf('hunter.glb');
+    const nodes = json.nodes as { name: string; children?: number[] }[];
+    const index = (name: string) => nodes.findIndex(node => node.name === name);
+    expect(index('WoolCap')).toBeGreaterThanOrEqual(0);
+    expect(nodes[index('Hand_L')].children).toContain(index('Bow'));
+    expect(json.animations.map((clip: { name: string }) => clip.name).sort()).toEqual(heroClips);
+  });
+
   it('every model in src/assets is built by a script in art/ and stays small', () => {
     const built = Object.entries(scripts).map(([path, source]) => source.match(/'src\/assets\/([\w-]+\.glb)'/)?.[1] ?? `${fileOf(path)} builds nothing`);
     expect(Object.keys(models).map(fileOf).sort()).toEqual(built.sort());
     // Only the player's hero uses a humanoid GLB; creatures come in packs.
-    const budgets: Record<string, number> = { 'hero.glb': 1_500_000, 'keep-warden.glb': 800_000, 'mistweaver.glb': 800_000 };
+    const budgets: Record<string, number> = { 'hero.glb': 1_500_000, 'keep-warden.glb': 800_000, 'hunter.glb': 800_000, 'mistweaver.glb': 800_000 };
     for (const file of built) expect(gltf(file).size, file).toBeLessThan(budgets[file] ?? 400_000);
   });
 });
