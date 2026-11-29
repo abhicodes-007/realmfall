@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.38.0',
+    date: '2026-11-29',
+    title: 'Cave spiders and ice crawlers',
+    notes: [
+      'Cave spiders and ice crawlers are no longer built from blocks. They have a broad abdomen marked with warning chevrons, eight glossy eyes and curved fangs, walk on eight jointed legs in a rippling gait, rear up to bite and curl their legs in when they die.',
+    ],
+  },
+  {
     version: '0.37.0',
     date: '2026-11-29',
     title: 'The river rat',

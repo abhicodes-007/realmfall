@@ -104,7 +104,7 @@ Player models use Blender source in `art/` and original costume atlases in `art/
 
 `art/hero.py` exports the shared humanoid model, `src/assets/hero.glb`, with toggleable gear and realm dyes.
 
-`art/wolf.py` makes `timber-wolf.glb`, `art/boar.py` makes `wild-boar.glb` and `art/bear.py` makes `moss-bear.glb` and `art/rat.py` makes `river-rat.glb`. `src/render/creatures.ts` maps a monster's `variant` to its model. Characters and creatures use the procedural rigs in `src/render/models.ts` while their model loads or if it fails to load. Edit the relevant script, then export with Blender 4.3.2 from the repository root:
+Creature models: `art/wolf.py` makes `timber-wolf.glb`, `art/boar.py` `wild-boar.glb`, `art/bear.py` `moss-bear.glb`, `art/rat.py` `river-rat.glb` and `art/spider.py` `cave-spider.glb` (the cave spider and the ice crawler). `src/render/creatures.ts` maps a monster's `variant` to its model. Characters and creatures use the procedural rigs in `src/render/models.ts` while their model loads or if it fails to load. Edit the relevant script, then export with Blender 4.3.2 from the repository root:
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P art/boar.py
