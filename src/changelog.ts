@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.43.0',
+    date: '2026-11-29',
+    title: 'The storm harpy',
+    notes: [
+      'Storm harpies are no longer brown balls. Each is a bird-woman with a pale face, a hooked beak and a swept crest, broad feathered wings, a fanned tail and taloned legs. They hover on slow wingbeats, fling their wings wide and shriek as they cast, and crash down when they die.',
+    ],
+  },
+  {
     version: '0.42.0',
     date: '2026-11-29',
     title: 'The ice wraith',
