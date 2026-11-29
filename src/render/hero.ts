@@ -23,6 +23,7 @@ import { lookOf, type Look, type Rig } from './models';
 import { bowDraw } from './bow';
 import { shade } from './palette';
 import { raceBody, raceHeight, shapeHero } from './race';
+import { fromZero } from './anim';
 
 /** Bones the legs layer animates; every other bone belongs to the upper body. */
 const LOWER = /^(Hips|Thigh_|Shin_|Foot_)/;
@@ -61,6 +62,7 @@ function split(clip: THREE.AnimationClip, lower: boolean) {
 export async function loadHero(model: HeroModel) {
   const { url, height } = MODELS[model];
   const { scene, animations } = await new GLTFLoader().loadAsync(url);
+  fromZero(animations);
   const clip = (name: string) => {
     const c = THREE.AnimationClip.findByName(animations, name);
     if (!c) throw new Error(`Missing hero animation: ${name}`);
