@@ -3,7 +3,7 @@ import { UNDERDEEP } from '../game/dungeon';
 import { World, moneyText, plural, dist, type Interactable } from '../game/world';
 import { ABILITIES, CLASSES, ALL_ROLES, classFor, type Role, STATS, STAT_NAMES, realmRank, RANK_TITLES, REALM_RANKS, xpToNext } from '../game/data';
 import { REALM_DEFS, WORLD_R, SITES, FRONTIER_R, ROADS } from '../game/geo';
-import { SLOTS, SLOT_NAMES, RARITY_HEX, RARITY_NAMES, formatMoney, shopPrice, itemScore, type Item } from '../game/items';
+import { SLOTS, SLOT_NAMES, RARITY_HEX, RARITY_NAMES, BAG_SIZE, formatMoney, shopPrice, itemScore, isUpgrade, canWear, type Item, type Slot } from '../game/items';
 import type { Renderer } from '../render/scene';
 import { ownerColor } from '../render/structures';
 import { iconUrl } from './icons';
@@ -90,12 +90,23 @@ export class Panels {
   }
 
   private tick = 0;
+  private bagKey = '';
   update(dt: number) {
     this.tick += dt;
     if (this.tick < 0.5) return;
     this.tick = 0;
     this.updateVaultDoor();
     for (const id of this.open) if (id === 'char' || id === 'map') this.refresh(id);
+    const ch = this.w.char;
+    if (ch) {
+      // loot lands in the open backpack, and the Bag button glows while an upgrade waits in it
+      const key = `${ch.bag.map((it) => it.uid).join(',')}|${ch.level}|${ch.copper}`;
+      if (key !== this.bagKey) {
+        this.bagKey = key;
+        if (this.open.has('bag')) this.refresh('bag');
+        document.querySelector('[data-b="bag"]')?.classList.toggle('has-up', ch.bag.some((it) => isUpgrade(it, ch.equip[it.slot], ch.level)));
+      }
+    }
     if (this.open.has('abilities') && this.w.char && this.w.char.level !== this.shownLevel) this.refresh('abilities');
     if (this.open.has('realm') && this.w.char && realmLevel(this.w.char.rp).index !== this.shownRealm) this.refresh('realm');
     if (this.dialogWith && this.w.player && dist(this.w.player, 'site' in this.dialogWith ? this.dialogWith.site : this.dialogWith) > 12) this.close('dialog');
@@ -153,53 +164,105 @@ export class Panels {
 
   // ---------- backpack ----------
 
+  /** the backpack item picked out for a closer look */
+  private bagSel: number | null = null;
+
   private bagPanel() {
     const w = this.w, ch = w.char!;
     const el = this.panel('bag', this.shop ? 'Merchant' : 'Backpack', 'right');
+    el.classList.add('bag');
     const body = el.querySelector('.body')!;
-    const items = ch.bag.map((it) => {
-      const better = itemScore(it) > itemScore(ch.equip[it.slot]);
-      return `<div class="item" data-uid="${it.uid}"><span class="iname" style="color:${RARITY_HEX[it.rarity]}">${it.name}</span><small>${SLOT_NAMES[it.slot]} · lvl ${it.level}${better ? ' · <em>upgrade</em>' : ''}</small>
-        <span class="acts"><button data-a="equip">Equip</button>${this.shop ? `<button data-a="sell">Sell ${formatMoney(it.value)}</button>` : '<button data-a="drop">Drop</button>'}</span></div>`;
-    }).join('') || '<p class="muted">Your backpack is empty.</p>';
+    if (!ch.bag.some((it) => it.uid === this.bagSel)) this.bagSel = null;
+    const sel = ch.bag.find((it) => it.uid === this.bagSel);
+    const upgrades = ch.bag.filter((it) => isUpgrade(it, ch.equip[it.slot], ch.level));
+    const worn = SLOTS.map((s) => {
+      const it = ch.equip[s];
+      const hl = sel?.slot === s ? ' cmp' : '';
+      return `<div class="wornslot${hl}" data-worn="${s}">${it ? itemTile(it, '') : '<span class="tile empty"></span>'}<small>${SLOT_NAMES[s]}</small></div>`;
+    }).join('');
+    const tiles = Array.from({ length: BAG_SIZE }, (_, i) => {
+      const it = ch.bag[i];
+      if (!it) return '<span class="tile empty"></span>';
+      const cls = [isUpgrade(it, ch.equip[it.slot], ch.level) ? 'up' : '', canWear(it, ch.level) ? '' : 'locked', it.uid === this.bagSel ? 'sel' : ''].join(' ');
+      return itemTile(it, cls);
+    }).join('');
+    let detail = '<p class="muted hint">Click an item to compare it with what you wear. Double-click to equip it.</p>';
+    if (sel) {
+      const cur = ch.equip[sel.slot];
+      detail = `<div class="cmpcols"><div>${itemTip(sel, ch.level, cur, false)}</div><div class="cur"><span class="meta">Wearing</span><br>${cur ? itemTip(cur, ch.level) : '<span class="meta">Nothing</span>'}</div></div>
+        <div class="row acts">${canWear(sel, ch.level) ? '<button data-a="equip">Equip</button>' : ''}${this.shop ? `<button data-a="sell">Sell for ${formatMoney(sel.value)}</button>` : '<button data-a="drop">Drop</button>'}</div>`;
+    }
+    const pots = `<span title="Healing Draughts">${ch.potions.health} healing</span>${w.player!.maxPower ? ` · <span title="Draughts of Clarity">${ch.potions.power} clarity</span>` : ''}`;
+    const bagHtml = `<div class="worn">${worn}</div>
+      <div class="bagbar"><span>${ch.bag.length}/${BAG_SIZE}</span><span>${formatMoney(ch.copper)}</span><span>${pots}</span><span class="grow"></span>
+        ${upgrades.length ? `<button data-a="wearall" title="Equip the best upgrade for each slot">Wear upgrades</button>` : ''}<button data-a="sort" title="Upgrades first, then by slot">Sort</button></div>
+      <div class="baggrid">${tiles}</div>
+      <div class="bagsel">${detail}</div>`;
     let shopHtml = '';
+    let stock: Item[] = [];
     if (this.shop) {
-      const stock = w.shopStock();
+      stock = w.shopStock();
       shopHtml = `<h4>For sale</h4>
         <div class="item"><span class="iname">Healing Draught</span><small>restores 45% life · you have ${ch.potions.health}</small><span class="acts"><button data-buy="health">Buy ${formatMoney(w.potionPrice('health'))}</button></span></div>
         ${w.player!.maxPower ? `<div class="item"><span class="iname">Draught of Clarity</span><small>restores 45% power · you have ${ch.potions.power}</small><span class="acts"><button data-buy="power">Buy ${formatMoney(w.potionPrice('power'))}</button></span></div>` : ''}
-        ${stock.map((it, i) => `<div class="item stock" data-i="${i}"><span class="iname">${it.name}</span><small>${SLOT_NAMES[it.slot]} · lvl ${it.level}${itemScore(it) > itemScore(ch.equip[it.slot]) ? ' · <em>upgrade</em>' : ''}</small><span class="acts"><button data-stock="${i}">Buy ${formatMoney(shopPrice(it))}</button></span></div>`).join('')}
+        ${stock.map((it, i) => `<div class="item stock" data-i="${i}"><span class="iname">${it.name}</span><small>${SLOT_NAMES[it.slot]} · lvl ${it.level}${isUpgrade(it, ch.equip[it.slot], ch.level) ? ' · <em>upgrade</em>' : ''}</small><span class="acts"><button data-stock="${i}">Buy ${formatMoney(shopPrice(it))}</button></span></div>`).join('')}
         <div class="row"><button data-a="sellall">Sell everything that isn't an upgrade</button></div>
         <h4>Your backpack</h4>`;
-      body.innerHTML = shopHtml + items;
-      body.querySelectorAll<HTMLElement>('.stock').forEach((d) => {
-        const it = stock[+d.dataset.i!];
-        d.addEventListener('mouseenter', () => this.hud.tip(itemTip(it, ch.level, ch.equip[it.slot]), d));
-        d.addEventListener('mouseleave', () => this.hud.tip(null));
-      });
-      body.querySelectorAll<HTMLButtonElement>('[data-stock]').forEach((b) => b.addEventListener('click', () => { if (w.buy(stock[+b.dataset.stock!])) sfx.coin(); this.bagPanel(); }));
-      body.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => b.addEventListener('click', () => { if (w.buy(b.dataset.buy as 'health')) sfx.coin(); this.bagPanel(); }));
-      body.querySelector('[data-a="sellall"]')?.addEventListener('click', () => {
-        for (const it of [...ch.bag]) if (itemScore(it) <= itemScore(ch.equip[it.slot])) w.sell(it.uid);
-        sfx.coin();
-        this.bagPanel();
-      });
-    } else body.innerHTML = `<p class="muted">${ch.bag.length}/30 · ${formatMoney(ch.copper)}</p>` + items;
-    body.querySelectorAll<HTMLElement>('.item[data-uid]').forEach((d) => {
+    }
+    body.innerHTML = shopHtml + bagHtml;
+
+    const redraw = () => {
+      this.hud.tip(null);
+      this.bagPanel();
+      if (this.open.has('char')) this.charPanel();
+    };
+    body.querySelectorAll<HTMLElement>('.stock').forEach((d) => {
+      const it = stock[+d.dataset.i!];
+      d.addEventListener('mouseenter', () => this.hud.tip(itemTip(it, ch.level, ch.equip[it.slot]), d));
+      d.addEventListener('mouseleave', () => this.hud.tip(null));
+    });
+    body.querySelectorAll<HTMLButtonElement>('[data-stock]').forEach((b) => b.addEventListener('click', () => { if (w.buy(stock[+b.dataset.stock!])) sfx.coin(); redraw(); }));
+    body.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => b.addEventListener('click', () => { if (w.buy(b.dataset.buy as 'health')) sfx.coin(); redraw(); }));
+    body.querySelector('[data-a="sellall"]')?.addEventListener('click', () => {
+      for (const it of [...ch.bag]) if (!isUpgrade(it, ch.equip[it.slot], ch.level)) w.sell(it.uid);
+      sfx.coin();
+      redraw();
+    });
+    body.querySelector('[data-a="sort"]')?.addEventListener('click', () => { sfx.click(); w.sortBag(); redraw(); });
+    body.querySelector('[data-a="wearall"]')?.addEventListener('click', () => {
+      sfx.click();
+      for (const s of SLOTS) {
+        const best = ch.bag.filter((it) => it.slot === s && isUpgrade(it, ch.equip[s], ch.level)).sort((a, b) => itemScore(b) - itemScore(a))[0];
+        if (best) w.equip(best.uid);
+      }
+      redraw();
+    });
+    body.querySelectorAll<HTMLElement>('.wornslot').forEach((d) => {
+      const it = ch.equip[d.dataset.worn as Slot];
+      if (!it) return;
+      d.addEventListener('mouseenter', () => this.hud.tip(itemTip(it, ch.level), d));
+      d.addEventListener('mouseleave', () => this.hud.tip(null));
+    });
+    body.querySelectorAll<HTMLElement>('.baggrid .tile[data-uid]').forEach((d) => {
       const uid = +d.dataset.uid!;
       const it = ch.bag.find((x) => x.uid === uid)!;
       d.addEventListener('mouseenter', () => this.hud.tip(itemTip(it, ch.level, ch.equip[it.slot]), d));
       d.addEventListener('mouseleave', () => this.hud.tip(null));
-      d.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => {
-        const a = b.dataset.a;
-        if (a === 'equip') w.equip(uid);
-        if (a === 'sell') { w.sell(uid); sfx.coin(); }
-        if (a === 'drop') w.destroy(uid);
-        this.hud.tip(null);
-        this.bagPanel();
-        if (this.open.has('char')) this.charPanel();
-      }));
+      d.addEventListener('click', () => { sfx.click(); this.bagSel = uid; redraw(); });
+      d.addEventListener('dblclick', () => { this.bagSel = null; w.equip(uid); redraw(); });
     });
+    body.querySelectorAll<HTMLButtonElement>('.bagsel button').forEach((b) => b.addEventListener('click', () => {
+      if (!sel) return;
+      const a = b.dataset.a;
+      if (a === 'equip') w.equip(sel.uid);
+      if (a === 'sell') { w.sell(sel.uid); sfx.coin(); }
+      if (a === 'drop') {
+        if (sel.rarity >= 2 && !confirm(`Drop the ${sel.name} for good?`)) return;
+        w.destroy(sel.uid);
+      }
+      this.bagSel = null;
+      redraw();
+    }));
   }
 
   openShop() {
@@ -650,13 +713,22 @@ function crossedSwords(g: CanvasRenderingContext2D, x: number, y: number) {
   g.restore();
 }
 
-export function itemTip(it: Item, level: number, compare?: Item) {
+/** The icon for an item: its weapon or the piece of armour, on its rarity's colour. */
+export function itemIcon(it: Item) {
+  return iconUrl(`item_${it.slot === 'weapon' ? it.weapon : it.slot}`, `r${it.rarity}`);
+}
+
+function itemTile(it: Item, cls: string) {
+  return `<button class="tile r${it.rarity} ${cls}" data-uid="${it.uid}" style="--rc:${RARITY_HEX[it.rarity]}" aria-label="${it.name}"><img src="${itemIcon(it)}" alt=""><span class="lv">${it.level}</span></button>`;
+}
+
+export function itemTip(it: Item, level: number, compare?: Item, nameCompare = true) {
   const lines: string[] = [`<b style="color:${RARITY_HEX[it.rarity]}">${it.name}</b>`, `<span class="meta">${RARITY_NAMES[it.rarity]} ${SLOT_NAMES[it.slot].toLowerCase()} · level ${it.level} · quality ${Math.round(it.quality * 100)}%</span>`];
   if (it.dps) lines.push(`${it.dps.toFixed(1)} DPS, ${it.speed?.toFixed(1)}s speed${compare?.dps ? ` <span class="${it.dps >= compare.dps ? 'up' : 'down'}">(${it.dps >= compare.dps ? '+' : ''}${(it.dps - compare.dps).toFixed(1)})</span>` : ''}`);
   if (it.af) lines.push(`${it.af.toFixed(0)} armour factor${compare?.af ? ` <span class="${it.af >= compare.af ? 'up' : 'down'}">(${it.af >= compare.af ? '+' : ''}${(it.af - compare.af).toFixed(0)})</span>` : ''}`);
   for (const [k, v] of Object.entries(it.bonuses)) lines.push(`<span class="up">+${v} ${k === 'hp' ? 'hit points' : STAT_NAMES[k as keyof typeof STAT_NAMES]}</span>`);
   if (it.level > level + 2) lines.push(`<span class="down">Requires level ${it.level - 2}</span>`);
-  if (compare && compare !== it) lines.push(`<span class="meta">Equipped: ${compare.name}</span>`);
+  if (nameCompare && compare && compare !== it) lines.push(`<span class="meta">Equipped: ${compare.name}</span>`);
   lines.push(`<span class="meta">Sells for ${formatMoney(it.value)}</span>`);
   return lines.join('<br>');
 }

@@ -7,6 +7,18 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.30.0',
+    date: '2026-11-29',
+    title: 'A better backpack',
+    notes: [
+      'The backpack is now a grid of 30 slots with an icon for every weapon and piece of armour, edged in its rarity’s colour and marked with its level.',
+      'What you wear sits along the top. Click an item to see it side by side with what you wear in that slot, and double-click to put it on.',
+      'Upgrades carry a green arrow, and the Bag button glows while one is waiting. Wear upgrades puts on the best of them in one go.',
+      'Sort puts upgrades first, then everything else by slot, best first. Gear you are too low a level for is greyed out.',
+      'The backpack updates as you pick up loot, and dropping a Superior or Artifact item asks first.',
+    ],
+  },
+  {
     version: '0.29.0',
     date: '2026-11-29',
     title: 'See your hero before you begin',
