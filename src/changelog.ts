@@ -7,6 +7,16 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.12.0',
+    date: '2026-11-28',
+    title: 'Sounds of the realms',
+    notes: [
+      'Quiet background sound now follows your travels: warm tones in town, rustling meadows and forests, cold wind in Hroth and a low drone on the frontier.',
+      'Each dungeon has its own atmosphere, from the deep hum of Barrowdeep to the icy tones of Hrimgard Deep and the rumble of the Cinder Vault. Sounds fade gently as you move between places.',
+      'Menu → Mute sound silences both ambience and effects. Background sound goes quiet when you switch tabs or return to the title screen.',
+    ],
+  },
+  {
     version: '0.11.0',
     date: '2026-11-28',
     title: 'Grass, wildflowers and wind',

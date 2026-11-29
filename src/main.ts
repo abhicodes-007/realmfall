@@ -12,7 +12,8 @@ import { Hud } from './ui/hud';
 import { Panels } from './ui/panels';
 import { Title } from './ui/title';
 import { saveChar, loadSettings, saveSettings } from './ui/save';
-import { setMuted, sfx } from './ui/audio';
+import { setMuted, setAmbience, setAudioHidden, unlockAudio, sfx } from './ui/audio';
+import { ambienceAt } from './ui/ambience';
 
 const params = new URLSearchParams(location.search);
 const seed = +(params.get('seed') ?? 7);
@@ -31,6 +32,11 @@ function boot() {
   const settings = loadSettings();
   panels.settings = settings;
   setMuted(settings.muted);
+  window.addEventListener('pointerdown', unlockAudio);
+  window.addEventListener('keydown', unlockAudio);
+  const audioVisibility = () => setAudioHidden(document.hidden);
+  document.addEventListener('visibilitychange', audioVisibility);
+  audioVisibility();
   const applyShadows = () => {
     renderer.renderer.shadowMap.enabled = settings.shadows;
     renderer.scene.traverse((o) => {
@@ -184,6 +190,7 @@ function boot() {
     world.player = null;
     world.char = null;
     playing = false;
+    setAmbience(null);
     hud.root.style.display = 'none';
     for (const id of [...panels.open]) panels.close(id);
     title.show();
@@ -221,7 +228,9 @@ function boot() {
       controls.place(renderer.camera, focus.x, focus.y, focus.z);
       renderer.focus.set(p.x, p.y, p.z);
       renderer.hidePlayer = controls.distance < 3;
-      const z = world.geo.zoneAt(p.x, p.z).name;
+      const zone = world.geo.zoneAt(p.x, p.z);
+      setAmbience(ambienceAt(zone, p.x, p.z));
+      const z = zone.name;
       if (z !== zoneName) {
         if (zoneName) hud.banner(z);
         zoneName = z;
