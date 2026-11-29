@@ -134,8 +134,10 @@ export function headFeatures(b: RaceBody, f: HeadFrame, skin: string, mat: MatFn
   if (b.brow && !hooded && !b.tusks) {
     const geo = new THREE.SphereGeometry(1, 10, 6).scale(d * 0.08, h * 0.044, f.side * 0.40);
     for (const side of [-1, 1]) {
-      out.push(part(geo, mat(shadeHex(skin, 0.79)), f.front - d * 0.075, f.bottom + h * 0.64,
-        side * f.side * 0.34, side * 0.18));
+      const brow = part(geo, mat(shadeHex(skin, 0.79)), f.front - d * 0.075, f.bottom + h * 0.64,
+        side * f.side * 0.34, side * 0.18);
+      brow.name = 'Brow';
+      out.push(brow);
     }
   }
   return out;

@@ -65,6 +65,12 @@ function hashId(id: number, salt: number) {
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 }
 
+function nameKey(name: string) {
+  let h = 0;
+  for (const ch of name) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return h >>> 0;
+}
+
 export interface Look {
   body: string;
   trim: string;
@@ -81,8 +87,10 @@ export interface Look {
 export function lookOf(e: Entity): Look {
   const rb = raceBody(e);
   const skins = rb.skin ?? C.skin, hairs = rb.hair ?? C.hair;
-  const skin = skins[Math.floor(hashId(e.id, 1) * skins.length)];
-  const hair = hairs[Math.floor(hashId(e.id, 2) * hairs.length)];
+  // A hero's face follows the name, so it is the same every time you play and matches the creation preview.
+  const key = e.kind === 'player' ? nameKey(e.name) : e.id;
+  const skin = skins[Math.floor(hashId(key, 1) * skins.length)];
+  const hair = hairs[Math.floor(hashId(key, 2) * hairs.length)];
   if (e.mob) {
     const l = e.mob.look!;
     return {

@@ -33,6 +33,16 @@ em { color: #7dff9a; font-style: normal; }
 .logo p { font-family: Cinzel, Georgia, serif; color: var(--ink); font-size: 18px; letter-spacing: 0.2em; text-shadow: 0 2px 8px #000; margin: 4px 0 0; }
 .card-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; width: min(520px, 100%); box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
 .card-panel.wide { width: min(940px, 100%); }
+.card-panel.creator { width: min(1180px, 100%); display: grid; grid-template-columns: 260px 1fr; gap: 22px; align-items: start; }
+.preview { position: sticky; top: 0; height: 440px; border-radius: 8px; border: 1px solid var(--line); background: radial-gradient(ellipse at 50% 80%, color-mix(in srgb, var(--c) 28%, transparent), transparent 70%), linear-gradient(#1c1810, #0d0b07); overflow: hidden; }
+.preview-view { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.preview-view:active { cursor: grabbing; }
+.preview-cap { position: absolute; top: 10px; left: 0; right: 0; text-align: center; font-family: Cinzel, Georgia, serif; font-size: 17px; color: var(--gold2); text-shadow: 0 2px 6px #000; pointer-events: none; }
+.preview-hint { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; color: var(--ink); opacity: 0.55; pointer-events: none; }
+@media (max-width: 760px) {
+  .card-panel.creator { grid-template-columns: 1fr; }
+  .preview { position: relative; height: 300px; }
+}
 .card-panel h2 { font-size: 17px; color: var(--gold2); margin: 6px 0 10px; }
 .realms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .realm { text-align: left; padding: 12px; display: flex; flex-direction: column; gap: 6px; border-color: color-mix(in srgb, var(--c) 50%, transparent); background: linear-gradient(color-mix(in srgb, var(--d) 70%, #000), #15110b); }
@@ -49,7 +59,7 @@ em { color: #7dff9a; font-style: normal; }
 .races { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .race { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: end; padding: 8px 10px; text-align: left; }
 .race b { font-family: Cinzel, Georgia, serif; font-size: 16px; }
-.race small { text-transform: capitalize; opacity: 0.8; grid-column: 2; }
+.race small { font-style: italic; opacity: 0.8; grid-column: 2; }
 .race .fig { grid-row: 1 / 3; justify-self: center; width: 14px; height: 30px; border-radius: 7px 7px 3px 3px; background: color-mix(in srgb, var(--c) 70%, #ddd); }
 .race.small .fig { width: 12px; height: 20px; border-radius: 7px 7px 3px 3px; }
 .race.large .fig { width: 22px; height: 40px; border-radius: 10px 10px 4px 4px; }
