@@ -7,6 +7,18 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.44.0',
+    date: '2026-11-29',
+    title: 'The sound of battle',
+    notes: [
+      'Every blow now tells you how it went by ear. A hit lands with a heavy thud, a crit cracks harder, a miss whooshes through empty air, an evade ends in a quick swish as the target slips aside, a parry rings out steel on steel, and a block lands with a deep wooden thunk on the shield. Daggers, swords and maces each sound different, and so do claws and fangs.',
+      'Spells build while you cast, with a roar for fire, an icy shimmer for cold, a buzzing crackle for lightning and runes, a rising choir for holy and light, a dark drone for void, and rustling for nature. Each then goes off with its own blast and lands with its own impact. Area spells such as Starfall and Hailstorm boom across the field. A cast that is interrupted fizzles out.',
+      'Heals sound like heals: a warm chord that blooms with rising chimes, bigger for Greater Mend, and a sweeping harp for Sanctuary. Heal-over-time spells chime softly with each tick, and you hear it when someone else heals you.',
+      'Bows creak as you draw, twang when you loose, and the arrow thwacks home or whistles past. Instant abilities, buffs, wards, war cries and stealth make sounds too, where before many were silent, and so does a kill, a breached keep gate and your own death.',
+      'Nearby fights you are not in can be heard more quietly, from the left or right depending on where they are.',
+    ],
+  },
+  {
     version: '0.43.0',
     date: '2026-11-29',
     title: 'The storm harpy',
