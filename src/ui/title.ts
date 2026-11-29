@@ -16,6 +16,11 @@ export class Title {
   private realm: RealmId = 0;
   private cls: ClassId = 'warden';
   private race: RaceId = 'valmoran';
+  /**
+   * The last name offered by the realm or the dice. The field still holds a suggestion while it
+   * matches this; anything else, including a cleared field, is the player's and survives a realm change.
+   */
+  private suggestion = '';
   /** made on first use, then kept so a model only loads once */
   preview: HeroPreview | null = null;
 
@@ -73,10 +78,11 @@ export class Title {
     this.wireVersion();
   }
 
-  private create() {
+  /** Rebuilds the creator. Pass the field's text to keep it; omit it to offer a name for this realm. */
+  private create(keep?: string) {
     const chars = loadChars();
     const rng = () => Math.random();
-    const name = realmName(this.realm, rng);
+    const name = keep !== undefined ? keep : (this.suggestion = realmName(this.realm, rng));
     this.el.innerHTML = `${this.head()}<div class="card-panel wide creator">
       <div class="preview" style="--c:${REALM_DEFS[this.realm].color}"><span class="preview-cap"></span><small class="preview-hint">Drag to turn</small></div>
       <div class="choices">
@@ -90,53 +96,58 @@ export class Title {
       <h2>Choose your calling</h2>
       <div class="classes">${classesOf(this.realm).map((c) => `<button class="cls ${c === this.cls ? 'on' : ''}" data-c="${c}"><b>${CLASSES[c].name}</b><small>${CLASSES[c].role}</small></button>`).join('')}</div>
       <p class="clsdesc">${CLASSES[this.cls].desc}</p>
-      <div class="namerow"><input maxlength="14" value="${name}" aria-label="Name"><button class="dice" title="Another name">⟳</button></div>
+      <div class="namerow"><input maxlength="14" aria-label="Name" autocomplete="off" spellcheck="false"><button class="dice" title="Another name">⟳</button></div>
       <div class="row">${chars.length ? '<button class="big ghost" data-back>Back</button>' : ''}<button class="big" data-go>Enter ${REALM_DEFS[this.realm].name}</button></div>
       </div></div><button class="ver" title="Release notes">v${__APP_VERSION__} · release notes</button>`;
     const input = this.el.querySelector('input')!;
+    input.value = name;
     this.preview ??= new HeroPreview();
     this.el.querySelector('.preview')!.prepend(this.preview.canvas);
     const look = () => {
-      this.preview!.show({ realm: this.realm, cls: this.cls, race: this.race, name: input.value.trim() || 'Hero' });
+      this.preview!.show({ realm: this.realm, cls: this.cls, race: this.race, name: heroName(input.value) || 'Hero' });
       this.el.querySelector('.preview-cap')!.textContent = `${RACES[this.race].name} ${CLASSES[this.cls].name}`;
     };
     look();
     input.addEventListener('input', look);
     this.el.querySelectorAll<HTMLButtonElement>('.realm').forEach((b) => b.addEventListener('click', () => {
       sfx.click();
+      const kept = input.value !== this.suggestion ? input.value : undefined;
       this.realm = +b.dataset.r! as RealmId;
       this.cls = classFor(this.realm, CLASSES[this.cls].arch);
       this.race = defaultRace(this.realm);
-      this.create();
+      this.create(kept);
     }));
     this.el.querySelectorAll<HTMLButtonElement>('.cls').forEach((b) => b.addEventListener('click', () => {
       sfx.click();
       this.cls = b.dataset.c as ClassId;
-      const keep = input.value;
-      this.create();
-      this.el.querySelector('input')!.value = keep;
-      this.el.querySelector('input')!.dispatchEvent(new Event('input'));
+      this.create(input.value);
     }));
     this.el.querySelectorAll<HTMLButtonElement>('.race').forEach((b) => b.addEventListener('click', () => {
       sfx.click();
       this.race = b.dataset.race as RaceId;
-      const keep = input.value;
-      this.create();
-      this.el.querySelector('input')!.value = keep;
-      this.el.querySelector('input')!.dispatchEvent(new Event('input'));
+      this.create(input.value);
     }));
-    this.el.querySelector('.dice')!.addEventListener('click', () => { input.value = realmName(this.realm, rng); look(); });
+    this.el.querySelector('.dice')!.addEventListener('click', () => {
+      input.value = this.suggestion = realmName(this.realm, rng);
+      look();
+    });
     this.el.querySelector('[data-back]')?.addEventListener('click', () => this.show());
     const go = () => {
-      const n = input.value.trim().replace(/[^A-Za-z' -]/g, '').slice(0, 14);
+      const n = heroName(input.value);
       if (!n) { input.focus(); return; }
       sfx.click();
-      this.onPlay(World.newChar(n[0].toUpperCase() + n.slice(1), this.realm, this.cls, Date.now(), this.race));
+      this.onPlay(World.newChar(n, this.realm, this.cls, Date.now(), this.race));
     };
     this.el.querySelector('[data-go]')!.addEventListener('click', go);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
     this.wireVersion();
   }
+}
+
+/** The name that would be saved. Empty when the field has nothing the game can keep. */
+function heroName(raw: string): string {
+  const n = raw.trim().replace(/[^A-Za-z' -]/g, '').slice(0, 14);
+  return n ? n[0].toUpperCase() + n.slice(1) : '';
 }
 
 /** "+10 Strength, −8 Dexterity · Suited to Huskarl and Seer" */
