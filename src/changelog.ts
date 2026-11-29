@@ -7,6 +7,12 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.26.0',
+    date: '2026-11-29',
+    title: 'Hroth’s Seer',
+    notes: ['The Seer wears a madder apron dress and a storm-grey mantle. A bronze-capped antler mace and a shield painted in concentric bands accompany her augury.'],
+  },
+  {
     version: '0.25.0',
     date: '2026-11-29',
     title: 'Hroth’s Nightwolf',
