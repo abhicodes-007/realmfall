@@ -7,6 +7,12 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.22.0',
+    date: '2026-11-29',
+    title: 'Eldwyn’s Thornguard',
+    notes: ['The Thornguard wears a green split tabard and overlapping bronze scales. A leaf-shaped blade and a shield painted with briars complete her armour.'],
+  },
+  {
     version: '0.21.0',
     date: '2026-11-29',
     title: 'Valmora’s Cutthroat',
