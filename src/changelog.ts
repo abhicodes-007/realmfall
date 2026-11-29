@@ -7,11 +7,82 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.39.1',
+    version: '0.47.1',
     date: '2026-11-29',
     title: 'Whole hit points',
     notes: [
       'Heals that top you up to full no longer report long fractions such as "heals you for 6.396000000000015 hit points". They show whole hit points, in the log and in the green numbers over your head.',
+    ],
+  },
+  {
+    version: '0.47.0',
+    date: '2026-11-29',
+    title: 'Dungeons by torchlight',
+    notes: [
+      'Every dungeon has been rebuilt to look the part. Rooms and corridors are now cut into dark rock that fades into blackness, so from above you see the lit halls and passages and nothing else.',
+      'Floors and walls have real surfaces: worn flagstones and stone blocks in Barrowdeep, earth, roots and moss in Rotheart Hollow, cracked blue ice in Hrimgard Deep, and dark basalt with glowing seams in the Cinder Vault. Corners and the foot of each wall fall into shadow.',
+      'Light now comes from the dungeon itself. Flickering torches on carved pillars, glowing mushrooms, ice crystals, braziers and lava pools light the stone around them, and your party carries a little light of its own.',
+      'Each dungeon is dressed for its story: sarcophagi, bones, candles, banners and a red runner in the barrow; roots, vines and fallen logs in the hollow; icicles, crystals and snow drifts in the ice caves; anvils, chains and lava in the forge. Doorways have frames, and the way out is a glowing arch at the top of a short stair.',
+      'Dust, spores, snow or embers drift in the air, and the doors in the world have a proper stone arch with braziers either side.',
+    ],
+  },
+  {
+    version: '0.46.0',
+    date: '2026-11-29',
+    title: 'Skeletons, barrow wights and ghouls',
+    notes: [
+      'Skeletons, barrow wights and ghouls are no longer stacks of blocks. Skeletons are bare bones, ribs, skull and all, in hip rags with a notched sword and glowing eyes; barrow wights wear a nasal helm, a breastplate, pauldrons and a tattered cloak over their bones; ghouls are gaunt and hunched, with long clawed arms and pointed ears.',
+      'The undead shamble when they walk, cut overhead with their swords, and collapse in a heap when they fall.',
+    ],
+  },
+  {
+    version: '0.45.0',
+    date: '2026-11-29',
+    title: 'Trolls, ogres and frost giants',
+    notes: [
+      'Frost trolls, hill ogres and frost giants are no longer stacks of blocks. Each has a sculpted body of its own: the troll hunched and long-armed with tusks, pointed ears and a shaggy mane; the ogre pot-bellied with a small head and a spiked club; the giant tall and broad with a great beard and a fur mantle.',
+      'They breathe and look about, lumber when they walk, roar as they bring a fist or club down overhead, and topple onto their backs when they die.',
+    ],
+  },
+  {
+    version: '0.44.0',
+    date: '2026-11-29',
+    title: 'Treants and spriggans',
+    notes: [
+      'Thornback treants and spriggans, The Rotheart and Mother Thistle among them, are no longer stacks of blocks. They are walking trees: a gnarled bark trunk on two root legs, branch arms with twig fingers and leaves, a leafy crown, thorns down the back and two glowing eyes in a knotted face. They lumber and sway, raise both arms and slam them down, and topple like felled trees.',
+    ],
+  },
+  {
+    version: '0.43.0',
+    date: '2026-11-29',
+    title: 'The storm harpy',
+    notes: [
+      'Storm harpies are no longer brown balls. Each is a bird-woman with a pale face, a hooked beak and a swept crest, broad feathered wings, a fanned tail and taloned legs. They hover on slow wingbeats, fling their wings wide and shriek as they cast, and crash down when they die.',
+    ],
+  },
+  {
+    version: '0.42.0',
+    date: '2026-11-29',
+    title: 'The ice wraith',
+    notes: [
+      'Ice wraiths, and the Pale Seer with them, are no longer glowing balls. Each is a hooded spectre in a pale, half see-through robe that trails off into ragged mist, with cold eyes burning in the dark of its hood and long claws in its sleeves. They drift and sway, rake forward with both claws, and fold to the ground when they die.',
+    ],
+  },
+  {
+    version: '0.41.0',
+    date: '2026-11-29',
+    title: 'The bog sprite',
+    notes: [
+      'Bog sprites are no longer glowing balls. Each is a small glowing fae with big dark eyes, long pointed ears and a leafy crest, hovering on four see-through dragonfly wings. They lean into flight, throw their spells from an outstretched hand, and drop to the ground when they die.',
+    ],
+  },
+  {
+    version: '0.40.0',
+    date: '2026-11-29',
+    title: 'The will-o’-wisp',
+    notes: [
+      'Will-o’-wisps are no longer glowing balls. Each is a teardrop of cold, see-through flame around a bright core, trailing three wisps of light, with motes circling it. They bob and flicker, lean into their drift, flare forward to strike and gutter out when they die.',
+      'Monsters can now glow in their own colours.',
     ],
   },
   {

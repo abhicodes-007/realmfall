@@ -1,130 +1,981 @@
-/** Dungeon interiors and their doors in the world, drawn from the rooms in game/dungeon.ts. */
+/**
+ * Dungeon interiors and their doors in the world, drawn from the rooms in game/dungeon.ts.
+ *
+ * Each dungeon is cut into a mass of dark rock: the rooms are rasterised onto a one-metre grid
+ * (every room edge lies on whole metres), walls rise wherever floor meets rock, and the rock's
+ * top fades into the dark around the plan. Floors and walls carry tileable textures from
+ * dungeonTex.ts, with shading baked into vertex colours where walls meet floor. Torches,
+ * crystals, mushrooms and braziers are the light: a small pool of point lights follows the
+ * sources nearest the hero.
+ */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { DUNGEONS, DUNGEON_FLOOR, WALL_H, startOf, type DungeonDef, type Rect, type Theme } from '../game/dungeon';
+import { DUNGEONS, DUNGEON_FLOOR, WALL_H, startOf, type DungeonDef, type Theme } from '../game/dungeon';
 import type { World } from '../game/world';
 import { Rng } from '../game/rng';
 import { mat } from './palette';
+import { dungeonTex, TILE, type DungeonTex } from './dungeonTex';
 
-export const THEMES: Record<Theme, { floor: string; wall: string; trim: string; glow: string; ambient: string; fog: string; door: string; mound: string }> = {
-  cinder: { floor: '#59464b', wall: '#695660', trim: '#392f3b', glow: '#ff823e', ambient: '#ffdfc9', fog: '#24121b', door: '#766576', mound: '#51444a' },
-  crypt: { floor: '#7a7468', wall: '#9a9384', trim: '#5a544a', glow: '#ffb25a', ambient: '#ffe2bc', fog: '#14100c', door: '#a39f95', mound: '#5f7a3a' },
-  grove: { floor: '#5e5a38', wall: '#6e5638', trim: '#4e7a32', glow: '#a8f070', ambient: '#d8f0c0', fog: '#0a140a', door: '#6b5030', mound: '#3f6a2a' },
-  ice: { floor: '#b8d0dc', wall: '#e0f0f8', trim: '#8ab0c8', glow: '#8fd6ff', ambient: '#e0f0ff', fog: '#0e1822', door: '#c8d8e0', mound: '#e8eef2' },
-};
-
-const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-
-/** The stretches of a rectangle's edges that face no other room: those get walls. */
-function walls(d: DungeonDef, r: Rect): THREE.BufferGeometry[] {
-  const out: THREE.BufferGeometry[] = [];
-  const edges = [
-    { along: 'x' as const, at: r.z0, out: -1, a: r.x0, b: r.x1 },
-    { along: 'x' as const, at: r.z1, out: 1, a: r.x0, b: r.x1 },
-    { along: 'z' as const, at: r.x0, out: -1, a: r.z0, b: r.z1 },
-    { along: 'z' as const, at: r.x1, out: 1, a: r.z0, b: r.z1 },
-  ];
-  for (const e of edges) {
-    let spans: [number, number][] = [[e.a, e.b]];
-    const probe = e.at + e.out * 0.3;
-    for (const s of d.rects) {
-      if (s === r) continue;
-      const hit = e.along === 'x' ? s.z0 < probe && probe < s.z1 : s.x0 < probe && probe < s.x1;
-      if (!hit) continue;
-      const lo = e.along === 'x' ? s.x0 : s.z0, hi = e.along === 'x' ? s.x1 : s.z1;
-      spans = spans.flatMap(([a, b]) => {
-        const res: [number, number][] = [];
-        if (lo > a) res.push([a, Math.min(b, lo)]);
-        if (hi < b) res.push([Math.max(a, hi), b]);
-        return res.filter(([x, y]) => y - x > 0.05);
-      });
-    }
-    for (const [a, b] of spans) {
-      const len = b - a, mid = (a + b) / 2, c = e.at + e.out * 0.5;
-      const y = DUNGEON_FLOOR + WALL_H / 2;
-      out.push(e.along === 'x' ? box(len + 1, WALL_H, 1, mid, y, c) : box(1, WALL_H, len + 1, c, y, mid));
-    }
-  }
-  return out;
+interface Look {
+  /** torch light */ light: string;
+  /** hemisphere sky and ground, and how bright */ ambient: string; ground: string; hemi: number;
+  fog: string;
+  /** the rock the rooms are cut into, seen from above */ rock: string;
+  /** pillars, frames, props */ stone: string; stone2: string;
+  /** flames, crystals, caps: the colour of things that glow */ glow: string;
+  /** crystals and ice, lit from within */ accent: string; accentGlow: string;
+  floorRough: number; wallRough: number;
+  motes: { color: string; vel: [number, number, number]; size: number; sway: number; opacity: number; count: number };
+  /** the door in the world */ door: string; mound: string;
 }
 
-export function buildDungeons(w: World): THREE.Group {
+export const THEMES: Record<Theme, Look> = {
+  crypt: {
+    light: '#ff9a48', ambient: '#9a8670', ground: '#2a2016', hemi: 2.3, fog: '#050403',
+    rock: '#5c554c', stone: '#8d8474', stone2: '#6a6256', glow: '#ffc46a', accent: '#c9a45a', accentGlow: '#000000',
+    floorRough: 0.88, wallRough: 0.92,
+    motes: { color: '#ffd9a8', vel: [0.15, 0.04, 0.1], size: 0.09, sway: 0.6, opacity: 0.35, count: 260 },
+    door: '#a39f95', mound: '#5f7a3a',
+  },
+  cinder: {
+    light: '#ff6a2a', ambient: '#9a5a4e', ground: '#2a140e', hemi: 3.0, fog: '#060303',
+    rock: '#4a3e40', stone: '#5a4c50', stone2: '#2f2729', glow: '#ff9a3a', accent: '#ff6a1a', accentGlow: '#ff4a10',
+    floorRough: 0.8, wallRough: 0.9,
+    motes: { color: '#ff8a3a', vel: [0.1, 0.9, 0.05], size: 0.1, sway: 0.9, opacity: 0.9, count: 320 },
+    door: '#766576', mound: '#51444a',
+  },
+  grove: {
+    light: '#7dffc8', ambient: '#7a9a72', ground: '#1c2414', hemi: 3.0, fog: '#030503',
+    rock: '#3e3a2a', stone: '#6a5236', stone2: '#4a3a24', glow: '#8affd8', accent: '#4f7a2e', accentGlow: '#000000',
+    floorRough: 0.95, wallRough: 0.95,
+    motes: { color: '#b4ff9a', vel: [0.1, 0.12, -0.08], size: 0.1, sway: 1.2, opacity: 0.85, count: 240 },
+    door: '#6b5030', mound: '#3f6a2a',
+  },
+  ice: {
+    light: '#82c8ff', ambient: '#86a6c4', ground: '#18222e', hemi: 1.9, fog: '#030509',
+    rock: '#8aa4b8', stone: '#a8c6da', stone2: '#6f93ad', glow: '#a8e4ff', accent: '#a9d8f5', accentGlow: '#1d5a8c',
+    floorRough: 0.32, wallRough: 0.4,
+    motes: { color: '#e8f6ff', vel: [0.25, -0.7, 0.15], size: 0.08, sway: 0.8, opacity: 0.8, count: 420 },
+    door: '#c8d8e0', mound: '#e8eef2',
+  },
+};
+
+// --- geometry helpers ---------------------------------------------------------------------
+
+const tmpColor = new THREE.Color();
+/** A primitive, unindexed, with a flat vertex colour (so everything merges into one mesh). */
+function paint(g: THREE.BufferGeometry, color: string, shade = 1): THREE.BufferGeometry {
+  const out = g.index ? g.toNonIndexed() : g;
+  if (out !== g) g.dispose();
+  tmpColor.set(color).multiplyScalar(shade);
+  const n = out.attributes.position.count;
+  const c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { c[i * 3] = tmpColor.r; c[i * 3 + 1] = tmpColor.g; c[i * 3 + 2] = tmpColor.b; }
+  out.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  if (!out.attributes.uv) out.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  return out;
+}
+const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
+/** Place a geometry: turn it about y, then move it. */
+const put = (g: THREE.BufferGeometry, x: number, y: number, z: number, ry = 0) => (ry && g.rotateY(ry), g.translate(x, y, z));
+
+/** Quads with explicit normals, world-space UVs and vertex colours. */
+class Mesher {
+  pos: number[] = []; nrm: number[] = []; uv: number[] = []; col: number[] = [];
+  /** corners in order around the quad; uvs and shades per corner */
+  quad(p: number[][], n: number[], uv: number[][], shade: number[], tint = [1, 1, 1]) {
+    const a = p[0], b = p[1], c = p[2];
+    const cx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
+    const cy = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+    const cz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const order = cx * n[0] + cy * n[1] + cz * n[2] >= 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+    const { pos, nrm, col } = this;
+    for (const i of order) {
+      const q = p[i];
+      pos.push(q[0], q[1], q[2]);
+      nrm.push(n[0], n[1], n[2]);
+      this.uv.push(uv[i][0], uv[i][1]);
+      col.push(shade[i] * tint[0], shade[i] * tint[1], shade[i] * tint[2]);
+    }
+  }
+  build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Two-pass chamfer distance (in cells) from every cell to the nearest seed cell. */
+function chamfer(seed: (i: number) => boolean, W: number, H: number) {
+  const d = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) d[i] = seed(i) ? 0 : 1e9;
+  const D = Math.SQRT2;
+  for (let k = 0; k < H; k++)
+    for (let i = 0; i < W; i++) {
+      const j = k * W + i;
+      let v = d[j];
+      if (i > 0) v = Math.min(v, d[j - 1] + 1);
+      if (k > 0) {
+        v = Math.min(v, d[j - W] + 1);
+        if (i > 0) v = Math.min(v, d[j - W - 1] + D);
+        if (i < W - 1) v = Math.min(v, d[j - W + 1] + D);
+      }
+      d[j] = v;
+    }
+  for (let k = H - 1; k >= 0; k--)
+    for (let i = W - 1; i >= 0; i--) {
+      const j = k * W + i;
+      let v = d[j];
+      if (i < W - 1) v = Math.min(v, d[j + 1] + 1);
+      if (k < H - 1) {
+        v = Math.min(v, d[j + W] + 1);
+        if (i < W - 1) v = Math.min(v, d[j + W + 1] + D);
+        if (i > 0) v = Math.min(v, d[j + W - 1] + D);
+      }
+      d[j] = v;
+    }
+  return d;
+}
+
+/** The plan on a one-metre grid. */
+class Grid {
+  minX: number; minZ: number; W: number; H: number;
+  floor: Uint8Array;
+  /** for rock cells, distance to the nearest floor; for floor cells, to the nearest rock */
+  toFloor: Float32Array; toRock: Float32Array;
+  constructor(d: DungeonDef, pad: number) {
+    this.minX = Math.floor(Math.min(...d.rects.map((r) => r.x0))) - pad;
+    this.minZ = Math.floor(Math.min(...d.rects.map((r) => r.z0))) - pad;
+    this.W = Math.ceil(Math.max(...d.rects.map((r) => r.x1))) + pad - this.minX;
+    this.H = Math.ceil(Math.max(...d.rects.map((r) => r.z1))) + pad - this.minZ;
+    this.floor = new Uint8Array(this.W * this.H);
+    // a cell is floor when its centre lies inside a room
+    for (const r of d.rects)
+      for (let k = Math.round(r.z0 - this.minZ); k < Math.round(r.z1 - this.minZ); k++)
+        for (let i = Math.round(r.x0 - this.minX); i < Math.round(r.x1 - this.minX); i++) this.floor[k * this.W + i] = 1;
+    this.toFloor = chamfer((i) => this.floor[i] === 1, this.W, this.H);
+    this.toRock = chamfer((i) => this.floor[i] === 0, this.W, this.H);
+  }
+  isFloor(i: number, k: number) {
+    return i >= 0 && k >= 0 && i < this.W && k < this.H && this.floor[k * this.W + i] === 1;
+  }
+  at(x: number, z: number) {
+    return this.isFloor(Math.floor(x - this.minX), Math.floor(z - this.minZ));
+  }
+}
+
+/** A straight stretch of wall facing into the floor along (nx, nz). */
+interface Run { nx: number; nz: number; line: number; a: number; b: number }
+
+/** Where along a run, and how far out from the wall, in world coordinates. */
+function onRun(r: Run, t: number, out: number) {
+  return r.nx !== 0 ? { x: r.line + r.nx * out, z: t } : { x: t, z: r.line + r.nz * out };
+}
+/** The turn that makes a model's +z face out of the wall. */
+const faceOut = (r: Run) => Math.atan2(r.nx, r.nz);
+
+/** A source of light: a pool light can sit here. */
+interface Source { x: number; y: number; z: number; color: THREE.Color; power: number; phase: number }
+
+// --- the parts of a dungeon ---------------------------------------------------------------
+
+const Y0 = DUNGEON_FLOOR, TOP = DUNGEON_FLOOR + WALL_H;
+
+interface Parts {
+  prop: THREE.BufferGeometry[];
+  accent: THREE.BufferGeometry[];
+  glow: THREE.BufferGeometry[];
+  halos: { x: number; y: number; z: number; color: string; size: number }[];
+  sources: Source[];
+}
+
+function torch(p: Parts, r: Run, t: number, th: Look, rng: Rng, kind: 'sconce' | 'cage') {
+  const ry = faceOut(r);
+  const at = (out: number) => onRun(r, t, out);
+  const iron = '#2a2624';
+  const plate = at(0.06), rod = at(0.28), cup = at(0.45);
+  p.prop.push(paint(put(box(0.28, 0.5, 0.12), plate.x, Y0 + 2.45, plate.z, ry), iron));
+  p.prop.push(paint(put(box(0.07, 0.07, 0.45).rotateX(-0.5), rod.x, Y0 + 2.55, rod.z, ry), iron));
+  if (kind === 'cage') {
+    for (const [dx, dz] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]])
+      p.prop.push(paint(put(box(0.03, 0.38, 0.03).translate(dx, 0, dz), cup.x, Y0 + 2.95, cup.z, ry), iron));
+  }
+  p.prop.push(paint(put(new THREE.CylinderGeometry(0.16, 0.08, 0.18, 7), cup.x, Y0 + 2.72, cup.z), iron));
+  p.glow.push(paint(put(new THREE.ConeGeometry(0.13, 0.42, 6), cup.x, Y0 + 3.0, cup.z, rng.next() * 3), th.glow));
+  p.glow.push(paint(put(new THREE.ConeGeometry(0.07, 0.3, 5), cup.x, Y0 + 3.05, cup.z), '#fff4d0'));
+  p.halos.push({ x: cup.x, y: Y0 + 3.0, z: cup.z, color: th.light, size: 1.6 });
+  const l = at(0.9);
+  p.sources.push({ x: l.x, y: Y0 + 3.0, z: l.z, color: new THREE.Color(th.light), power: 40, phase: rng.next() * 100 });
+}
+
+function crystals(p: Parts, x: number, z: number, th: Look, rng: Rng, scale: number, light: boolean, lx = x, lz = z) {
+  const n = 3 + rng.int(0, 3);
+  for (let i = 0; i < n; i++) {
+    const h = (0.8 + rng.next() * 1.6) * scale, w = (0.16 + rng.next() * 0.14) * scale;
+    const g = new THREE.OctahedronGeometry(1, 0).scale(w, h, w)
+      .rotateZ((rng.next() - 0.5) * 0.9).rotateX((rng.next() - 0.5) * 0.9);
+    p.accent.push(paint(put(g, x + (rng.next() - 0.5) * 0.9 * scale, Y0 + h * 0.55, z + (rng.next() - 0.5) * 0.9 * scale, rng.next() * 3), th.accent, 0.85 + rng.next() * 0.3));
+  }
+  if (light) {
+    p.halos.push({ x, y: Y0 + 0.9 * scale, z, color: th.light, size: 2.4 * scale });
+    p.sources.push({ x: lx, y: Y0 + 1.8, z: lz, color: new THREE.Color(th.light), power: 20, phase: rng.next() * 100 });
+  }
+}
+
+function mushrooms(p: Parts, x: number, z: number, th: Look, rng: Rng, light: boolean) {
+  const n = 3 + rng.int(0, 4);
+  for (let i = 0; i < n; i++) {
+    const s = 0.45 + rng.next() * 0.9;
+    const mx = x + (rng.next() - 0.5) * 1.4, mz = z + (rng.next() - 0.5) * 1.4;
+    p.prop.push(paint(put(new THREE.CylinderGeometry(0.06 * s, 0.1 * s, 0.7 * s, 6), mx, Y0 + 0.35 * s, mz), '#d8d0b4'));
+    p.glow.push(paint(put(new THREE.SphereGeometry(0.32 * s, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1), mx, Y0 + 0.66 * s, mz), i % 3 ? th.glow : '#c8ff8a'));
+  }
+  if (light) {
+    p.halos.push({ x, y: Y0 + 0.7, z, color: th.light, size: 2.6 });
+    p.sources.push({ x, y: Y0 + 1.2, z, color: new THREE.Color(th.light), power: 30, phase: rng.next() * 100 });
+  }
+}
+
+function brazier(p: Parts, x: number, z: number, th: Look, rng: Rng) {
+  const iron = '#2b2523';
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    p.prop.push(paint(put(box(0.08, 1.0, 0.08).rotateX(0.25).translate(0, 0.5, 0.25), x, Y0, z, a), iron));
+  }
+  p.prop.push(paint(put(new THREE.CylinderGeometry(0.62, 0.34, 0.36, 9, 1, true), x, Y0 + 1.1, z), iron));
+  p.glow.push(paint(put(new THREE.CylinderGeometry(0.56, 0.56, 0.06, 9), x, Y0 + 1.2, z), th.glow));
+  for (let i = 0; i < 4; i++)
+    p.glow.push(paint(put(new THREE.ConeGeometry(0.16, 0.5 + rng.next() * 0.4, 5), x + (rng.next() - 0.5) * 0.6, Y0 + 1.45, z + (rng.next() - 0.5) * 0.6), i ? th.glow : '#ffe6a0'));
+  p.halos.push({ x, y: Y0 + 1.5, z, color: th.light, size: 3.2 });
+  p.sources.push({ x, y: Y0 + 2.0, z, color: new THREE.Color(th.light), power: 40, phase: rng.next() * 100 });
+}
+
+function pillar(p: Parts, th: Theme, look: Look, x: number, z: number, rng: Rng) {
+  if (th === 'grove') {
+    // a root-bound trunk holding up the earth
+    p.prop.push(paint(put(new THREE.CylinderGeometry(0.85, 1.2, WALL_H, 9, 3), x, Y0 + WALL_H / 2, z, rng.next() * 3), look.stone, 0.8));
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + rng.next() * 0.5;
+      const g = new THREE.ConeGeometry(0.4, 2.2, 6).rotateZ(-1.05).translate(1.1, 0.35, 0);
+      p.prop.push(paint(put(g, x, Y0, z, a), look.stone, 0.7));
+    }
+    p.prop.push(paint(put(new THREE.CylinderGeometry(1.6, 0.9, 0.9, 9), x, TOP - 0.45, z), look.stone, 0.65));
+  } else if (th === 'ice') {
+    p.accent.push(paint(put(new THREE.CylinderGeometry(0.75, 0.95, WALL_H, 6), x, Y0 + WALL_H / 2, z, rng.next()), look.accent, 0.9));
+    crystals(p, x + 0.9, z + 0.6, look, rng, 0.8, false);
+  } else if (th === 'cinder') {
+    p.prop.push(paint(put(new THREE.CylinderGeometry(0.95, 0.95, WALL_H, 6), x, Y0 + WALL_H / 2, z), look.stone, 0.9));
+    p.prop.push(paint(put(new THREE.CylinderGeometry(1.3, 1.4, 0.5, 6), x, Y0 + 0.25, z), look.stone2));
+    p.prop.push(paint(put(new THREE.CylinderGeometry(1.35, 1.1, 0.5, 6), x, TOP - 0.25, z), look.stone2));
+  } else {
+    p.prop.push(paint(put(box(1.9, 0.5, 1.9), x, Y0 + 0.25, z), look.stone2));
+    p.prop.push(paint(put(box(1.5, 0.25, 1.5), x, Y0 + 0.62, z), look.stone));
+    p.prop.push(paint(put(box(1.2, WALL_H - 1.4, 1.2), x, Y0 + 0.75 + (WALL_H - 1.4) / 2, z), look.stone));
+    p.prop.push(paint(put(box(1.6, 0.3, 1.6), x, TOP - 0.5, z), look.stone));
+    p.prop.push(paint(put(box(1.95, 0.35, 1.95), x, TOP - 0.18, z), look.stone2));
+  }
+}
+
+function rubble(p: Parts, x: number, z: number, color: string, rng: Rng, n: number, spread: number) {
+  for (let i = 0; i < n; i++) {
+    const s = 0.12 + rng.next() * 0.3;
+    p.prop.push(paint(put(new THREE.DodecahedronGeometry(s, 0).scale(1, 0.7, 1), x + (rng.next() - 0.5) * spread, Y0 + s * 0.4, z + (rng.next() - 0.5) * spread, rng.next() * 3), color, 0.7 + rng.next() * 0.4));
+  }
+}
+
+function sarcophagus(p: Parts, x: number, z: number, ry: number, look: Look, rng: Rng) {
+  p.prop.push(paint(put(box(1.15, 0.75, 2.4), x, Y0 + 0.375, z, ry), look.stone2));
+  p.prop.push(paint(put(box(1.3, 0.18, 2.55), x, Y0 + 0.84, z, ry), look.stone));
+  // the effigy on the lid
+  const g = [
+    box(0.5, 0.18, 1.3).translate(0, 1.0, 0.05),
+    new THREE.SphereGeometry(0.17, 7, 5).translate(0, 1.04, -0.82),
+    box(0.62, 0.1, 0.22).translate(0, 0.97, -0.55),
+  ];
+  for (const e of g) p.prop.push(paint(put(e, x, Y0, z, ry), look.stone, 1.1));
+  if (rng.next() < 0.4) p.prop.push(paint(put(box(1.3, 0.18, 1.2).rotateZ(0.3), x + 0.7, Y0 + 0.4, z, ry), look.stone, 0.95));
+}
+
+function bones(p: Parts, x: number, z: number, rng: Rng) {
+  for (let i = 0; i < 6; i++)
+    p.prop.push(paint(put(new THREE.CylinderGeometry(0.035, 0.035, 0.45, 4).rotateZ(Math.PI / 2), x + (rng.next() - 0.5) * 1.2, Y0 + 0.04, z + (rng.next() - 0.5) * 1.2, rng.next() * 6), '#d8cfb6'));
+  p.prop.push(paint(put(new THREE.SphereGeometry(0.13, 7, 5).scale(1, 0.9, 1.15), x, Y0 + 0.12, z), '#e0d8c0'));
+}
+
+function candles(p: Parts, x: number, z: number, look: Look, rng: Rng) {
+  const n = 3 + rng.int(0, 3);
+  for (let i = 0; i < n; i++) {
+    const h = 0.2 + rng.next() * 0.45, cx = x + (rng.next() - 0.5) * 0.7, cz = z + (rng.next() - 0.5) * 0.7;
+    p.prop.push(paint(put(new THREE.CylinderGeometry(0.06, 0.07, h, 6), cx, Y0 + h / 2, cz), '#e8dcc0'));
+    p.glow.push(paint(put(new THREE.ConeGeometry(0.035, 0.12, 4), cx, Y0 + h + 0.07, cz), look.glow));
+  }
+  p.halos.push({ x, y: Y0 + 0.6, z, color: look.light, size: 1.4 });
+}
+
+function banner(p: Parts, r: Run, t: number, color: string, trim: string) {
+  const ry = faceOut(r);
+  const c = onRun(r, t, 0.08);
+  p.prop.push(paint(put(box(1.5, 0.08, 0.08), c.x, TOP - 0.7, c.z, ry), '#3a2a1c'));
+  const cloth = new THREE.PlaneGeometry(1.2, 2.4, 1, 4);
+  // tattered hem and a slight sag
+  const pos = cloth.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    pos.setZ(i, 0.03 + Math.sin((y + 1.2) * 1.3) * 0.03);
+    if (y < -1.1) pos.setY(i, y + (pos.getX(i) > 0 ? 0.18 : -0.05));
+  }
+  cloth.computeVertexNormals();
+  p.prop.push(paint(put(cloth, c.x, TOP - 1.95, c.z, ry), color));
+  p.prop.push(paint(put(box(1.22, 0.1, 0.02).translate(0, 0, 0.06), c.x, TOP - 0.85, c.z, ry), trim));
+  p.prop.push(paint(put(new THREE.CircleGeometry(0.28, 6).translate(0, 0, 0.065), c.x, TOP - 1.7, c.z, ry), trim));
+}
+
+function chain(p: Parts, x: number, z: number, len: number, rng: Rng) {
+  const links = Math.round(len / 0.16);
+  for (let i = 0; i < links; i++) {
+    const g = new THREE.TorusGeometry(0.07, 0.022, 4, 6);
+    if (i % 2) g.rotateY(Math.PI / 2);
+    p.prop.push(paint(put(g, x, TOP - 0.1 - i * 0.16, z), '#3a3434', 0.9 + rng.next() * 0.2));
+  }
+}
+
+function anvil(p: Parts, x: number, z: number, ry: number) {
+  const g = [box(0.5, 0.45, 0.4).translate(0, 0.22, 0), box(0.3, 0.25, 0.3).translate(0, 0.55, 0), box(0.45, 0.22, 1.0).translate(0, 0.78, 0.05), new THREE.ConeGeometry(0.15, 0.4, 4).rotateX(Math.PI / 2).translate(0, 0.8, 0.7)];
+  for (const e of g) p.prop.push(paint(put(e, x, Y0, z, ry), '#3d3a3c'));
+}
+
+function lavaPool(p: Parts, x: number, z: number, look: Look, rng: Rng) {
+  const rx = 1.6 + rng.next() * 1.4, rz = 1.2 + rng.next() * 1.2;
+  p.glow.push(paint(put(new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2).scale(rx, 1, rz), x, Y0 + 0.04, z), '#ff7a1a'));
+  p.glow.push(paint(put(new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2).scale(rx * 0.55, 1, rz * 0.55), x + 0.2, Y0 + 0.05, z), '#ffd070'));
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    p.prop.push(paint(put(new THREE.DodecahedronGeometry(0.35 + rng.next() * 0.25, 0).scale(1, 0.5, 1), x + Math.cos(a) * rx, Y0 + 0.1, z + Math.sin(a) * rz, rng.next() * 3), look.stone2));
+  }
+  p.halos.push({ x, y: Y0 + 0.4, z, color: '#ff6a1a', size: 4.5 });
+  p.sources.push({ x, y: Y0 + 1.6, z, color: new THREE.Color('#ff5a18'), power: 38, phase: rng.next() * 100 });
+}
+
+function tube(points: THREE.Vector3[], r: number) {
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 6, r, 4, false);
+}
+
+/** Things along the walls, by theme. */
+function dressWall(p: Parts, th: Theme, look: Look, r: Run, rng: Rng, corridor: boolean) {
+  const L = r.b - r.a;
+  if (L < 2) return;
+  const ry = faceOut(r);
+  if (th === 'crypt' || th === 'cinder') {
+    // pilasters every few metres, a torch on every other one, banners or chains between
+    const m = Math.max(1, Math.round(L / 4.5));
+    for (let j = 0; j < m; j++) {
+      const t = r.a + ((j + 0.5) * L) / m;
+      if (L >= 3) {
+        const c = onRun(r, t, 0.15);
+        p.prop.push(paint(put(box(0.8, WALL_H, 0.3), c.x, Y0 + WALL_H / 2, c.z, ry), look.stone, 0.92));
+        const b = onRun(r, t, 0.25);
+        p.prop.push(paint(put(box(1.0, 0.45, 0.5), b.x, Y0 + 0.22, b.z, ry), look.stone2));
+        p.prop.push(paint(put(box(1.0, 0.3, 0.5), b.x, TOP - 0.15, b.z, ry), look.stone2));
+      }
+      if (j % 2 === 0) torch(p, r, t, look, rng, th === 'cinder' ? 'cage' : 'sconce');
+      if (j < m - 1 && L / m >= 3.5) {
+        const mid = r.a + ((j + 1) * L) / m;
+        const roll = rng.next();
+        if (th === 'crypt' && roll < 0.3 && !corridor) banner(p, r, mid, '#6a1f1c', '#c9a45a');
+        else if (th === 'cinder' && roll < 0.35) { const c = onRun(r, mid, 0.25); chain(p, c.x, c.z, 1.5 + rng.next() * 1.8, rng); }
+        else if (th === 'cinder' && roll < 0.45 && !corridor) banner(p, r, mid, '#2a1a1c', '#ff7a2a');
+      }
+    }
+    // rubble, bones and candles at the foot of the wall
+    for (let t = r.a + 1; t < r.b - 1; t += 2.5) {
+      const roll = rng.next();
+      const c = onRun(r, t, 0.6 + rng.next() * 0.5);
+      if (roll < 0.18) rubble(p, c.x, c.z, look.stone2, rng, 4, 1.2);
+      else if (th === 'crypt' && roll < 0.26) bones(p, c.x, c.z, rng);
+      else if (th === 'crypt' && roll < 0.32 && !corridor) candles(p, c.x, c.z, look, rng);
+    }
+  } else if (th === 'ice') {
+    // icicles hanging off the lip, glowing crystal clusters, drifts of snow
+    for (let t = r.a + 0.4; t < r.b - 0.3; t += 0.9 + rng.next() * 0.6) {
+      if (rng.next() < 0.5) continue;
+      const len = 0.4 + rng.next() * 1.3;
+      const c = onRun(r, t, 0.12 + rng.next() * 0.1);
+      p.accent.push(paint(put(new THREE.ConeGeometry(0.08 + len * 0.06, len, 5).rotateX(Math.PI), c.x, TOP - len / 2, c.z), look.accent, 0.9 + rng.next() * 0.2));
+    }
+    const m = Math.max(1, Math.round(L / 9));
+    for (let j = 0; j < m; j++) {
+      const t = r.a + ((j + 0.5) * L) / m;
+      const c = onRun(r, t, 0.55), l = onRun(r, t, 1.8);
+      crystals(p, c.x, c.z, look, rng, 0.85, L >= 3, l.x, l.z);
+    }
+    for (let t = r.a + 1; t < r.b - 1; t += 2 + rng.next() * 2) {
+      const c = onRun(r, t, 0.3);
+      if (rng.next() < 0.55) p.prop.push(paint(put(new THREE.SphereGeometry(1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.1 + rng.next(), 0.5 + rng.next() * 0.4, 0.75), c.x, Y0 - 0.05, c.z, ry), '#dfeef8'));
+      else if (rng.next() < 0.3) rubble(p, c.x, c.z, look.stone2, rng, 3, 1);
+    }
+  } else {
+    // roots creeping down from above, vines, moss, glowing mushrooms
+    for (let t = r.a + 0.6; t < r.b - 0.4; t += 1.3 + rng.next() * 1.4) {
+      const c = onRun(r, t, 0.12);
+      const len = 1.2 + rng.next() * 2.8;
+      const dx = r.nz !== 0 ? (rng.next() - 0.5) * 0.8 : 0, dz = r.nx !== 0 ? (rng.next() - 0.5) * 0.8 : 0;
+      const ox = r.nx * 0.25, oz = r.nz * 0.25;
+      const pts = [new THREE.Vector3(c.x, TOP + 0.1, c.z), new THREE.Vector3(c.x + dx * 0.5 + ox * 0.5, TOP - len * 0.45, c.z + dz * 0.5 + oz * 0.5), new THREE.Vector3(c.x + dx + ox, TOP - len, c.z + dz + oz)];
+      if (rng.next() < 0.55) p.prop.push(paint(tube(pts, 0.05 + rng.next() * 0.05), rng.next() < 0.5 ? '#3c2a18' : '#4d6a28'));
+    }
+    const m = Math.max(1, Math.round(L / 8));
+    for (let j = 0; j < m; j++) {
+      const t = r.a + ((j + 0.5) * L) / m;
+      const c = onRun(r, t, 0.9);
+      mushrooms(p, c.x, c.z, look, rng, L >= 3);
+    }
+    for (let t = r.a + 1; t < r.b - 1; t += 2.5 + rng.next() * 2) {
+      const c = onRun(r, t, 0.35);
+      const roll = rng.next();
+      if (roll < 0.4) p.prop.push(paint(put(new THREE.SphereGeometry(1, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1 + rng.next(), 0.3 + rng.next() * 0.3, 0.7), c.x, Y0, c.z, ry), '#4a6a2a', 0.8 + rng.next() * 0.3));
+      else if (roll < 0.6) {
+        // a thick root arching out of the wall
+        const a = onRun(r, t - 0.8, 0), b = onRun(r, t + 0.6, 1.6);
+        p.prop.push(paint(tube([new THREE.Vector3(a.x, Y0 + 1.2, a.z), new THREE.Vector3((a.x + b.x) / 2, Y0 + 0.5, (a.z + b.z) / 2), new THREE.Vector3(b.x, Y0 - 0.1, b.z)], 0.16), '#3a2814'));
+      }
+    }
+  }
+}
+
+/** Furnishing in the open rooms. */
+function dressRoom(p: Parts, th: Theme, look: Look, d: DungeonDef, ri: number, rng: Rng, grid: Grid) {
+  const r = d.rects[ri];
+  const wd = r.x1 - r.x0, dp = r.z1 - r.z0;
+  const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+  if (wd > 25 && dp > 25) for (const [u, v] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) pillar(p, th, look, r.x0 + wd * u, r.z0 + dp * v, rng);
+  // a few pieces set back from the walls, clear of the middle where the fights are
+  const spot = () => {
+    for (let i = 0; i < 12; i++) {
+      const side = rng.int(0, 3);
+      const x = side < 2 ? r.x0 + 4 + rng.next() * (wd - 8) : side === 2 ? r.x0 + 2.2 : r.x1 - 2.2;
+      const z = side >= 2 ? r.z0 + 4 + rng.next() * (dp - 8) : side === 0 ? r.z0 + 2.2 : r.z1 - 2.2;
+      // against a wall, so never in a doorway
+      if (grid.toRock[Math.floor(z - grid.minZ) * grid.W + Math.floor(x - grid.minX)] <= 3.01) {
+        const ry = side < 2 ? Math.PI / 2 : 0;
+        return { x, z, ry };
+      }
+    }
+    return null;
+  };
+  if (th === 'crypt') {
+    for (let k = 0; k < 4; k++) { const s = spot(); if (s) sarcophagus(p, s.x, s.z, s.ry, look, rng); }
+    for (let k = 0; k < 3; k++) { const s = spot(); if (s) { bones(p, s.x, s.z, rng); if (rng.next() < 0.6) candles(p, s.x + 0.8, s.z + 0.5, look, rng); } }
+  } else if (th === 'cinder') {
+    for (let k = 0; k < 2; k++) { const s = spot(); if (s) brazier(p, s.x, s.z, look, rng); }
+    for (let k = 0; k < 2; k++) { const s = spot(); if (s) anvil(p, s.x, s.z, s.ry + rng.next()); }
+    if (wd > 25) { const s = spot(); if (s) lavaPool(p, s.x, s.z, look, rng); }
+  } else if (th === 'ice') {
+    for (let k = 0; k < 3; k++) { const s = spot(); if (s) crystals(p, s.x, s.z, look, rng, 1.3, true); }
+    for (let k = 0; k < 2; k++) { const s = spot(); if (s) rubble(p, s.x, s.z, look.stone2, rng, 5, 2); }
+  } else {
+    for (let k = 0; k < 3; k++) { const s = spot(); if (s) mushrooms(p, s.x, s.z, look, rng, true); }
+    for (let k = 0; k < 2; k++) {
+      const s = spot();
+      if (!s) continue;
+      // a fallen, moss-grown log
+      p.prop.push(paint(put(new THREE.CylinderGeometry(0.45, 0.55, 4 + rng.next() * 2, 8).rotateZ(Math.PI / 2), s.x, Y0 + 0.4, s.z, s.ry + Math.PI / 2 + (rng.next() - 0.5)), '#4a3622'));
+    }
+  }
+  if (th === 'crypt' && wd > 25 && dp > 25) {
+    // a dais with a stone altar between the pillars
+    p.prop.push(paint(put(box(6, 0.3, 4), cx, Y0 + 0.15, cz), look.stone2));
+    p.prop.push(paint(put(box(2.4, 1.0, 1.2), cx, Y0 + 0.8, cz), look.stone));
+    candles(p, cx - 0.8, cz, look, rng);
+    candles(p, cx + 0.8, cz, look, rng);
+  }
+}
+
+/** Frames over the openings between rooms and corridors. */
+function doorways(p: Parts, th: Theme, look: Look, d: DungeonDef, grid: Grid) {
+  const seen = new Set<string>();
+  for (const a of d.rects)
+    for (const b of d.rects) {
+      if (a === b) continue;
+      const o = { x0: Math.max(a.x0, b.x0), z0: Math.max(a.z0, b.z0), x1: Math.min(a.x1, b.x1), z1: Math.min(a.z1, b.z1) };
+      if (o.x0 >= o.x1 || o.z0 >= o.z1) continue;
+      for (const [axis, line] of [['x', a.x0], ['x', a.x1], ['z', a.z0], ['z', a.z1]] as const) {
+        const straddle = axis === 'x' ? b.x0 < line && line < b.x1 : b.z0 < line && line < b.z1;
+        if (!straddle) continue;
+        const lo = axis === 'x' ? o.z0 : o.x0, hi = axis === 'x' ? o.z1 : o.x1;
+        const at = (s: number, t: number) => (axis === 'x' ? grid.at(s, t) : grid.at(t, s));
+        // a doorway has rock on both sides of the line just past each end of the opening
+        if (at(line - 0.5, lo - 0.5) && at(line + 0.5, lo - 0.5)) continue;
+        if (at(line - 0.5, hi + 0.5) && at(line + 0.5, hi + 0.5)) continue;
+        const key = `${axis}${line}:${lo}:${hi}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const P = (along: number, y: number, g: THREE.BufferGeometry) => (axis === 'x' ? g.translate(line, y, along) : g.rotateY(Math.PI / 2).translate(along, y, line));
+        const span = hi - lo;
+        if (th === 'grove') {
+          const g = new THREE.TorusGeometry(span / 2 + 0.2, 0.32, 6, 12, Math.PI).scale(1, (WALL_H - 0.2) / (span / 2 + 0.2), 1).rotateY(Math.PI / 2);
+          p.prop.push(paint(P((lo + hi) / 2, Y0, g), '#3a2814'));
+          continue;
+        }
+        const target = th === 'ice' ? p.accent : p.prop;
+        const col = th === 'ice' ? look.accent : look.stone;
+        for (const e of [lo, hi]) {
+          target.push(paint(P(e, Y0 + WALL_H / 2, box(1.0, WALL_H, 1.2).rotateY(Math.PI / 2)), col, 0.95));
+          target.push(paint(P(e, Y0 + 0.3, box(1.3, 0.6, 1.5).rotateY(Math.PI / 2)), th === 'ice' ? look.accent : look.stone2, 0.85));
+        }
+        target.push(paint(P((lo + hi) / 2, TOP - 0.4, box(1.1, 0.8, span + 1.4)), col, 0.9));
+        if (th !== 'ice') p.prop.push(paint(P((lo + hi) / 2, TOP - 0.55, box(1.0, 0.9, 0.7)), look.stone2, 1.05));
+      }
+    }
+}
+
+/** The way out: steps up to an arch on the entrance hall's back wall, filled with light. */
+function exitPortal(p: Parts, look: Look, d: DungeonDef, grid: Grid, rng: Rng) {
+  const s = startOf(d);
+  const px = s.x - 4, pz = s.z;
+  // the back wall of the hall, west of the portal
+  let wx = Math.floor(px);
+  while (grid.at(wx - 0.5, pz)) wx--;
+  p.glow.push(paint(new THREE.TorusGeometry(1.5, 0.1, 6, 32).rotateX(-Math.PI / 2).translate(px + 1, Y0 + 0.04, pz), look.glow));
+  p.glow.push(paint(new THREE.TorusGeometry(1.1, 0.04, 4, 32).rotateX(-Math.PI / 2).translate(px + 1, Y0 + 0.04, pz), look.glow));
+  for (let i = 0; i < 3; i++) p.prop.push(paint(box(0.4, 0.22 * (i + 1), 4.4).translate(wx + 1.2 - i * 0.4, Y0 + 0.11 * (i + 1), pz), look.stone2, 0.9 + i * 0.05));
+  for (const v of [-2.6, 2.6]) {
+    p.prop.push(paint(box(0.9, WALL_H - 0.3, 0.9).translate(wx + 0.3, Y0 + (WALL_H - 0.3) / 2, pz + v), look.stone));
+    p.prop.push(paint(box(1.2, 0.5, 1.2).translate(wx + 0.3, Y0 + 0.25, pz + v), look.stone2));
+  }
+  p.prop.push(paint(box(1.1, 0.7, 6.4).translate(wx + 0.3, TOP - 0.5, pz), look.stone));
+  p.prop.push(paint(box(1.0, 0.95, 0.8).translate(wx + 0.45, TOP - 0.6, pz), look.stone2, 1.1));
+  p.halos.push({ x: px + 1, y: Y0 + 0.6, z: pz, color: look.light, size: 5 });
+  p.sources.push({ x: wx + 2.5, y: Y0 + 2.4, z: pz, color: new THREE.Color(look.glow), power: 40, phase: rng.next() * 100 });
+}
+
+/** The veil of light in the exit arch, drawn additively and stirring. */
+function veilMaterial(color: string) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { time: { value: 0 }, color: { value: new THREE.Color(color) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `uniform float time; uniform vec3 color; varying vec2 vUv;
+      void main(){
+        float edge = smoothstep(0.0, 0.25, vUv.x) * smoothstep(1.0, 0.75, vUv.x) * smoothstep(1.0, 0.7, vUv.y);
+        float w = 0.55 + 0.25 * sin(vUv.y * 9.0 - time * 2.0 + sin(vUv.x * 7.0 + time) * 1.5) + 0.2 * sin(vUv.x * 13.0 + time * 1.3);
+        gl_FragColor = vec4(color * w * edge * 1.1, 1.0);
+      }`,
+  });
+}
+
+// --- glow and drifting motes, as point sprites ---------------------------------------------
+
+const haloMaterial = () => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { time: { value: 0 }, vh: { value: 800 } },
+  vertexShader: `attribute vec3 tint; attribute float size; attribute float phase; uniform float time; uniform float vh;
+    varying vec3 vC; varying float vF;
+    void main(){
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * mv;
+      vF = 0.82 + 0.12 * sin(time * 8.7 + phase) + 0.06 * sin(time * 21.3 + phase * 2.7);
+      vC = tint;
+      gl_PointSize = size * vF * projectionMatrix[1][1] * vh * 0.5 / max(0.5, -mv.z);
+    }`,
+  fragmentShader: `varying vec3 vC; varying float vF;
+    void main(){
+      float d = length(gl_PointCoord - 0.5) * 2.0;
+      float a = pow(max(0.0, 1.0 - d), 2.4);
+      gl_FragColor = vec4(vC, a * 0.55 * vF);
+    }`,
+});
+
+function halos(list: Parts['halos']) {
+  const n = list.length;
+  const pos = new Float32Array(n * 3), tint = new Float32Array(n * 3), size = new Float32Array(n), phase = new Float32Array(n);
+  list.forEach((h, i) => {
+    pos.set([h.x, h.y, h.z], i * 3);
+    tmpColor.set(h.color);
+    tint.set([tmpColor.r, tmpColor.g, tmpColor.b], i * 3);
+    size[i] = h.size;
+    phase[i] = i * 7.31;
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('tint', new THREE.BufferAttribute(tint, 3));
+  g.setAttribute('size', new THREE.BufferAttribute(size, 1));
+  g.setAttribute('phase', new THREE.BufferAttribute(phase, 1));
+  g.computeBoundingSphere();
+  const pts = new THREE.Points(g, haloMaterial());
+  pts.renderOrder = 3;
+  return pts;
+}
+
+const MOTE_BOX = new THREE.Vector3(44, 5.5, 44);
+function motes(look: Look) {
+  const m = look.motes;
+  const seed = new Float32Array(m.count * 3);
+  for (let i = 0; i < seed.length; i++) seed[i] = Math.random();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m.count * 3), 3));
+  g.setAttribute('seed', new THREE.BufferAttribute(seed, 3));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: {
+      time: { value: 0 }, vh: { value: 800 }, focus: { value: new THREE.Vector3() }, box: { value: MOTE_BOX },
+      vel: { value: new THREE.Vector3(...m.vel) }, size: { value: m.size }, sway: { value: m.sway },
+      color: { value: new THREE.Color(m.color) }, opacity: { value: m.opacity },
+    },
+    vertexShader: `attribute vec3 seed; uniform float time; uniform float vh; uniform vec3 focus; uniform vec3 box; uniform vec3 vel; uniform float size; uniform float sway;
+      varying float vA;
+      void main(){
+        vec3 p = seed * box + vel * time;
+        p.x += sin(time * 0.7 + seed.y * 40.0) * sway;
+        p.z += cos(time * 0.55 + seed.x * 40.0) * sway;
+        p.y += sin(time * 0.9 + seed.z * 30.0) * sway * 0.3;
+        vec3 rel = mod(p - focus + box * 0.5, box) - box * 0.5;
+        vec4 mv = modelViewMatrix * vec4(focus + rel, 1.0);
+        gl_Position = projectionMatrix * mv;
+        vec3 q = abs(rel) / box;
+        float edge = (1.0 - smoothstep(0.36, 0.5, q.x)) * (1.0 - smoothstep(0.36, 0.5, q.z)) * (1.0 - smoothstep(0.3, 0.5, q.y));
+        vA = edge * (0.55 + 0.45 * sin(time * 2.3 + seed.z * 50.0));
+        gl_PointSize = size * (0.6 + 0.8 * seed.z) * projectionMatrix[1][1] * vh * 0.5 / max(0.5, -mv.z);
+        gl_PointSize = max(gl_PointSize, 1.5);
+      }`,
+    fragmentShader: `uniform vec3 color; uniform float opacity; varying float vA;
+      void main(){
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        float a = smoothstep(1.0, 0.0, d);
+        gl_FragColor = vec4(color, a * a * vA * opacity);
+      }`,
+  });
+  const pts = new THREE.Points(g, mat);
+  pts.frustumCulled = false;
+  pts.renderOrder = 3;
+  return pts;
+}
+
+// --- materials ---------------------------------------------------------------------------
+
+const mats = new Map<string, THREE.Material>();
+/** The rock texture is the same for every theme: baked once, shared by each theme's material. */
+let rock: DungeonTex | undefined;
+const rockUsers: THREE.MeshStandardMaterial[] = [];
+const applyRock = (m: THREE.MeshStandardMaterial) => { if (rock) { m.map = rock.map; m.normalMap = rock.normal; } };
+
+function themeMat(th: Theme, part: 'floor' | 'wall' | 'rock' | 'prop' | 'accent' | 'glow'): THREE.Material {
+  const key = th + part;
+  let m = mats.get(key);
+  if (m) return m;
+  const look = THEMES[th];
+  if (part === 'floor' || part === 'wall') {
+    const sm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: part === 'floor' ? look.floorRough : look.wallRough, metalness: 0 });
+    const glow = th === 'cinder' && part === 'floor';
+    if (glow) { sm.emissive = new THREE.Color('#ffffff'); sm.emissiveIntensity = 1.6; }
+    const apply = (t: DungeonTex) => { sm.map = t.map; sm.normalMap = t.normal; if (t.emissive) sm.emissiveMap = t.emissive; };
+    apply(dungeonTex(th, part, glow, apply));
+    m = sm;
+  } else if (part === 'rock') {
+    const sm = new THREE.MeshStandardMaterial({ color: look.rock, vertexColors: true, roughness: 0.95 });
+    rockUsers.push(sm);
+    rock ??= dungeonTex(th, 'rock', false, (t) => { rock = t; for (const u of rockUsers) applyRock(u); });
+    applyRock(sm);
+    m = sm;
+  } else if (part === 'prop') {
+    m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85 });
+  } else if (part === 'accent') {
+    m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: th === 'ice' ? 0.15 : 0.6, metalness: 0.05, emissive: look.accentGlow, emissiveIntensity: 0.3, transparent: th === 'ice', opacity: 0.88 });
+  } else {
+    m = new THREE.MeshBasicMaterial({ vertexColors: true });
+  }
+  mats.set(key, m);
+  return m;
+}
+
+// --- building one dungeon -----------------------------------------------------------------
+
+const ROCK_FADE = 7;
+
+function buildOne(d: DungeonDef) {
+  const th = d.theme, look = THEMES[th];
+  const rng = new Rng(d.ox + 17);
+  const grid = new Grid(d, ROCK_FADE + 2);
+  const { minX, minZ, W, H } = grid;
+  const floor = new Mesher(), wall = new Mesher(), rock = new Mesher();
+  const cell = (i: number, k: number) => k * W + i;
+
+  // shading at grid corners: darker where floor meets wall, rock fading out into the dark
+  const floorShade = (i: number, k: number) => {
+    let m = 1e9;
+    for (const [di, dk] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) {
+      const a = i + di, b = k + dk;
+      if (!grid.isFloor(a, b)) return 0.32;
+      m = Math.min(m, grid.toRock[cell(a, b)]);
+    }
+    return 0.32 + 0.68 * smooth(0, 3.2, m - 0.5);
+  };
+  const rockShade = (i: number, k: number) => {
+    let m = 1e9;
+    for (const [di, dk] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) {
+      const a = i + di, b = k + dk;
+      if (a < 0 || b < 0 || a >= W || b >= H) continue;
+      if (grid.isFloor(a, b)) return 1;
+      m = Math.min(m, grid.toFloor[cell(a, b)]);
+    }
+    return 1.5 * Math.pow(1 - smooth(0.5, ROCK_FADE, m), 1.8);
+  };
+  const memo = (f: (i: number, k: number) => number) => {
+    const c = new Float32Array((W + 1) * (H + 1)).fill(-1);
+    return (i: number, k: number) => {
+      const j = k * (W + 1) + i;
+      return c[j] >= 0 ? c[j] : (c[j] = f(i, k));
+    };
+  };
+  const fShade = memo(floorShade), rShade = memo(rockShade);
+  const runs = new Map<string, number[]>();
+  for (let k = 0; k < H; k++)
+    for (let i = 0; i < W; i++) {
+      const x = minX + i, z = minZ + k;
+      if (grid.isFloor(i, k)) {
+        const c = [fShade(i, k), fShade(i + 1, k), fShade(i + 1, k + 1), fShade(i, k + 1)];
+        floor.quad([[x, Y0, z], [x + 1, Y0, z], [x + 1, Y0, z + 1], [x, Y0, z + 1]], [0, 1, 0],
+          [[x / TILE, -z / TILE], [(x + 1) / TILE, -z / TILE], [(x + 1) / TILE, -(z + 1) / TILE], [x / TILE, -(z + 1) / TILE]], c);
+        // a wall wherever this floor touches rock
+        for (const [di, dk] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+          if (grid.isFloor(i + di, k + dk)) continue;
+          const nx = -di, nz = -dk;
+          // the face's two vertical edges, and whether each is an inside corner
+          const fx = di < 0 ? x : di > 0 ? x + 1 : null, fz = dk < 0 ? z : dk > 0 ? z + 1 : null;
+          const e0 = fx !== null ? [fx, z] : [x, fz!], e1 = fx !== null ? [fx, z + 1] : [x + 1, fz!];
+          const c0 = fx !== null ? !grid.isFloor(i, k - 1) : !grid.isFloor(i - 1, k);
+          const c1 = fx !== null ? !grid.isFloor(i, k + 1) : !grid.isFloor(i + 1, k);
+          const along0 = fx !== null ? e0[1] : e0[0], along1 = along0 + 1;
+          const ys = [0, 0.6, 2.2, WALL_H];
+          const sh = [0.42, 0.85, 1.0, 0.62];
+          for (let s = 0; s < 3; s++) {
+            const ya = Y0 + ys[s], yb = Y0 + ys[s + 1];
+            const k0 = c0 ? 0.62 : 1, k1 = c1 ? 0.62 : 1;
+            wall.quad([[e0[0], ya, e0[1]], [e1[0], ya, e1[1]], [e1[0], yb, e1[1]], [e0[0], yb, e0[1]]], [nx, 0, nz],
+              [[along0 / TILE, ys[s] / TILE], [along1 / TILE, ys[s] / TILE], [along1 / TILE, ys[s + 1] / TILE], [along0 / TILE, ys[s + 1] / TILE]],
+              [sh[s] * k0, sh[s] * k1, sh[s + 1] * k1, sh[s + 1] * k0]);
+          }
+          const key = `${nx},${nz},${fx ?? fz}`;
+          let l = runs.get(key);
+          if (!l) runs.set(key, (l = []));
+          l.push(along0);
+        }
+      } else if (grid.toFloor[cell(i, k)] <= ROCK_FADE + 1) {
+        const c = [rShade(i, k), rShade(i + 1, k), rShade(i + 1, k + 1), rShade(i, k + 1)];
+        rock.quad([[x, TOP, z], [x + 1, TOP, z], [x + 1, TOP, z + 1], [x, TOP, z + 1]], [0, 1, 0],
+          [[x / 6, -z / 6], [(x + 1) / 6, -z / 6], [(x + 1) / 6, -(z + 1) / 6], [x / 6, -(z + 1) / 6]], c);
+      }
+    }
+
+  // contiguous stretches of wall, for torches and dressing
+  const wallRuns: Run[] = [];
+  for (const [key, list] of runs) {
+    const [nx, nz, line] = key.split(',').map(Number);
+    list.sort((a, b) => a - b);
+    let a = list[0], prev = list[0];
+    for (let j = 1; j <= list.length; j++) {
+      if (j < list.length && list[j] === prev + 1) { prev = list[j]; continue; }
+      wallRuns.push({ nx, nz, line, a, b: prev + 1 });
+      if (j < list.length) a = prev = list[j];
+    }
+  }
+  wallRuns.sort((p, q) => p.line - q.line || p.a - q.a || p.nx - q.nx || p.nz - q.nz);
+
+  const parts: Parts = { prop: [], accent: [], glow: [], halos: [], sources: [] };
+  const corridorAt = (x: number, z: number) => d.rects.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && Math.min(r.x1 - r.x0, r.z1 - r.z0) <= 8)
+    && !d.rects.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && Math.min(r.x1 - r.x0, r.z1 - r.z0) > 8);
+  for (const r of wallRuns) {
+    const mid = onRun(r, (r.a + r.b) / 2, 1);
+    dressWall(parts, th, look, r, rng, corridorAt(mid.x, mid.z));
+  }
+  d.rects.forEach((r, i) => {
+    const wd = r.x1 - r.x0, dp = r.z1 - r.z0;
+    if (wd > 18 && dp > 18) dressRoom(parts, th, look, d, i, rng, grid);
+    else if (th === 'crypt' && Math.min(wd, dp) <= 8) {
+      // a worn runner down the corridor
+      const along = wd > dp;
+      const len = (along ? wd : dp) - 6, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+      const g = along ? box(len, 0.03, 2.2) : box(2.2, 0.03, len);
+      parts.prop.push(paint(g.translate(cx, Y0 + 0.015, cz), '#5a1a18'));
+      const t = along ? box(len, 0.035, 0.14) : box(0.14, 0.035, len);
+      for (const o of [-1.05, 1.05]) parts.prop.push(paint(t.clone().translate(cx + (along ? 0 : o), Y0 + 0.018, cz + (along ? o : 0)), '#b08a42'));
+      t.dispose();
+    }
+  });
+  doorways(parts, th, look, d, grid);
+  exitPortal(parts, look, d, grid, rng);
+
   const group = new THREE.Group();
-  const add = (gs: THREE.BufferGeometry[], m: THREE.Material, shadows = true) => {
-    if (!gs.length) return;
-    const mesh = new THREE.Mesh(mergeGeometries(gs, false)!, m);
+  const add = (g: THREE.BufferGeometry, m: THREE.Material, cast: boolean) => {
+    const mesh = new THREE.Mesh(g, m);
     mesh.receiveShadow = true;
-    mesh.castShadow = shadows;
+    mesh.castShadow = cast;
     group.add(mesh);
   };
-  for (const d of DUNGEONS) {
-    const th = THEMES[d.theme];
-    const rng = new Rng(d.ox + 17);
-    const floor: THREE.BufferGeometry[] = [], wall: THREE.BufferGeometry[] = [], trim: THREE.BufferGeometry[] = [], glow: THREE.BufferGeometry[] = [];
-    d.rects.forEach((r, i) => {
-      floor.push(box(r.x1 - r.x0, 0.4, r.z1 - r.z0, (r.x0 + r.x1) / 2, DUNGEON_FLOOR - 0.2 - i * 0.002, (r.z0 + r.z1) / 2));
-      wall.push(...walls(d, r));
-      const wd = r.x1 - r.x0, dp = r.z1 - r.z0;
-      // pillars in the big rooms
-      if (wd > 25 && dp > 25) {
-        for (const [u, v] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
-          const x = r.x0 + wd * u, z = r.z0 + dp * v;
-          if (d.theme === 'grove') trim.push(new THREE.CylinderGeometry(0.7, 1.3, WALL_H, 7).translate(x, DUNGEON_FLOOR + WALL_H / 2, z));
-          else trim.push(box(1.4, WALL_H, 1.4, x, DUNGEON_FLOOR + WALL_H / 2, z));
-        }
-      }
-      // torches, mushrooms or ice along the walls
-      for (let k = 0; k < Math.max(2, Math.round((wd + dp) / 14)); k++) {
-        const side = rng.int(0, 3);
-        const x = side < 2 ? r.x0 + 1 + rng.next() * (wd - 2) : side === 2 ? r.x0 + 0.6 : r.x1 - 0.6;
-        const z = side >= 2 ? r.z0 + 1 + rng.next() * (dp - 2) : side === 0 ? r.z0 + 0.6 : r.z1 - 0.6;
-        if (d.theme === 'crypt' || d.theme === 'cinder') {
-          trim.push(box(0.15, 0.6, 0.15, x, DUNGEON_FLOOR + 2.3, z));
-          glow.push(box(0.3, 0.35, 0.3, x, DUNGEON_FLOOR + 2.75, z));
-        } else if (d.theme === 'grove') {
-          trim.push(new THREE.CylinderGeometry(0.08, 0.1, 0.5, 5).translate(x, DUNGEON_FLOOR + 0.25, z));
-          glow.push(new THREE.SphereGeometry(0.35, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(x, DUNGEON_FLOOR + 0.5, z));
-        } else {
-          glow.push(new THREE.ConeGeometry(0.35, 1.6 + rng.next(), 5).translate(x, DUNGEON_FLOOR + 0.8, z));
-        }
-      }
-      // a few theme props on the floor of rooms (not corridors)
-      if (wd > 18 && dp > 18) {
-        for (let k = 0; k < 4; k++) {
-          const x = r.x0 + 3 + rng.next() * (wd - 6), z = r.z0 + 3 + rng.next() * (dp - 6);
-          if (d.theme === 'crypt') trim.push(box(1.1, 0.8, 2.4, x, DUNGEON_FLOOR + 0.4, z).rotateY(0));
-          else if (d.theme === 'grove') trim.push(new THREE.TorusGeometry(1.2, 0.25, 5, 8, Math.PI).rotateY(rng.next() * 3).translate(x, DUNGEON_FLOOR, z));
-          else wall.push(new THREE.ConeGeometry(0.6, 2.4, 5).translate(x, DUNGEON_FLOOR + 1.2, z));
-        }
-      }
-    });
-    // the way out: a glowing ring on the floor and an arch behind it
-    const s = startOf(d);
-    const px = s.x - 4, pz = s.z;
-    glow.push(new THREE.TorusGeometry(1.6, 0.12, 6, 24).rotateX(-Math.PI / 2).translate(px, DUNGEON_FLOOR + 0.1, pz));
-    trim.push(box(0.8, 4, 0.8, px - 1, DUNGEON_FLOOR + 2, pz - 2.2), box(0.8, 4, 0.8, px - 1, DUNGEON_FLOOR + 2, pz + 2.2), box(0.8, 0.8, 5.2, px - 1, DUNGEON_FLOOR + 4.2, pz));
-    add(floor, mat(th.floor));
-    add(wall, mat(th.wall));
-    add(trim, mat(th.trim));
-    add(glow, new THREE.MeshBasicMaterial({ color: th.glow }), false);
-  }
-  // doors in the world: an arch over a dark stair
+  add(floor.build(), themeMat(th, 'floor'), false);
+  add(wall.build(), themeMat(th, 'wall'), true);
+  add(rock.build(), themeMat(th, 'rock'), false);
+  if (parts.prop.length) add(mergeGeometries(parts.prop, false)!, themeMat(th, 'prop'), true);
+  if (parts.accent.length) add(mergeGeometries(parts.accent, false)!, themeMat(th, 'accent'), true);
+  if (parts.glow.length) add(mergeGeometries(parts.glow, false)!, themeMat(th, 'glow'), false);
+  for (const g of [...parts.prop, ...parts.accent, ...parts.glow]) g.dispose();
+  const halo = halos(parts.halos);
+  group.add(halo);
+  // the veil in the exit arch
+  const s = startOf(d);
+  let wx = Math.floor(s.x - 4);
+  while (grid.at(wx - 0.5, s.z)) wx--;
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(4.3, WALL_H - 1.05).rotateY(Math.PI / 2).translate(wx + 0.06, Y0 + (WALL_H - 1.05) / 2, s.z), veilMaterial(look.glow));
+  group.add(veil);
+  return { def: d, group, sources: parts.sources, halo, veil, motes: motes(look) };
+}
+
+// --- the outdoor doors --------------------------------------------------------------------
+
+function doors(w: World, group: THREE.Group) {
+  const lit: Parts['halos'] = [];
   for (const en of w.entrances) {
-    const th = THEMES[en.dungeon.theme];
+    const look = THEMES[en.dungeon.theme];
     const y = w.geo.height(en.x, en.z);
-    const g: THREE.BufferGeometry[] = [];
+    const g: THREE.BufferGeometry[] = [], glow: THREE.BufferGeometry[] = [];
     const cs = Math.cos(en.facing), sn = Math.sin(en.facing);
     const P = (u: number, v: number) => ({ x: en.x + u * cs - v * sn, z: en.z + u * sn + v * cs });
-    for (const v of [-2.4, 2.4]) { const p = P(0, v); g.push(box(1, 4.2, 1, p.x, y + 2, p.z).rotateY(0)); }
+    const turn = -en.facing;
+    // an arch of dressed stone with a keystone
+    for (const v of [-2.4, 2.4]) {
+      const p = P(0, v);
+      g.push(paint(put(box(1.4, 0.6, 1.4), p.x, y + 0.2, p.z, turn), look.door, 0.85));
+      g.push(paint(put(box(1, 4.2, 1), p.x, y + 2.3, p.z, turn), look.door));
+      g.push(paint(put(box(1.3, 0.4, 1.3), p.x, y + 4.4, p.z, turn), look.door, 0.85));
+    }
     const c = P(0, 0);
-    g.push(new THREE.BoxGeometry(1.2, 1, 6.2).rotateY(-en.facing).translate(c.x, y + 4.4, c.z));
-    // a few standing stones around it
-    for (const [u, v] of [[3, -5], [3, 5], [-1, -7], [-1, 7]]) { const p = P(u, v); g.push(box(0.8, 2.2, 0.8, p.x, y + 1, p.z)); }
-    add(g, mat(th.door));
+    g.push(paint(put(box(1.2, 0.9, 6.2), c.x, y + 4.95, c.z, turn), look.door, 0.95));
+    g.push(paint(put(box(1.3, 1.2, 0.9), c.x, y + 5.0, c.z, turn), look.door, 1.15));
+    // a few standing stones around it, leaning
+    for (const [u, v] of [[3, -5], [3, 5], [-1, -7], [-1, 7]]) {
+      const p = P(u, v);
+      g.push(paint(put(box(0.9, 2.6, 0.7).rotateZ((v > 0 ? 1 : -1) * 0.08), p.x, y + 1.1, p.z, turn + u * 0.2), look.door, 0.8));
+    }
+    // braziers either side of the stair
+    for (const v of [-3.6, 3.6]) {
+      const p = P(1.2, v);
+      g.push(paint(put(new THREE.CylinderGeometry(0.15, 0.25, 1.1, 6), p.x, y + 0.55, p.z), '#3a3030'));
+      g.push(paint(put(new THREE.CylinderGeometry(0.5, 0.25, 0.35, 8, 1, true), p.x, y + 1.25, p.z), '#3a3030'));
+      glow.push(paint(put(new THREE.ConeGeometry(0.32, 0.8, 6), p.x, y + 1.7, p.z), look.glow));
+      lit.push({ x: p.x, y: y + 1.7, z: p.z, color: look.light, size: 3 });
+    }
+    const merged = mergeGeometries(g, false)!;
+    const mesh = new THREE.Mesh(merged, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    mesh.castShadow = mesh.receiveShadow = true;
+    group.add(mesh);
+    group.add(new THREE.Mesh(mergeGeometries(glow, false)!, new THREE.MeshBasicMaterial({ vertexColors: true })));
+    for (const x of [...g, ...glow]) x.dispose();
     // the mound the stair goes down into
-    add([new THREE.SphereGeometry(6, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.3, 0.7, 1.2).translate(P(-7, 0).x, y - 0.4, P(-7, 0).z)], mat(th.mound));
-    const hole = new THREE.PlaneGeometry(3.8, 3.8).rotateY(-en.facing + Math.PI / 2).translate(P(0.3, 0).x, y + 1.9, P(0.3, 0).z);
-    add([hole], new THREE.MeshBasicMaterial({ color: '#050403', side: THREE.DoubleSide }), false);
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.3, 0.7, 1.2).translate(P(-7, 0).x, y - 0.4, P(-7, 0).z), mat(look.mound));
+    mound.receiveShadow = true;
+    group.add(mound);
+    const hole = new THREE.PlaneGeometry(3.8, 4.2).rotateY(turn + Math.PI / 2).translate(P(0.3, 0).x, y + 2.1, P(0.3, 0).z);
+    group.add(new THREE.Mesh(hole, new THREE.MeshBasicMaterial({ color: '#050403', side: THREE.DoubleSide })));
   }
-  return group;
+  if (lit.length) group.add(halos(lit));
+}
+
+// --- the view -----------------------------------------------------------------------------
+
+const POOL = 10;
+
+/** All dungeons, and the lights that follow the hero through the one they are in. */
+export class DungeonView {
+  readonly group = new THREE.Group();
+  private built = new Map<DungeonDef, ReturnType<typeof buildOne>>();
+  private lights: THREE.PointLight[] = [];
+  private hero = new THREE.PointLight('#ffe2b8', 0, 16, 2);
+  private halosOut: THREE.Points[] = [];
+  private current: ReturnType<typeof buildOne> | null = null;
+  private order: number[] = [];
+
+  constructor(w: World) {
+    // start baking every theme's textures now; each dungeon's rooms are built when first visited
+    for (const d of DUNGEONS) for (const part of ['floor', 'wall', 'rock'] as const) themeMat(d.theme, part);
+    const outside = new THREE.Group();
+    doors(w, outside);
+    this.group.add(outside);
+    outside.traverse((o) => { if (o instanceof THREE.Points) this.halosOut.push(o); });
+    for (let i = 0; i < POOL; i++) {
+      const l = new THREE.PointLight('#ffffff', 0, 20, 2);
+      l.visible = false;
+      this.lights.push(l);
+      this.group.add(l);
+    }
+    this.hero.visible = false;
+    this.group.add(this.hero);
+  }
+
+  private get(d: DungeonDef) {
+    let b = this.built.get(d);
+    if (!b) {
+      b = buildOne(d);
+      this.built.set(d, b);
+      this.group.add(b.group);
+      b.motes.visible = false;
+      this.group.add(b.motes);
+    }
+    return b;
+  }
+
+  /** Each frame: light the dungeon the focus is in (if any) from its nearest sources. */
+  update(d: DungeonDef | undefined, focus: THREE.Vector3, time: number, vh: number) {
+    const b = d ? this.get(d) : null;
+    if (b !== this.current) {
+      if (this.current) this.current.motes.visible = false;
+      this.current = b;
+      if (b) b.motes.visible = true;
+      for (const l of this.lights) l.visible = !!b;
+      this.hero.visible = !!b;
+    }
+    const t = time % 600;
+    for (const x of this.built.values()) {
+      const hm = x.halo.material as THREE.ShaderMaterial;
+      hm.uniforms.time.value = t;
+      hm.uniforms.vh.value = vh;
+    }
+    for (const h of this.halosOut) {
+      const hm = h.material as THREE.ShaderMaterial;
+      hm.uniforms.time.value = t;
+      hm.uniforms.vh.value = vh;
+    }
+    if (!b) return;
+    (b.veil.material as THREE.ShaderMaterial).uniforms.time.value = t;
+    const mu = (b.motes.material as THREE.ShaderMaterial).uniforms;
+    mu.time.value = t;
+    mu.vh.value = vh;
+    mu.focus.value.set(focus.x, DUNGEON_FLOOR + MOTE_BOX.y / 2, focus.z);
+    // the nearest sources get the pool's lights; the farthest of them fades as the next one nears
+    const src = b.sources;
+    if (this.order.length !== src.length) this.order = src.map((_, i) => i);
+    const d2 = (i: number) => (src[i].x - focus.x) ** 2 + (src[i].z - focus.z) ** 2;
+    this.order.sort((p, q) => d2(p) - d2(q));
+    const cut = src.length > POOL ? Math.sqrt(d2(this.order[POOL])) : Infinity;
+    for (let j = 0; j < POOL; j++) {
+      const l = this.lights[j];
+      if (j >= src.length) { l.intensity = 0; continue; }
+      const s = src[this.order[j]];
+      const dist = Math.sqrt(d2(this.order[j]));
+      const fade = Math.min(1, (cut - dist) / 6);
+      const flicker = 0.84 + 0.1 * Math.sin(time * 8.7 + s.phase) + 0.06 * Math.sin(time * 21.3 + s.phase * 2.7);
+      l.position.set(s.x, s.y, s.z);
+      l.color.copy(s.color);
+      l.intensity = s.power * flicker * fade;
+    }
+    this.hero.position.set(focus.x, focus.y + 3.2, focus.z);
+    this.hero.intensity = 14;
+  }
 }
