@@ -14,6 +14,7 @@ import { Panels } from './ui/panels';
 import { Title } from './ui/title';
 import { saveChar, loadSettings, saveSettings } from './ui/save';
 import { setMuted, setAmbience, setAudioHidden, unlockAudio, sfx } from './ui/audio';
+import { playEvents, setListener } from './ui/sounds';
 import { ambienceAt } from './ui/ambience';
 
 const params = new URLSearchParams(location.search);
@@ -222,6 +223,8 @@ function boot() {
     const p = world.player;
     if (playing && p) {
       hud.handle(events);
+      setListener(controls.yaw);
+      playEvents(world, events);
       focus.x += (p.x - focus.x) * Math.min(1, dt * 30);
       focus.z += (p.z - focus.z) * Math.min(1, dt * 30);
       focus.y = p.y + 0.5 + 1.2 * raceHeight(raceBody(p)); // eye level for a troll or a thistlekin
