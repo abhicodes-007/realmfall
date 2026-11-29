@@ -186,7 +186,7 @@ export class World {
       stats: { str: 50, con: 50, dex: 50, int: 50, pie: 50 },
       weapon: { kind: 'fists', dps: 1, speed: 3.5, range: 3.5, ranged: false },
       af: 0, parry: 0, block: 0, evade: 0, shield: false,
-      target: null, attacking: false, swingAt: 0, queuedStyle: null, lastStyle: null, lastDefense: null, cast: null,
+      target: null, attacking: false, swingAt: 0, queuedStyle: null, queuedCast: null, lastStyle: null, lastDefense: null, cast: null,
       cds: {}, effects: [], dead: false, deadAt: 0, lastCombat: -99, lastHurt: -99,
       threat: new Map(), dmgBy: new Map(), spawn: { x, z }, ai: { mode: 'idle', think: this.t + this.rng.range(0, 1) },
       sprinting: false, abilities: [],
@@ -805,7 +805,12 @@ export class World {
   /** Auto-attack swings and finishing casts. */
   private combat(e: Entity) {
     if (this.stunned(e)) return;
-    if (e.cast && this.t >= e.cast.end) this.finishCast(e);
+    if (e.cast && this.t >= e.cast.end) {
+      this.finishCast(e);
+      const next = e.queuedCast;
+      e.queuedCast = null;
+      if (next && !e.dead) this.useAbility(e, next);
+    }
     if (!e.attacking || e.cast) return;
     const t = this.get(e.target);
     if (!t || t.dead || !this.hostile(e, t)) {
@@ -1097,6 +1102,7 @@ export class World {
   }
 
   interrupt(e: Entity, msg: string) {
+    e.queuedCast = null;
     if (!e.cast) return;
     this.events.push({ type: 'castEnd', id: e.id, ab: e.cast.ab, ok: false });
     e.cast = null;
@@ -1134,6 +1140,18 @@ export class World {
 
   useAbility(e: Entity, abId: string, targetId: number | null = e.target): string | null {
     const ab = ABILITIES[abId];
+    // The player can press their next ability while casting: it waits and goes off as the cast ends.
+    // Pressing the waiting one again takes it back. Computer heroes and monsters time their own casts.
+    if (ab && ab.kind !== 'style' && e === this.player && e.cast && !e.dead && e.abilities.includes(abId)) {
+      if (e.queuedCast === abId) {
+        e.queuedCast = null;
+        this.log(`You will not follow up with ${ab.name}.`, 'spell');
+      } else {
+        e.queuedCast = abId;
+        this.log(`${ab.name} is ready to follow your ${ABILITIES[e.cast.ab].name}.`, 'spell');
+      }
+      return null;
+    }
     let target = this.get(targetId);
     if (ab && ab.target === 'ally' && (!target || !this.friendly(e, target))) target = e;
     const why = this.canUse(e, abId, target);
@@ -1276,6 +1294,7 @@ export class World {
     d.dead = true;
     d.deadAt = this.t;
     d.cast = null;
+    d.queuedCast = null;
     d.attacking = false;
     d.effects = [];
     this.events.push({ type: 'death', id: d.id });

@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.32.0',
+    date: '2026-11-29',
+    title: 'Spell queuing',
+    notes: [
+      'Press your next spell or shot while you are still casting and it goes off the moment the current one finishes, so you no longer have to keep pressing the key. Its button pulses blue while it waits.',
+      'Pressing another ability swaps what is waiting, and pressing the waiting one again takes it back. Moving, being interrupted or being stunned drops it.',
+    ],
+  },
+  {
     version: '0.30.0',
     date: '2026-11-29',
     title: 'A better backpack',
