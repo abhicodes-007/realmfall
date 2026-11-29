@@ -1078,13 +1078,15 @@ export class World {
 
   heal(d: Entity, src: Entity, amount: number, tick = false) {
     if (d.dead) return;
+    // regeneration leaves hp fractional, so topping someone up can heal a fraction
     const real = Math.min(d.maxHp - d.hp, Math.round(amount));
     d.hp += real;
-    this.events.push({ type: 'heal', id: d.id, src: src.id, amount: real });
+    const shown = Math.round(real);
+    this.events.push({ type: 'heal', id: d.id, src: src.id, amount: shown });
     if (src === this.player) {
-      if (d === src) this.log(`You heal yourself for ${real} hit points.${tick ? '' : ''}`, 'heal');
-      else this.log(`You heal ${d.name} for ${real} hit points.`, 'heal');
-    } else if (d === this.player && real > 0) this.log(`${capNm(src)} heals you for ${real} hit points.`, 'heal');
+      if (d === src) this.log(`You heal yourself for ${shown} hit points.${tick ? '' : ''}`, 'heal');
+      else this.log(`You heal ${d.name} for ${shown} hit points.`, 'heal');
+    } else if (d === this.player && shown > 0) this.log(`${capNm(src)} heals you for ${shown} hit points.`, 'heal');
     // healing draws the attention of whatever is fighting the healed
     if (real > 0 && this.t - d.lastCombat < 6) {
       this.near(d.x, d.z, 40, (o) => {

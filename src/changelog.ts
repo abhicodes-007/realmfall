@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.39.1',
+    date: '2026-11-29',
+    title: 'Whole hit points',
+    notes: [
+      'Heals that top you up to full no longer report long fractions such as "heals you for 6.396000000000015 hit points". They show whole hit points, in the log and in the green numbers over your head.',
+    ],
+  },
+  {
     version: '0.39.0',
     date: '2026-11-29',
     title: 'The shore crab',
