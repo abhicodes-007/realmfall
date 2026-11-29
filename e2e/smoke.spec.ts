@@ -6,10 +6,14 @@ test('create a hero, talk to the porter and reach the frontier', async ({ page }
   await page.goto('/');
   await page.waitForFunction(() => (window as any).game, null, { timeout: 90_000 });
   await expect(page.locator('#title h1')).toHaveText(/Realmfall/i);
+  await page.locator('.race[data-race="hearthling"]').click();
+  await expect(page.locator('#title .shifts')).toContainText('Constitution');
   await page.locator('.cls[data-c="yeoman"]').click();
+  await expect(page.locator('.race[data-race="hearthling"]')).toHaveClass(/on/);
   await page.locator('#title input').fill('Smoketest');
   await page.locator('[data-go]').click();
   await expect(page.locator('#pframe .nm')).toHaveText('Smoketest', { timeout: 60_000 });
+  expect(await page.evaluate(() => (window as any).game.world.char.race)).toBe('hearthling');
   await page.screenshot({ path: 'test-results/town.png' });
 
   // walk up to the porter and travel

@@ -45,6 +45,15 @@ em { color: #7dff9a; font-style: normal; }
 .cls b { font-family: Cinzel, Georgia, serif; font-size: 16px; }
 .cls.on { outline: 2px solid var(--gold2); }
 .clsdesc { min-height: 40px; color: var(--ink); }
+.clsdesc .shifts { color: var(--gold2); opacity: 0.9; }
+.races { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.race { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: end; padding: 8px 10px; text-align: left; }
+.race b { font-family: Cinzel, Georgia, serif; font-size: 16px; }
+.race small { text-transform: capitalize; opacity: 0.8; grid-column: 2; }
+.race .fig { grid-row: 1 / 3; justify-self: center; width: 14px; height: 30px; border-radius: 7px 7px 3px 3px; background: color-mix(in srgb, var(--c) 70%, #ddd); }
+.race.small .fig { width: 12px; height: 20px; border-radius: 7px 7px 3px 3px; }
+.race.large .fig { width: 22px; height: 40px; border-radius: 10px 10px 4px 4px; }
+.race.on { outline: 2px solid var(--gold2); }
 .namerow { display: flex; gap: 8px; margin: 8px 0 14px; }
 .namerow input { flex: 1; font: 20px Cinzel, Georgia, serif; padding: 8px 12px; color: var(--ink); background: #0e0b07; border: 1px solid var(--line); border-radius: 4px; }
 .row { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }

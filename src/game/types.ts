@@ -1,5 +1,5 @@
 import type { RealmId } from './geo';
-import type { BuffStat, ClassId, EffectDef, Role, MobDef, StatId, WeaponKind } from './data';
+import type { BuffStat, ClassId, EffectDef, Role, MobDef, RaceId, StatId, WeaponKind } from './data';
 import type { Specs } from './specs';
 import type { RealmAbilities } from './realm';
 import type { Item, Slot } from './items';
@@ -57,6 +57,7 @@ export interface Entity {
   realm: Team;
   level: number;
   cls?: ClassId;
+  race?: RaceId;
   mob?: MobDef;
   named?: boolean;
   /** Mission troops: killing them pays nothing, or a retried mission could be farmed. */
@@ -149,6 +150,7 @@ export interface CharSave {
   id: string;
   name: string;
   realm: RealmId;
+  race: RaceId;
   cls: ClassId;
   level: number;
   xp: number;

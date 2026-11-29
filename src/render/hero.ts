@@ -22,6 +22,7 @@ import type { Entity } from '../game/types';
 import { lookOf, type Look, type Rig } from './models';
 import { bowDraw } from './bow';
 import { shade } from './palette';
+import { raceBody, raceHeight, shapeHero } from './race';
 
 /** Bones the legs layer animates; every other bone belongs to the upper body. */
 const LOWER = /^(Hips|Thigh_|Shin_|Foot_)/;
@@ -161,18 +162,21 @@ export function buildHero(e: Entity, asset: HeroAsset): Rig {
 
   const root = new THREE.Group();
   root.add(body);
-  root.scale.setScalar(e.scale);
+  const race = raceBody(e);
+  const lean = shapeHero(e, body, L.skin);
+  root.scale.setScalar(e.scale * race.size);
   let lastX = e.x, lastZ = e.z, lastSwing = 9;
 
   const rig: Rig = {
-    root, body, legs: [], arms: [], height: asset.height * e.scale, kind: 'humanoid', phase: 0,
+    root, body, legs: [], arms: [], height: asset.height * e.scale * raceHeight(race), kind: 'humanoid', phase: 0,
     swingT: 9, castT: 0, casting: null, dieT: -1, bow: L.weapon === 'bow', cape: undefined,
     updatePose(dt, moved, dead, swingT) {
+      lean?.(false);
       // Running backwards plays the stride in reverse.
       const dx = e.x - lastX, dz = e.z - lastZ;
       lastX = e.x; lastZ = e.z;
       const back = dx * Math.cos(e.facing) + dz * Math.sin(e.facing) < -0.001;
-      const speed = moved / Math.max(dt, 1e-3) / e.scale;
+      const speed = moved / Math.max(dt, 1e-3) / (e.scale * raceHeight(race));
       if (dead) {
         if (!dying) {
           dying = true;
@@ -181,6 +185,7 @@ export function buildHero(e: Entity, asset: HeroAsset): Rig {
           arms.fadeOut(0.1);
         }
         mixer.update(dt);
+        lean?.(true);
         draw?.(false);
         return;
       }
@@ -203,6 +208,7 @@ export function buildHero(e: Entity, asset: HeroAsset): Rig {
       else next = running ? upper.run : upper.idle;
       arms = fade(arms, next, next === upper.swing || next === upper.shoot ? 0.05 : 0.15, swung && (next === upper.swing || next === upper.shoot));
       mixer.update(dt);
+      lean?.(true);
       draw?.(next === upper.aim);
     },
   };
