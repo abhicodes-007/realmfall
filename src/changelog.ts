@@ -7,7 +7,7 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.48.0',
+    version: '0.49.0',
     date: '2026-11-29',
     title: 'Three dungeons, three layouts',
     notes: [
@@ -16,6 +16,15 @@ export const CHANGELOG: Release[] = [
       'Rotheart Hollow twists through crooked root passages. A grotto lies off the first glade, and a fork lets you take the high way or the low way round to Mother Thistle.',
       'Hrimgard Deep is wide caverns joined by narrow crevasses, with a side cave to explore and a long way round past a frozen chamber.',
       'Companions and monsters take corners and doorways more cleanly instead of scraping along the walls.',
+    ],
+  },
+  {
+    version: '0.48.0',
+    date: '2026-11-29',
+    title: 'A typed name stays with your hero',
+    notes: [
+      'Type a name while creating a hero and it stays when you change realm, people or calling. The hero in the preview and the hero you enter the game with both wear that name.',
+      'Leave the suggested name alone and it still changes to suit the realm you pick. The dice still offer another name. Clear the name and it stays blank, and you cannot enter until you choose one.',
     ],
   },
   {
