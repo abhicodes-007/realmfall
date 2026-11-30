@@ -7,12 +7,22 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.58.0',
+    version: '0.60.0',
     date: '2026-11-30',
     title: 'No more block people',
     notes: [
       'The old figures built from blocks are gone. On the creation screen the hero you pick is shown in their own armour and robes, never as a stack of blocks first. Every hero is fetched as the game starts, so they are usually ready by the time you click.',
       'Out in the realms, soldiers, guards, travellers and outlaws look the same far off as up close. They no longer turn from blocks into their real selves as you walk towards them, and beasts and monsters no longer start out as blocks either.',
+    ],
+  },
+  {
+    version: '0.59.0',
+    date: '2026-11-30',
+    title: 'A spark on the shield, a glint on the blade',
+    notes: [
+      'A blocked blow throws a short fan of warm sparks off the shield. They are gone in a moment.',
+      'A parry flashes two narrow silver strokes, crossed on the weapon, and they fade just as fast.',
+      'You see them when you block or parry, and when someone stops your attack. An evade, a miss and an ordinary hit look as they did.',
     ],
   },
   {

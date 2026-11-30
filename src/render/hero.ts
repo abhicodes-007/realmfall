@@ -19,7 +19,7 @@ import mistweaverUrl from '../assets/mistweaver.glb?url';
 import wardenUrl from '../assets/keep-warden.glb?url';
 import { CLASSES, RUN_SPEED } from '../game/data';
 import type { Entity } from '../game/types';
-import { lookOf, type Look, type Rig } from './models';
+import { attachGuard, lookOf, weaponNode, type Look, type Rig } from './models';
 import { bowDraw } from './bow';
 import { shade } from './palette';
 import { raceBody, raceHeight, shapeHero } from './race';
@@ -182,6 +182,7 @@ export function buildHero(e: Entity, asset: HeroAsset): Rig {
   const rig: Rig = {
     root, body, legs: [], arms: [], height: asset.height * e.scale * raceHeight(race), kind: 'humanoid', phase: 0,
     swingT: 9, castT: 0, casting: null, dieT: -1, bow: L.weapon === 'bow', cape: undefined,
+    guard: attachGuard(root, weaponNode(L.weapon), L.shield),
     updatePose(dt, moved, dead, swingT) {
       lean?.(false);
       // Running backwards plays the stride in reverse.
