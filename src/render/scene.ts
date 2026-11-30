@@ -151,6 +151,8 @@ export class Renderer {
     const st = buildStructures(w);
     this.scene.add(st.group);
     this.dungeons = new DungeonView(w);
+    // a dungeon built ahead of time gets its shaders compiled for underground light, off the critical path
+    this.dungeons.onPrepared = () => this.dungeons.asUnderground(() => { this.renderer.compileAsync(this.scene, this.camera).catch(() => {}); });
     this.scene.add(this.dungeons.group);
     this.keepViews = st.keepViews;
     this.portals = st.portals;
