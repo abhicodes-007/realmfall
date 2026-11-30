@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.65.0',
+    date: '2026-11-30',
+    title: 'Doors and shutters in Caer Lumen',
+    notes: [
+      'The houses round Caer Lumen’s square now look lived in. Each has a front door under a projecting lintel, facing the square, and windows with a pair of shutters, on the front and both sides.',
+      'Dark timbers frame the plaster: posts at the corners, a rail round the middle, and a beam and king post across the gable. Some houses have a flower box under a window or a small window up in the gable, so no two neighbours look quite alike.',
+    ],
+  },
+  {
     version: '0.64.0',
     date: '2026-11-30',
     title: 'The next realm level',
