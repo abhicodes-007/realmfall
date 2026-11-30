@@ -7,6 +7,16 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.68.0',
+    date: '2026-11-30',
+    title: 'Heals you can read',
+    notes: [
+      'Mend now shows as two thin ribbons of light that rise from the feet of whoever you heal, round either side, and meet in front of their chest. Greater Mend sweeps a broader arc. They follow the one you heal as they move, and the same ribbons rise round you when you heal yourself.',
+      'Renew unfurls a small leaf by the shoulder of whoever receives it, and the leaf pulses once each time Renew heals them. A tick that heals nothing shows nothing.',
+      'Potions, life-draining spells and other healing keep their green sparkle, and heals far from you stay quiet so they don’t draw your eye.',
+    ],
+  },
+  {
     version: '0.67.0',
     date: '2026-11-30',
     title: 'Fire Bolt and Frost Lance',

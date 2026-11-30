@@ -675,7 +675,7 @@ export class World {
 
   // ---------- effects ----------
 
-  addEffect(e: Entity, src: Entity, def: EffectDef, hitDmg = 0, healAmt = 0) {
+  addEffect(e: Entity, src: Entity, def: EffectDef, hitDmg = 0, healAmt = 0, ab?: string) {
     if (e.dead) return;
     const now = this.t;
     let name = def.type as string;
@@ -748,7 +748,7 @@ export class World {
     const existing = e.effects.findIndex((f) => f.type === def.type && f.name === name);
     // Determination shortens what holds you
     const dur = def.type === 'stun' || def.type === 'root' || def.type === 'snare' ? def.dur * (1 - raValue(e.ras, 'determination')) : def.dur;
-    const eff: Effect = { type: def.type, name, until: now + dur, start: now, value, stat, src: src.id, perTick, nextTick: now + 1, proc: def.type === 'imbue' ? def.proc : undefined };
+    const eff: Effect = { type: def.type, name, until: now + dur, start: now, value, stat, src: src.id, perTick, nextTick: now + 1, proc: def.type === 'imbue' ? def.proc : undefined, ...(ab ? { ab } : {}) };
     if (existing >= 0) e.effects[existing] = eff;
     else e.effects.push(eff);
     if (def.type === 'taunt') {
@@ -758,7 +758,7 @@ export class World {
     if (def.type === 'stun') { this.plog(e, 'You are stunned!', 'hit-in'); this.plog(src, `${cap(e.name)} is stunned!`, 'spell'); }
     if (def.type === 'root') { this.plog(e, 'You are rooted to the ground!', 'hit-in'); this.plog(src, `${cap(e.name)} is rooted!`, 'spell'); }
     if (def.type === 'snare') this.plog(src, `${cap(e.name)} slows down!`, 'spell');
-    if (def.type === 'buff' || def.type === 'absorb' || def.type === 'hot' || def.type === 'freedom' || def.type === 'thorns' || def.type === 'imbue') this.events.push({ type: 'buff', id: e.id, name });
+    if (def.type === 'buff' || def.type === 'absorb' || def.type === 'hot' || def.type === 'freedom' || def.type === 'thorns' || def.type === 'imbue') this.events.push({ type: 'buff', id: e.id, name, ...(ab ? { ab } : {}) });
   }
 
   private updateEffects(e: Entity) {
@@ -769,7 +769,7 @@ export class World {
         f.nextTick += 1;
         const src = this.get(f.src);
         if (f.type === 'dot') this.damage(e, src ?? e, f.perTick ?? 1, 'bleed', false, 'hit');
-        else this.heal(e, src ?? e, f.perTick ?? 1, true);
+        else this.heal(e, src ?? e, f.perTick ?? 1, true, f.ab);
         if (e.dead) return;
       }
       if (now >= f.until || (f.type === 'absorb' && f.value <= 0)) {
@@ -1071,7 +1071,7 @@ export class World {
     if (d.hp <= 0) this.kill(d, a);
   }
 
-  heal(d: Entity, src: Entity, amount: number, tick = false) {
+  heal(d: Entity, src: Entity, amount: number, tick = false, ab?: string) {
     if (d.dead) return;
     // regeneration leaves hp fractional, so topping someone up can heal a fraction
     const real = Math.min(d.maxHp - d.hp, Math.round(amount));
@@ -1079,7 +1079,7 @@ export class World {
     // The health bar already rounds up, so a top-up under half a point would read as 0.
     const shown = Math.round(real);
     // tick marks a heal-over-time pulse so it can chime instead of playing a full heal
-    this.events.push({ type: 'heal', id: d.id, src: src.id, amount: shown, ...(tick ? { tick } : {}) });
+    this.events.push({ type: 'heal', id: d.id, src: src.id, amount: shown, ...(tick ? { tick } : {}), ...(ab ? { ab } : {}) });
     if (shown > 0 && src === this.player) {
       if (d === src) this.log(`You heal yourself for ${shown} hit points.${tick ? '' : ''}`, 'heal');
       else this.log(`You heal ${d.name} for ${shown} hit points.`, 'heal');
@@ -1246,8 +1246,8 @@ export class World {
         if (ab.heal && ab.power) {
           const amt = this.spellAmount(e, ab);
           const hot = ab.effects?.find((f) => f.type === 'hot');
-          if (hot) this.addEffect(t, e, hot, 0, amt);
-          else this.heal(t, e, amt);
+          if (hot) this.addEffect(t, e, hot, 0, amt, ab.id);
+          else this.heal(t, e, amt, false, ab.id);
         }
         for (const f of ab.effects ?? []) if (f.type !== 'hot') this.addEffect(t, e, f);
       }
