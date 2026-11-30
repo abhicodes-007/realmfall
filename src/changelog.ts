@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.69.0',
+    date: '2026-11-30',
+    title: 'Volley rains arrows',
+    notes: [
+      'Volley now looks like what it does. Instead of a ring spreading on the ground, a handful of arrows come down at a slant from your side of the field, landing one after another across the whole area. Each one kicks up a puff of dust and stands in the ground for a moment before fading.',
+      'The arrows land where you loosed them, on hillsides and dungeon floors alike, even if your target has since moved on. However many enemies the volley catches, it is one shower.',
+    ],
+  },
+  {
     version: '0.68.0',
     date: '2026-11-30',
     title: 'Heals you can read',
