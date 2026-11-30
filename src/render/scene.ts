@@ -152,7 +152,7 @@ export class Renderer {
     this.scene.add(terrain);
     const roads = buildRoads(w.geo);
     if (roads) this.scene.add(roads);
-    this.water = buildWater();
+    this.water = buildWater(terrain.userData.heights, terrain.userData.segs);
     this.scene.add(this.water);
     this.scene.add(buildProps(w.geo));
     this.grass = new Grass(w.geo);
@@ -243,6 +243,10 @@ export class Renderer {
     }
     this.sun.position.set(p.x + lightDir.x * 200, p.y + lightDir.y * 200, p.z + lightDir.z * 200);
     this.sun.target.position.copy(p);
+    const wu = (this.water.material as THREE.ShaderMaterial).uniforms;
+    wu.sunDir.value.copy(lightDir);
+    wu.sunCol.value.copy(this.sun.color);
+    wu.light.value = 0.3 + 0.7 * day;
     this.renderer.toneMappingExposure = dg ? 1.0 : 0.85 + day * 0.2;
     this.dungeons.update(dg, p, this.w.t, this.renderer.getDrawingBufferSize(this.bufSize).y, this.camera.position);
   }
@@ -939,7 +943,8 @@ export class Renderer {
         this.fx.splice(i, 1);
       }
     }
-    (this.water.material as THREE.MeshPhongMaterial).opacity = 0.74 + Math.sin(now * 0.7) * 0.03;
+    const wu = (this.water.material as THREE.ShaderMaterial).uniforms;
+    wu.time.value = now % 3600;
     this.sky.position.copy(cam);
     this.clouds.position.set(Math.sin(now / 900) * 400, 0, Math.cos(now / 1300) * 250);
     (this.clouds.material as THREE.MeshLambertMaterial).emissive.copy(this.skyMat.uniforms.horizon.value).multiplyScalar(0.55);
