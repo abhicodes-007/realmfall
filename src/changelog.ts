@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.76.0',
+    date: '2026-11-30',
+    title: 'The creator fits the screen',
+    notes: [
+      'On a 1280×800 screen, the hero creator now shows your name and the Enter button as soon as it opens. You no longer have to scroll to start.',
+      'Choosing another realm, people or calling keeps that button on screen. A shorter window can still scroll down to it.',
+    ],
+  },
+  {
     version: '0.75.0',
     date: '2026-11-30',
     title: 'The watchpost is on the road',
