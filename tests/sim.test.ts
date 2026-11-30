@@ -4,7 +4,7 @@ import { MOB_BY_ID, ABILITIES, CLASS_IDS, CLASSES, ROLES, RACES, RACE_IDS, STATS
 import { raceFor } from '../src/game/world';
 import { classDerived } from '../src/game/stats';
 import { REALM_DEFS } from '../src/game/geo';
-import { LINES, autoSpec, BUILDS, freePoints, lineCost, pointsAt, respecCost, spent } from '../src/game/specs';
+import { LINES, autoSpec, BUILDS, freePoints, lineCost, nextUnlock, nextUnlockDetail, pointsAt, respecCost, spent } from '../src/game/specs';
 import { migrateChar } from '../src/ui/save';
 import { realmLevel, realmLevelText, nextRealmLevelRp, nextRealmLevelNote, raFree } from '../src/game/realm';
 import { DUNGEONS, startOf, walkable, los as dungeonLos, route as dungeonRoute } from '../src/game/dungeon';
@@ -320,6 +320,30 @@ describe('realm classes', () => {
         for (let i = 1; i < lv.length; i++) expect(lv[i], `${c}/${l.id}/${l.abilities[i]}`).toBeGreaterThan(lv[i - 1]);
       }
     }
+  });
+
+  it('names the next ability a line will unlock, and what it costs from here', () => {
+    const blades = LINES.warden.find((l) => l.id === 'blades')!;
+    const at1 = nextUnlock(blades, 1)!;
+    expect(at1.label).toBe('Backhand at 4');
+    expect(at1.points).toBe(9);
+    expect(at1.cost).toBe('Ranks 2, 3 and 4 cost 9 points.');
+    expect(nextUnlockDetail(blades, 1, 1, 0)).toContain('Reach level 4');
+    expect(nextUnlockDetail(blades, 1, 1, 0)).toContain('You have 0 points');
+    expect(nextUnlockDetail(blades, 1, 8, 3)).toContain('You have 3 points');
+    expect(nextUnlockDetail(blades, 1, 8, 3)).not.toContain('Reach level');
+    expect(nextUnlockDetail(blades, 1, 8, 3)).not.toContain('You can train');
+    expect(nextUnlockDetail(blades, 1, 8, 9)).toContain('You can train toward it now.');
+    expect(nextUnlockDetail(blades, 1, 8, 1)).toContain('You have 1 point');
+    expect(nextUnlock(blades, 4)!.label).toBe('Flank Cut at 8');
+    expect(nextUnlock(blades, 16)).toBeNull();
+    expect(nextUnlockDetail(blades, 16, 16, 0)).toBe('Every ability on this line is unlocked.');
+    const axes = LINES.huskarl.find((l) => l.id === 'axes')!;
+    expect(nextUnlock(axes, 1)!.label).toBe('Gash at 4');
+    const tied = nextUnlock({ id: 'x', name: 'X', desc: '', abilities: ['slash', 'shield_bash'] }, 0)!;
+    expect(tied.label).toBe('Slash and Shield Bash at 1');
+    expect(tied.cost).toBe('Rank 1 costs 1 point.');
+    expect(tied.descriptions).toHaveLength(2);
   });
 
   it('thorns hurt the attacker, drains heal the caster, dazzles make attacks miss', () => {
