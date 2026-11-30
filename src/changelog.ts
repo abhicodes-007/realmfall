@@ -7,12 +7,30 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.65.0',
+    version: '0.67.0',
     date: '2026-11-30',
     title: 'The watchpost is on the road',
     notes: [
       'The watchpost brazier now stands on the gate road, close enough to deliver the Captain’s warning without leaving it.',
       'The distance keeps falling as you walk toward it, in every realm.',
+    ],
+  },
+  {
+    version: '0.66.0',
+    date: '2026-11-30',
+    title: 'A tidier war map',
+    notes: [
+      'Names on the war map no longer pile on top of each other. Around Valmora, the realm’s name, Caer Lumen, the Lumen Gate, the dungeon doors and the nearby keeps can each be read: a name that would cover another, or a marker, moves above, beside or a little further from its marker.',
+      'Dungeon door names on the map now have the same dark outline as the other names, so they read against the land.',
+    ],
+  },
+  {
+    version: '0.65.0',
+    date: '2026-11-30',
+    title: 'Doors and shutters in Caer Lumen',
+    notes: [
+      'The houses round Caer Lumen’s square now look lived in. Each has a front door under a projecting lintel, facing the square, and windows with a pair of shutters, on the front and both sides.',
+      'Dark timbers frame the plaster: posts at the corners, a rail round the middle, and a beam and king post across the gable. Some houses have a flower box under a window or a small window up in the gable, so no two neighbours look quite alike.',
     ],
   },
   {
