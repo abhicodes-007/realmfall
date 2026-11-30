@@ -7,12 +7,43 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.54.0',
+    version: '0.56.0',
     date: '2026-11-30',
     title: 'No more block people',
     notes: [
       'The old figures built from blocks are gone. On the creation screen the hero you pick is shown in their own armour and robes, never as a stack of blocks first. Every hero is fetched as the game starts, so they are usually ready by the time you click.',
       'Out in the realms, soldiers, guards, travellers and outlaws look the same far off as up close. They no longer turn from blocks into their real selves as you walk towards them, and beasts and monsters no longer start out as blocks either.',
+    ],
+  },
+  {
+    version: '0.55.0',
+    date: '2026-11-30',
+    title: 'Where the bosses wait',
+    notes: [
+      'Each boss now waits in a chamber you will remember, and its centrepiece shines through the dark from the doorway.',
+      'The Barrow King sits his throne on a stepped dais between two fire bowls, with burial urns either side and a tomb broken open beside him.',
+      'At the heart of Rotheart Hollow, roots wrench up into the roof round a split trunk, and its heartwood glows gold within.',
+      'In Hrimgard Deep the frost giant sleeps on a bed of packed ice under a fur, beside a frozen hoard of gold, with a great frost crystal at its head and icicles the size of spears overhead.',
+      'The Forge Regent stands before his furnace, its mouth roaring, its chimney rising through the rock, and a great anvil in front of it.',
+    ],
+  },
+  {
+    version: '0.54.1',
+    date: '2026-11-30',
+    title: 'Whole hit points',
+    notes: [
+      'Heals that top you up to full no longer report long fractions such as "heals you for 6.396000000000015 hit points". They show whole hit points, in the log and in the green numbers over your head.',
+    ],
+  },
+  {
+    version: '0.54.0',
+    date: '2026-11-30',
+    title: 'Solid stone',
+    notes: [
+      'Pillars, sarcophagi, anvils, braziers, crystal clusters and root stumps in the dungeons are now solid. You, your companions and the monsters walk round them instead of through them.',
+      'A pillar blocks sight. Step behind one and archers and casters lose their shot, so you can pull a pack round a pillar to bring it to you. Low furniture such as a sarcophagus or an anvil can still be seen and shot over.',
+      'The furniture now stands against the walls, out of doorways and clear of where monsters wait. The great halls have an inlaid slab in place of their altar, so the middle of the room is open for the fight.',
+      'The glow on the Bag button that marks a waiting upgrade now goes out the moment you put the upgrade on.',
     ],
   },
   {

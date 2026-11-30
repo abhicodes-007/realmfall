@@ -79,6 +79,18 @@ describe('dungeon layouts', () => {
     });
   }
 
+  it('sets each boss chamber\'s centrepiece on open floor behind the boss, clear of other furniture', () => {
+    for (const d of DUNGEONS) {
+      const boss = d.spawns.find((x) => x.kind === 'boss')!;
+      const room = d.rects.find((r) => boss.x > r.x0 && boss.x < r.x1 && boss.z > r.z0 && boss.z < r.z1)!;
+      const { x, z } = d.seat;
+      expect(x > room.x0 && x < room.x1 && z > room.z0 && z < room.z1, d.name).toBe(true);
+      expect(walkable(d, x, z, 2), d.name).toBe(true);
+      expect(Math.hypot(x - boss.x, z - boss.z), d.name).toBeGreaterThan(8);
+      for (const p of d.pieces) expect(Math.hypot(p.x - x, p.z - z), d.name).toBeGreaterThan(p.r + 8);
+    }
+  });
+
   it('gives each home dungeon a plan of its own', () => {
     const plans = HOME_DUNGEONS.map((d) => JSON.stringify(d.rects.map((r) => [r.x0 - d.ox, r.z0 - d.oz, r.x1 - d.ox, r.z1 - d.oz])));
     expect(new Set(plans).size).toBe(HOME_DUNGEONS.length);
