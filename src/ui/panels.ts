@@ -432,16 +432,14 @@ export class Panels {
       road.forEach((pt, i) => { const [x, y] = toS(pt.x, pt.z); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
       g.stroke();
     }
+    // Names are laid out last, each in the first of its spots that covers no marker and no name
+    // already placed, so a crowded homeland stays readable.
+    const labels: MapLabel[] = [];
+    const marks: Box[] = [];
     // realm names
-    g.textAlign = 'center';
     for (const r of REALM_DEFS) {
       const [x, y] = toS(Math.cos(r.angle) * 860, Math.sin(r.angle) * 860);
-      g.font = 'bold 26px Cinzel, Georgia, serif';
-      g.lineWidth = 5;
-      g.strokeStyle = 'rgba(0,0,0,0.7)';
-      g.strokeText(r.name.toUpperCase(), x, y - 40);
-      g.fillStyle = r.color;
-      g.fillText(r.name.toUpperCase(), x, y - 40);
+      labels.push({ text: r.name.toUpperCase(), x, y, font: 'bold 26px Cinzel, Georgia, serif', size: 26, fill: r.color, line: 5, stroke: 'rgba(0,0,0,0.7)', spots: [[0, -40], [0, -62], [0, -18], [-60, -40], [60, -40], [0, 34]] });
     }
     // sites
     // dungeon doors in your own realm
@@ -458,10 +456,8 @@ export class Panels {
       g.closePath();
       g.fill();
       g.stroke();
-      g.fillStyle = '#e8cf8f';
-      g.font = '12px Georgia, serif';
-      g.textAlign = 'center';
-      g.fillText(`${en.dungeon.name} (${en.dungeon.levels[0]}–${en.dungeon.levels[1]})`, x, y + 20);
+      marks.push({ x0: x - 8, y0: y - 8, x1: x + 8, y1: y + 7 });
+      labels.push({ text: `${en.dungeon.name} (${en.dungeon.levels[0]}–${en.dungeon.levels[1]})`, x, y, font: '12px Georgia, serif', size: 12, fill: '#e8cf8f', line: 3.5, stroke: 'rgba(0,0,0,0.75)', spots: [[0, 20], [0, -12], [12, 4, 'left'], [-12, 4, 'right'], [0, 33], [0, -25]] });
     }
     for (const s of SITES) {
       const [x, y] = toS(s.x, s.z);
@@ -484,12 +480,12 @@ export class Panels {
         g.lineWidth = 2;
         g.stroke();
       }
-      g.lineWidth = 4;
-      g.strokeStyle = 'rgba(0,0,0,0.75)';
-      g.strokeText(s.name, x, labelAt);
-      g.fillStyle = '#f3e6c4';
-      g.fillText(s.name, x, labelAt);
+      const half = s.kind === 'keep' ? MAP_SHIELD.w / 2 : 8, top = s.kind === 'keep' ? MAP_SHIELD.h / 2 : 8;
+      marks.push({ x0: x - half, y0: y - top, x1: x + half, y1: y + top });
+      const below = labelAt - y, side = half + 5;
+      labels.push({ text: s.name, x, y, font: '13px Georgia, serif', size: 13, fill: '#f3e6c4', line: 4, stroke: 'rgba(0,0,0,0.75)', spots: [[0, below], [0, -top - 6], [side, 4, 'left'], [-side, 4, 'right'], [0, below + 14], [0, -top - 20]] });
     }
+    placeLabels(g, labels, marks, S);
     // friendly warbands (scouts report your own realm's movements)
     const p = w.player!;
     for (const b of w.war.bands) {
@@ -739,4 +735,49 @@ export function itemTip(it: Item, level: number, compare?: Item, nameCompare = t
   if (nameCompare && compare && compare !== it) lines.push(`<span class="meta">Equipped: ${compare.name}</span>`);
   lines.push(`<span class="meta">Sells for ${formatMoney(it.value)}</span>`);
   return lines.join('<br>');
+}
+
+interface Box { x0: number; y0: number; x1: number; y1: number }
+/** A name on the war map, and where it may go relative to its marker: [dx, dy, text-align]. */
+interface MapLabel {
+  text: string; x: number; y: number;
+  font: string; size: number; fill: string; line: number; stroke: string;
+  spots: [number, number, CanvasTextAlign?][];
+}
+
+/**
+ * Write each name in the first of its spots that stays on the map and covers neither a marker nor
+ * a name already written; when every spot is taken, in the one that covers least. Names go down in
+ * the order given, so the important ones (realms, then towns) get their natural places.
+ */
+function placeLabels(g: CanvasRenderingContext2D, labels: MapLabel[], marks: Box[], S: number) {
+  const placed: Box[] = [];
+  const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+  for (const l of labels) {
+    g.font = l.font;
+    const w = g.measureText(l.text).width;
+    let best: { box: Box; x: number; y: number; align: CanvasTextAlign } | null = null, bestCost = Infinity;
+    for (const [dx, dy, align = 'center'] of l.spots) {
+      const x = l.x + dx, y = l.y + dy;
+      const left = align === 'center' ? x - w / 2 : align === 'left' ? x : x - w;
+      const box = { x0: left - 2, y0: y - l.size * 0.85, x1: left + w + 2, y1: y + l.size * 0.3 };
+      // its own marker sits at (l.x, l.y): only other markers count against it
+      const own = (m: Box) => m.x0 <= l.x && l.x <= m.x1 && m.y0 <= l.y && l.y <= m.y1;
+      let cost = 0;
+      for (const b of placed) cost += overlap(box, b);
+      for (const m of marks) if (!own(m)) cost += overlap(box, m);
+      if (box.x0 < 0 || box.y0 < 0 || box.x1 > S || box.y1 > S) cost += 1e5;
+      if (cost < bestCost) { bestCost = cost; best = { box, x, y, align }; }
+      if (cost === 0) break;
+    }
+    if (!best) continue;
+    placed.push(best.box);
+    g.textAlign = best.align;
+    g.lineWidth = l.line;
+    g.strokeStyle = l.stroke;
+    g.strokeText(l.text, best.x, best.y);
+    g.fillStyle = l.fill;
+    g.fillText(l.text, best.x, best.y);
+  }
+  g.textAlign = 'center';
 }
