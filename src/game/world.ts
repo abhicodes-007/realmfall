@@ -16,7 +16,7 @@ import { BeaconMission } from './beacon';
 import { War, type KeepState } from './war';
 import { populate } from './spawn';
 import { clamp } from './noise';
-import { HOME_DUNGEONS, UNDERDEEP, DUNGEON_X, dungeonAt, dungeonById, walkable, los as dungeonLos, route as dungeonRoute, startOf, type DungeonDef } from './dungeon';
+import { HOME_DUNGEONS, UNDERDEEP, DUNGEON_X, dungeonAt, dungeonById, walkable, los as dungeonLos, route as dungeonRoute, slide as dungeonSlide, startOf, type DungeonDef } from './dungeon';
 import { raValue, raActives, raFree, raBlocked, raCost, raRespecCost, RA_BY_ID, type RaId } from './realm';
 import { LINES, BUILDS, autoSpec, baseSpecs, knownAbilities, lineOf, passiveFrac, freePoints, pointsForLevel, respecCost } from './specs';
 
@@ -559,12 +559,7 @@ export class World {
     const dg = e.x > DUNGEON_X - 300 ? dungeonAt(e.x, e.z) : undefined;
     if (dg) {
       // slide along the walls; anyone somehow outside them may move anywhere to get back in
-      const r = e.radius;
-      if (walkable(dg, e.x, e.z, r) && !walkable(dg, nx, nz, r)) {
-        if (walkable(dg, nx, e.z, r)) nz = e.z;
-        else if (walkable(dg, e.x, nz, r)) nx = e.x;
-        else { nx = e.x; nz = e.z; }
-      }
+      ({ x: nx, z: nz } = dungeonSlide(dg, e.x, e.z, nx, nz, e.radius));
       e.moved += Math.hypot(nx - e.x, nz - e.z);
       e.x = nx;
       e.z = nz;

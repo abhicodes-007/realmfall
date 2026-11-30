@@ -104,7 +104,7 @@ export class Panels {
       if (key !== this.bagKey) {
         this.bagKey = key;
         if (this.open.has('bag')) this.refresh('bag');
-        document.querySelector('[data-b="bag"]')?.classList.toggle('has-up', ch.bag.some((it) => isUpgrade(it, ch.equip[it.slot], ch.level)));
+        this.bagMarker();
       }
     }
     if (this.open.has('abilities') && this.w.char && this.w.char.level !== this.shownLevel) this.refresh('abilities');
@@ -167,7 +167,15 @@ export class Panels {
   /** the backpack item picked out for a closer look */
   private bagSel: number | null = null;
 
+  /** The Bag button glows while an upgrade waits in the backpack. */
+  private bagMarker() {
+    const ch = this.w.char;
+    if (ch) document.querySelector('[data-b="bag"]')?.classList.toggle('has-up', ch.bag.some((it) => isUpgrade(it, ch.equip[it.slot], ch.level)));
+  }
+
   private bagPanel() {
+    // whatever was just worn, sold or sorted, the glow on the Bag button is right at once
+    this.bagMarker();
     const w = this.w, ch = w.char!;
     const el = this.panel('bag', this.shop ? 'Merchant' : 'Backpack', 'right');
     el.classList.add('bag');

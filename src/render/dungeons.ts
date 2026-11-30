@@ -457,50 +457,61 @@ function dressWall(p: Parts, th: Theme, look: Look, r: Run, rng: Rng, corridor: 
 }
 
 /** Furnishing in the open rooms. */
+/** The solid pieces the simulation placed (pillars and large furniture), each in the dungeon's style. */
+function dressPieces(p: Parts, th: Theme, look: Look, d: DungeonDef, rng: Rng) {
+  d.pieces.forEach((q, i) => {
+    if (q.kind === 'pillar') pillar(p, th, look, q.x, q.z, rng);
+    else if (th === 'crypt') sarcophagus(p, q.x, q.z, q.ry, look, rng);
+    else if (th === 'cinder') { if (i % 2) anvil(p, q.x, q.z, q.ry + (rng.next() - 0.5) * 0.4); else brazier(p, q.x, q.z, look, rng); }
+    else if (th === 'ice') crystals(p, q.x, q.z, look, rng, 1.3, true);
+    else stump(p, q.x, q.z, look, rng);
+  });
+}
+
+/** A broken root stump, glowing caps growing from it. */
+function stump(p: Parts, x: number, z: number, look: Look, rng: Rng) {
+  p.prop.push(paint(put(new THREE.CylinderGeometry(0.75, 1.0, 1.3, 8), x, Y0 + 0.65, z, rng.next() * 3), look.stone, 0.75));
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + rng.next() * 0.6;
+    p.prop.push(paint(put(new THREE.ConeGeometry(0.28, 1.3, 5).rotateZ(-1.15).translate(0.85, 0.2, 0), x, Y0, z, a), look.stone, 0.65));
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = rng.next() * Math.PI * 2, s = 0.5 + rng.next() * 0.5;
+    p.glow.push(paint(put(new THREE.SphereGeometry(0.3 * s, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.55, 1), x + Math.cos(a) * 0.45, Y0 + 1.3, z + Math.sin(a) * 0.45), i % 2 ? look.glow : '#c8ff8a'));
+  }
+  p.halos.push({ x, y: Y0 + 1.5, z, color: look.light, size: 2.8 });
+  p.sources.push({ x, y: Y0 + 2, z, color: new THREE.Color(look.light), power: 30, phase: rng.next() * 100 });
+}
+
+/** Small clutter you can walk through, kept clear of the solid pieces and of doorways. */
 function dressRoom(p: Parts, th: Theme, look: Look, d: DungeonDef, ri: number, rng: Rng, grid: Grid) {
   const r = d.rects[ri];
   const wd = r.x1 - r.x0, dp = r.z1 - r.z0;
   const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
-  if (wd > 25 && dp > 25) for (const [u, v] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) pillar(p, th, look, r.x0 + wd * u, r.z0 + dp * v, rng);
-  // a few pieces set back from the walls, clear of the middle where the fights are
   const spot = () => {
     for (let i = 0; i < 12; i++) {
       const side = rng.int(0, 3);
       const x = side < 2 ? r.x0 + 4 + rng.next() * (wd - 8) : side === 2 ? r.x0 + 2.2 : r.x1 - 2.2;
       const z = side >= 2 ? r.z0 + 4 + rng.next() * (dp - 8) : side === 0 ? r.z0 + 2.2 : r.z1 - 2.2;
-      // against a wall, so never in a doorway
-      if (grid.toRock[Math.floor(z - grid.minZ) * grid.W + Math.floor(x - grid.minX)] <= 3.01) {
-        const ry = side < 2 ? Math.PI / 2 : 0;
-        return { x, z, ry };
-      }
+      // against a wall, so never in a doorway, and not under a piece
+      if (grid.toRock[Math.floor(z - grid.minZ) * grid.W + Math.floor(x - grid.minX)] <= 3.01 && d.pieces.every((q) => Math.hypot(q.x - x, q.z - z) > q.r + 2)) return { x, z };
     }
     return null;
   };
   if (th === 'crypt') {
-    for (let k = 0; k < 4; k++) { const s = spot(); if (s) sarcophagus(p, s.x, s.z, s.ry, look, rng); }
     for (let k = 0; k < 3; k++) { const s = spot(); if (s) { bones(p, s.x, s.z, rng); if (rng.next() < 0.6) candles(p, s.x + 0.8, s.z + 0.5, look, rng); } }
+    if (wd > 25 && dp > 25) {
+      // an inlaid slab in the floor, candles at its corners
+      p.prop.push(paint(put(box(6, 0.05, 4), cx, Y0 + 0.025, cz), look.stone2));
+      for (const [ox, oz] of [[-2.6, -1.6], [2.6, 1.6]]) candles(p, cx + ox, cz + oz, look, rng);
+    }
   } else if (th === 'cinder') {
-    for (let k = 0; k < 2; k++) { const s = spot(); if (s) brazier(p, s.x, s.z, look, rng); }
-    for (let k = 0; k < 2; k++) { const s = spot(); if (s) anvil(p, s.x, s.z, s.ry + rng.next()); }
     if (wd > 25) { const s = spot(); if (s) lavaPool(p, s.x, s.z, look, rng); }
+    for (let k = 0; k < 2; k++) { const s = spot(); if (s) rubble(p, s.x, s.z, look.stone2, rng, 4, 1.4); }
   } else if (th === 'ice') {
-    for (let k = 0; k < 3; k++) { const s = spot(); if (s) crystals(p, s.x, s.z, look, rng, 1.3, true); }
     for (let k = 0; k < 2; k++) { const s = spot(); if (s) rubble(p, s.x, s.z, look.stone2, rng, 5, 2); }
   } else {
-    for (let k = 0; k < 3; k++) { const s = spot(); if (s) mushrooms(p, s.x, s.z, look, rng, true); }
-    for (let k = 0; k < 2; k++) {
-      const s = spot();
-      if (!s) continue;
-      // a fallen, moss-grown log
-      p.prop.push(paint(put(new THREE.CylinderGeometry(0.45, 0.55, 4 + rng.next() * 2, 8).rotateZ(Math.PI / 2), s.x, Y0 + 0.4, s.z, s.ry + Math.PI / 2 + (rng.next() - 0.5)), '#4a3622'));
-    }
-  }
-  if (th === 'crypt' && wd > 25 && dp > 25) {
-    // a dais with a stone altar between the pillars
-    p.prop.push(paint(put(box(6, 0.3, 4), cx, Y0 + 0.15, cz), look.stone2));
-    p.prop.push(paint(put(box(2.4, 1.0, 1.2), cx, Y0 + 0.8, cz), look.stone));
-    candles(p, cx - 0.8, cz, look, rng);
-    candles(p, cx + 0.8, cz, look, rng);
+    for (let k = 0; k < 2; k++) { const s = spot(); if (s) mushrooms(p, s.x, s.z, look, rng, true); }
   }
 }
 
@@ -933,6 +944,7 @@ function* buildSteps(d: DungeonDef): Generator<void, Built> {
     }
   });
   yield;
+  dressPieces(parts, th, look, d, rng);
   doorways(parts, th, look, d, grid);
   exitPortal(parts, look, d, grid, rng);
 
