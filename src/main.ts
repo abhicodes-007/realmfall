@@ -228,7 +228,8 @@ function boot() {
       focus.x += (p.x - focus.x) * Math.min(1, dt * 30);
       focus.z += (p.z - focus.z) * Math.min(1, dt * 30);
       focus.y = p.y + 0.5 + 1.2 * raceHeight(raceBody(p)); // eye level for a troll or a thistlekin
-      if (Math.abs(focus.x - p.x) > 20 || Math.abs(focus.z - p.z) > 20) { focus.x = p.x; focus.z = p.z; }
+      // after a jump (travel, a dungeon door, a respawn) the camera starts behind the hero
+      if (Math.abs(focus.x - p.x) > 20 || Math.abs(focus.z - p.z) > 20) { focus.x = p.x; focus.z = p.z; controls.snapBehind(); }
       controls.place(renderer.camera, focus.x, focus.y, focus.z);
       renderer.focus.set(p.x, p.y, p.z);
       renderer.hidePlayer = controls.distance < 3;

@@ -1739,7 +1739,7 @@ export class World {
   }
 
   /** Places the player somewhere instantly (teleporters). */
-  teleport(x: number, z: number, name: string) {
+  teleport(x: number, z: number, name: string, facing?: number) {
     const p = this.player!;
     if (this.t - p.lastCombat < 8) {
       this.log('You can’t travel while in combat!', 'error');
@@ -1747,6 +1747,7 @@ export class World {
     }
     p.x = x;
     p.z = z;
+    if (facing !== undefined) p.facing = facing;
     p.target = null;
     p.attacking = false;
     this.log(`You are transported to ${name}.`, 'system');
@@ -1984,13 +1985,15 @@ export class World {
     }
   }
 
-  travelOptions(): { label: string; x: number; z: number; name: string }[] {
+  travelOptions(): { label: string; x: number; z: number; name: string; facing?: number }[] {
     const ch = this.char!, p = this.player!;
-    const out: { label: string; x: number; z: number; name: string }[] = [];
+    const out: { label: string; x: number; z: number; name: string; facing?: number }[] = [];
     const town = siteById(`town${ch.realm}`), gate = siteById(`gate${ch.realm}`);
     const nearTown = dist(p, town) < 80;
-    if (!nearTown) out.push({ label: town.name, x: town.x + Math.cos(town.facing) * 6, z: town.z + Math.sin(town.facing) * 6, name: town.name });
-    if (dist(p, gate) > 40) out.push({ label: `${gate.name} (the Frontier)`, x: gate.x + Math.cos(gate.facing) * 8, z: gate.z + Math.sin(gate.facing) * 8, name: gate.name });
+    if (!nearTown) out.push({ label: town.name, x: town.x + Math.cos(town.facing) * 6, z: town.z + Math.sin(town.facing) * 6, name: town.name, facing: town.facing });
+    // arrive out past the gate's ring of stones, facing the frontier, so the camera behind the
+    // hero stands in the open rather than inside the portal arch
+    if (dist(p, gate) > 40) out.push({ label: `${gate.name} (the Frontier)`, x: gate.x + Math.cos(gate.facing) * 16, z: gate.z + Math.sin(gate.facing) * 16, name: gate.name, facing: gate.facing });
     if (!nearTown) {
       for (const k of this.keeps) {
         if (k.owner !== ch.realm || dist(p, k.site) < 40) continue;

@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.70.0',
+    date: '2026-11-30',
+    title: 'A clear view at the gate',
+    notes: [
+      'Travelling to your realm’s gate through the Porter no longer leaves the camera wedged between the gate’s great standing stones, which filled both sides of the view with grey slabs. You now arrive just beyond the ring of stones, facing out toward the frontier, with the camera behind you.',
+      'Whenever you arrive somewhere new at once (by the Porter, through a dungeon door, or back from the dead), the camera now starts behind you.',
+    ],
+  },
+  {
     version: '0.69.0',
     date: '2026-11-30',
     title: 'Volley rains arrows',
