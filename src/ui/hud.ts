@@ -8,7 +8,7 @@ import type { Renderer } from '../render/scene';
 import { iconUrl } from './icons';
 import { sfx } from './audio';
 import { formatMoney } from '../game/items';
-import { ownerColor } from '../render/structures';
+import { drawShield } from '../render/heraldry';
 import { LINES, freePoints, lineOf } from '../game/specs';
 import { dungeonAt, startOf, type Theme } from '../game/dungeon';
 import { THEMES } from '../render/dungeons';
@@ -545,11 +545,7 @@ export class Hud {
     for (const k of w.keeps) {
       const [x, y] = toS(k.site.x, k.site.z);
       if (x < -10 || y < -10 || x > S + 10 || y > S + 10) continue;
-      g.fillStyle = ownerColor(k.owner);
-      g.strokeStyle = '#000';
-      g.lineWidth = 1.5;
-      g.fillRect(x - 5, y - 5, 10, 10);
-      g.strokeRect(x - 5, y - 5, 10, 10);
+      drawShield(g, k.owner, x - 8, y - 9, 16, 18, '#111', 1.25);
     }
     w.near(p.x, p.z, span * 0.75, (e) => {
       if (e === p || e.dead || e.kind === 'door' || !w.canSee(p, e)) return;

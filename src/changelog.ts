@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.57.0',
+    date: '2026-11-30',
+    title: 'Realm standards',
+    notes: [
+      'Each realm has its own device. Valmora flies a tower with three battlements, Eldwyn a branching oak, and Hroth a mountain split by a cleft. A neutral keep, Highcrown among them, flies a hollow diamond.',
+      'The same device is on the shield when you choose a realm, on the banners and flag of a keep, and on that keep’s marker on the war map. A keep under attack still shows crossed swords beside its name.',
+    ],
+  },
+  {
     version: '0.56.0',
     date: '2026-11-30',
     title: 'Maps in the dungeon’s colours',
