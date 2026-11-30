@@ -215,6 +215,9 @@ export class Panels {
       this.hud.tip(null);
       this.bagPanel();
       if (this.open.has('char')) this.charPanel();
+      // The half-second poll also does this, but a click that changes the bag should update the glow now.
+      this.bagKey = `${ch.bag.map((it) => it.uid).join(',')}|${ch.level}|${ch.copper}`;
+      document.querySelector('[data-b="bag"]')?.classList.toggle('has-up', ch.bag.some((it) => isUpgrade(it, ch.equip[it.slot], ch.level)));
     };
     body.querySelectorAll<HTMLElement>('.stock').forEach((d) => {
       const it = stock[+d.dataset.i!];
