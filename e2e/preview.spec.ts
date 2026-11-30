@@ -13,6 +13,12 @@ test('the creation screen shows the hero you are choosing', async ({ page }) => 
     return { drawn: p.drawn, height: p.rig.height, race: p.e.race, cls: p.e.cls };
   });
   await expect(page.locator('.preview canvas')).toBeVisible();
+  // Watch every frame: the stand is empty or shows the real model, never the old block-built one.
+  await page.evaluate(() => {
+    const seen = (window as any).previewSeen = new Set();
+    const watch = () => { seen.add((window as any).game.title.preview?.drawn ?? null); requestAnimationFrame(watch); };
+    watch();
+  });
   await expect.poll(drawn, { timeout: 60_000 }).toBe('warden');
   await expect(page.locator('.preview-cap')).toHaveText('Valmoran Warden');
   const plain = await preview();
@@ -33,6 +39,8 @@ test('the creation screen shows the hero you are choosing', async ({ page }) => 
   expect(await page.evaluate(() => (window as any).game.title.preview.rig.body.getObjectByName('Head').children.filter((c: any) => c.name === 'Tusk').length)).toBe(2);
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/preview-troll.png' });
+
+  expect(await page.evaluate(() => [...(window as any).previewSeen])).not.toContain('blocks');
 
   // The hero enters with the face the preview showed.
   await page.locator('#title input').fill('Grunhild');

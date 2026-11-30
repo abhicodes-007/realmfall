@@ -24,6 +24,7 @@ import { bowDraw } from './bow';
 import { shade } from './palette';
 import { raceBody, raceHeight, shapeHero } from './race';
 import { fromZero } from './anim';
+import { ModelCache } from './cache';
 
 /** Bones the legs layer animates; every other bone belongs to the upper body. */
 const LOWER = /^(Hips|Thigh_|Shin_|Foot_)/;
@@ -61,7 +62,7 @@ function split(clip: THREE.AnimationClip, lower: boolean) {
   return new THREE.AnimationClip(`${clip.name}${lower ? 'Lower' : 'Upper'}`, clip.duration, tracks);
 }
 
-export async function loadHero(model: HeroModel) {
+async function loadHero(model: HeroModel) {
   const { url, height } = MODELS[model];
   const { scene, animations } = await new GLTFLoader().loadAsync(url);
   fromZero(animations);
@@ -79,6 +80,10 @@ export async function loadHero(model: HeroModel) {
   };
 }
 export type HeroAsset = Awaited<ReturnType<typeof loadHero>>;
+
+/** Every hero model, loaded once and shared by the game and the creation screen. */
+export const heroAssets = new ModelCache(loadHero, 'hero model');
+export const HERO_MODELS = Object.keys(MODELS) as HeroModel[];
 
 /** Which gear a look shows: the weapon, shield, headgear (hair under hats and crowns), cape and a robe for cloth. */
 export function gearFor(e: Entity, L: Look): Set<string> {

@@ -9,8 +9,8 @@ import { Grass } from './grass';
 import { buildStructures, ownerColor, type KeepView } from './structures';
 import { DungeonView, THEMES } from './dungeons';
 import { dungeonAt } from '../game/dungeon';
-import { CREATURES, buildCreature, loadCreature, type CreatureAsset } from './creatures';
-import { buildHero, heroModel, loadHero, type HeroAsset, type HeroModel } from './hero';
+import { CREATURES, buildCreature, creatureAssets } from './creatures';
+import { HERO_MODELS, buildHero, heroAssets, heroModel } from './hero';
 import { buildRig, animate, attachGlow, schoolColor, type Rig } from './models';
 
 export interface PlateInfo { text: string; sub?: string; color: string; show: boolean }
@@ -24,18 +24,13 @@ interface View {
   plateKey?: string;
   /** drawn as a shadow: hidden, but seen by us */
   ghost?: boolean;
-  /** drawn with a sculpted hero model rather than blocks */
+  /** drawn with a sculpted hero model */
   sculpted?: boolean;
 }
 
-/**
- * People, outlaws and cultists included, near the camera are drawn with the sculpted class models, and with blocks farther out.
- * They swap in inside SCULPT_IN metres and back out beyond SCULPT_OUT, so nobody flickers at the
- * edge, and at most SCULPT_MAX at a time, so a big battle stays affordable.
- */
-const SCULPT_IN = 45, SCULPT_OUT = 60, SCULPT_MAX = 28;
+/** People, outlaws and cultists included, are drawn with the sculpted class models, near or far. */
 const PEOPLE = new Set(['player', 'soldier', 'guard', 'lord', 'npc', 'adventurer', 'companion']);
-/** Monsters that are people too. Trolls, ogres, giants, ghouls and the undead wait for sculpts of their own. */
+/** Monsters that are people too, drawn with the hero models. */
 const FOLK = new Set(['brigand', 'brigand_archer', 'brigand_chief', 'cultist', 'grave_caller', 'fallen']);
 
 /** One shared shadowy material for anyone hidden whom we can still see. */
@@ -60,9 +55,7 @@ export class Renderer {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   private w: World;
-  private creatures = new Map<string, CreatureAsset>();
   private grass: Grass;
-  private heroes = new Map<HeroModel, HeroAsset | null>();
   private views = new Map<number, View>();
   private sun = new THREE.DirectionalLight('#fff3dc', 2.2);
   private hemi = new THREE.HemisphereLight('#bcd6ff', '#5a5040', 1.1);
@@ -86,13 +79,9 @@ export class Renderer {
 
   constructor(canvas: HTMLCanvasElement, w: World) {
     this.w = w;
-    // Keep the procedural creatures playable during loading and on a failed download.
-    for (const variant of Object.keys(CREATURES)) {
-      loadCreature(variant).then(asset => {
-        this.creatures.set(variant, asset);
-        for (const [id, view] of this.views) if (view.e.mob?.variant === variant) this.drop(id);
-      }).catch(error => console.warn(`Using the procedural ${variant}:`, error));
-    }
+    // Fetch every model now; each creature and person appears once its own model is in.
+    creatureAssets.preload(Object.keys(CREATURES));
+    heroAssets.preload(HERO_MODELS);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
@@ -397,25 +386,18 @@ export class Renderer {
     return sp;
   }
 
-  private heroFor(e: Entity) {
-    const model = heroModel(e);
-    if (!this.heroes.has(model)) {
-      // Keep the player playable while the download is pending or if it fails.
-      this.heroes.set(model, null);
-      loadHero(model).then(asset => {
-        this.heroes.set(model, asset);
-        // anyone drawn from blocks while it loaded picks it up next frame
-      }).catch(error => console.warn('Using the block-built hero:', error));
-    }
-    return this.heroes.get(model);
-  }
-
-  /** Builds and adds the view for an entity: its creature model, sculpted hero, or blocks. */
-  private makeView(e: Entity, sculpt: boolean, at?: { pos: THREE.Vector3; facing: number }): View {
-    const asset = e.mob?.variant ? this.creatures.get(e.mob.variant) : undefined;
-    const hero = sculpt ? this.heroFor(e) : undefined;
-    const rig = asset ? buildCreature(e, asset) : hero ? buildHero(e, hero) : buildRig(e);
-    const v: View = { e, rig, pos: at?.pos ?? new THREE.Vector3(e.x, e.y, e.z), facing: at?.facing ?? e.facing, sculpted: !!hero };
+  /**
+   * Builds and adds the view for an entity from its creature or hero model. Returns nothing while
+   * that model is still downloading, so nobody is drawn as a stand-in first. Blocks are only for a
+   * model that failed to download, so the game stays playable.
+   */
+  private makeView(e: Entity): View | undefined {
+    const person = e.mob ? FOLK.has(e.mob.id) : PEOPLE.has(e.kind);
+    const creature = e.mob?.variant ? creatureAssets.get(e.mob.variant) : undefined;
+    const hero = !creature && person ? heroAssets.get(heroModel(e)) : undefined;
+    if (creature === undefined && hero === undefined && (e.mob?.variant || person)) return undefined;
+    const rig = creature ? buildCreature(e, creature) : hero ? buildHero(e, hero) : buildRig(e);
+    const v: View = { e, rig, pos: new THREE.Vector3(e.x, e.y, e.z), facing: e.facing, sculpted: !!hero };
     this.views.set(e.id, v);
     this.scene.add(rig.root);
     return v;
@@ -432,29 +414,14 @@ export class Renderer {
     const tgt = p ? w.get(p.target) : undefined;
     const seen = new Set<number>();
     const smooth = 1 - Math.exp(-dt * 18);
-    let sculpted = 0;
-    for (const v of this.views.values()) if (v.sculpted) sculpted++;
     for (const e of w.list) {
       const dx = e.x - cam.x, dz = e.z - cam.z;
       const d2 = dx * dx + dz * dz;
       if (d2 > 200 * 200 && e !== p && e !== tgt) continue;
       if (e.kind === 'door') continue;
       seen.add(e.id);
-      let v = this.views.get(e.id);
-      // swap between sculpted and block-built people as they come near or go far
-      const person = e.mob ? FOLK.has(e.mob.id) : PEOPLE.has(e.kind);
-      const want = person && (e === p || (v?.sculpted ? d2 < SCULPT_OUT * SCULPT_OUT : d2 < SCULPT_IN * SCULPT_IN && sculpted < SCULPT_MAX));
-      if (v && want !== !!v.sculpted && (!want || this.heroFor(e))) {
-        if (v.sculpted) sculpted--;
-        const keep = { pos: v.pos.clone(), facing: v.facing };
-        this.drop(e.id);
-        v = this.makeView(e, want, keep);
-        if (v.sculpted) sculpted++;
-      }
-      if (!v) {
-        v = this.makeView(e, want);
-        if (v.sculpted) sculpted++;
-      }
+      const v = this.views.get(e.id) ?? this.makeView(e);
+      if (!v) continue;
       const before = v.pos.clone();
       if (v.pos.distanceToSquared(new THREE.Vector3(e.x, e.y, e.z)) > 100) v.pos.set(e.x, e.y, e.z);
       else v.pos.lerp(new THREE.Vector3(e.x, e.y, e.z), e === p ? Math.min(1, smooth * 1.6) : smooth);
