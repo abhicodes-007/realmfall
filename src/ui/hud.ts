@@ -13,6 +13,7 @@ import { LINES, freePoints, lineOf } from '../game/specs';
 import { dungeonAt, startOf, type Theme } from '../game/dungeon';
 import { THEMES } from '../render/dungeons';
 import { REALM_ABILITIES, RA_BY_ID, raFree, raBlocked, realmLevelText, type RaId } from '../game/realm';
+import { companionCastLine } from './castline';
 
 const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string) => root.querySelector(sel) as T;
 
@@ -288,6 +289,7 @@ export class Hud {
       ($(cb, 'i')).style.width = `${Math.min(100, k * 100)}%`;
       $(cb, 'span').textContent = `${ab.name}${p.cast.focus ? ' (focused)' : ''}`;
     } else cb.style.display = 'none';
+    this.partyCasts();
     if (this.bannerTimer > 0) {
       this.bannerTimer -= dt;
       if (this.bannerTimer <= 0) $(this.root, '#banner').classList.remove('show');
@@ -359,7 +361,7 @@ export class Hud {
     const key = cs.map((c) => c.id).join(',');
     if (box.dataset.k !== key) {
       box.dataset.k = key;
-      box.innerHTML = cs.map((c) => `<div class="pm" data-id="${c.id}"><div class="pmn"><b></b><small></small></div><div class="bar hp"><i></i></div><div class="bar pw"><i></i></div></div>`).join('');
+      box.innerHTML = cs.map((c) => `<div class="pm" data-id="${c.id}"><div class="pmn"><b></b><small></small></div><div class="bar hp"><i></i></div><div class="bar pw"><i></i></div><div class="pmcast"><span></span><i></i></div></div>`).join('');
       box.querySelectorAll<HTMLElement>('.pm').forEach((el) => el.addEventListener('click', () => { p.target = +el.dataset.id!; }));
     }
     box.querySelectorAll<HTMLElement>('.pm').forEach((el) => {
@@ -374,6 +376,27 @@ export class Hud {
       pw.style.display = c.maxPower ? 'block' : 'none';
       ($(pw, 'i')).style.width = `${c.maxPower ? (c.power / c.maxPower) * 100 : 0}%`;
     });
+    this.partyCasts();
+  }
+
+  /** The spell or shot a companion is in, and whom it will land on. Idle frames stay blank. */
+  private partyCasts() {
+    const w = this.w, p = w.player;
+    if (!p) return;
+    for (const el of this.root.querySelectorAll<HTMLElement>('#party .pm')) {
+      const line = el.querySelector<HTMLElement>('.pmcast');
+      if (!line) continue;
+      const c = w.get(+el.dataset.id!);
+      if (!c?.cast) { line.classList.remove('on'); continue; }
+      const target = w.get(c.cast.target);
+      const visible = !!target && (!w.hostile(p, target) || w.canSee(p, target));
+      const info = companionCastLine(c, c.cast, w.t, p.id, target, visible);
+      line.classList.add('on');
+      line.classList.toggle('heal', info.heal);
+      line.classList.toggle('notime', info.progress == null);
+      line.querySelector('span')!.textContent = info.label;
+      (line.querySelector('i') as HTMLElement).style.width = info.progress == null ? '0' : `${info.progress * 100}%`;
+    }
   }
 
   private frame(el: HTMLElement, e: Entity, self: boolean) {

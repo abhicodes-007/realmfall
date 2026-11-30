@@ -13,6 +13,15 @@ export const CHANGELOG: Release[] = [
     notes: ['Grass and patches of wildflowers now reach about ninety metres across open fields. As you approach, the wider clumps give way to individual blades.'],
   },
   {
+    version: '0.60.0',
+    date: '2026-11-30',
+    title: 'Who the heal is for',
+    notes: [
+      'A companion’s frame now shows the spell or shot they are in the middle of, and who it will land on. A heal reads “Mend → You”, or a companion’s name, with a thin bar that fills until it lands.',
+      'An attack names the enemy when you can see them. Someone already hidden stays hidden. The line goes away when the cast finishes, is interrupted, or that companion falls or leaves. An instant ability does not grow a bar.',
+    ],
+  },
+  {
     version: '0.59.0',
     date: '2026-11-30',
     title: 'A spark on the shield, a glint on the blade',
