@@ -183,9 +183,7 @@ export function buildStructures(w: World) {
       darkWood.push(place(new THREE.BoxGeometry(0.8, 1.6, 0.8), h.x + Math.cos(h.rot) * (h.w / 2 - 1), y0 + 6.2, h.z + Math.sin(h.rot) * (h.w / 2 - 1)));
       valmoranFacade(h, hi, y0, { plaster, wood, darkWood });
     } else if (h.realm === 1) {
-      const rad = Math.min(h.w, h.d) * 0.55;
-      plaster.push(place(new THREE.CylinderGeometry(rad, rad, 3.6, 10), h.x, y0 + 1.8, h.z));
-      thatch.push(place(new THREE.ConeGeometry(rad + 1.2, 4.2, 10), h.x, y0 + 5.6, h.z));
+      eldwynRoundhouse(h, hi, y0, { plaster, thatch, wood, darkWood, darkStone });
     } else {
       darkWood.push(place(new THREE.BoxGeometry(h.w, 3.4, h.d + 3), h.x, y0 + 1.7, h.z, -h.rot));
       thatch.push(place(gable(h.w + 1.6, h.d + 3.8, 4.2), h.x, y0 + 3.3, h.z, -h.rot));
@@ -316,6 +314,66 @@ function valmoranFacade(h: { x: number; z: number; w: number; d: number; rot: nu
   at(new THREE.BoxGeometry(h.w - 0.4, 0.2, 0.1), 0, 4.6, fz + 0.06);
   if (variant === 2) window(0, 5.35, fz, 'x', 1);
   else at(new THREE.BoxGeometry(0.22, 2.6, 0.1), 0, 5.75, fz + 0.06);
+}
+
+/**
+ * An Eldwyn roundhouse: living timber bent round a family hearth. A stone plinth; timber ribs that
+ * rise from it and curve in under the eave; woven wattle bands between them over daub; a thick,
+ * uneven eave under two courses of thatch and a smoke vent; a recessed entrance framed by bent
+ * posts, facing the square (local +z). Seeded per house: a porch on some, and the size of the eave.
+ */
+function eldwynRoundhouse(h: { x: number; z: number; w: number; d: number; rot: number }, i: number, y0: number, b: Record<'plaster' | 'thatch' | 'wood' | 'darkWood' | 'darkStone', THREE.BufferGeometry[]>) {
+  const rad = Math.min(h.w, h.d) * 0.55;
+  const at = (list: THREE.BufferGeometry[], g: THREE.BufferGeometry, x = 0, y = 0, z = 0) => list.push(place(g.translate(x, y, z), h.x, y0, h.z, -h.rot));
+  let seed = (i * 7919 + 13) >>> 0;
+  const rand = () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x9e3779b9 | 0) >>> 0) / 4294967296;
+  const eave = rad + 1.3 + rand() * 0.5;
+  const porch = i % 3 === 0;
+  // plinth and daub wall
+  at(b.darkStone, new THREE.CylinderGeometry(rad + 0.3, rad + 0.45, 0.55, 14), 0, 0.27, 0);
+  at(b.plaster, new THREE.CylinderGeometry(rad, rad, 3.4, 14), 0, 2.2, 0);
+  // ribs: bent timbers from the plinth up the wall and in under the eave, the doorway left clear
+  const ribs = 10;
+  for (let k = 0; k < ribs; k++) {
+    const a = (k / ribs) * Math.PI * 2 + Math.PI / ribs;
+    if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.42) continue; // the doorway, toward +z
+    const ca = Math.cos(a), sa = Math.sin(a), r0 = rad + 0.08;
+    const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(ca * (r0 + 0.12), 0.5, sa * (r0 + 0.12)), new THREE.Vector3(ca * (r0 + 0.05), 3.4, sa * (r0 + 0.05)), new THREE.Vector3(ca * (r0 - 0.6), 4.05, sa * (r0 - 0.6)));
+    at(b.darkWood, new THREE.TubeGeometry(curve, 6, 0.13, 5, false));
+  }
+  // wattle: woven bands round the wall, between the ribs
+  for (const [y, t] of [[1.25, 0.07], [1.85, 0.06], [2.45, 0.07], [3.05, 0.06]] as const) {
+    // the ring's gap turned to the doorway, at +z
+    const g = new THREE.TorusGeometry(rad + 0.06, t, 4, 28, Math.PI * 2 - 0.9).rotateX(Math.PI / 2).rotateY(-(Math.PI / 2 + 0.45));
+    at(b.wood, g, 0, y, 0);
+  }
+  // the eave: a thick, uneven skirt of thatch, then two courses climbing to the vent
+  const skirt = new THREE.CylinderGeometry(eave, eave + 0.25, 0.7, 16, 1, false);
+  const sp = skirt.attributes.position as THREE.BufferAttribute;
+  for (let k = 0; k < sp.count; k++) {
+    const x = sp.getX(k), z = sp.getZ(k), a = Math.atan2(z, x);
+    const f = 1 + Math.sin(a * 5 + i) * 0.03 + Math.sin(a * 11 + i * 2) * 0.02;
+    sp.setX(k, x * f); sp.setZ(k, z * f);
+    if (sp.getY(k) < 0) sp.setY(k, sp.getY(k) - Math.abs(Math.sin(a * 7 + i)) * 0.18);
+  }
+  skirt.computeVertexNormals();
+  at(b.thatch, skirt, 0, 3.75, 0);
+  at(b.thatch, new THREE.ConeGeometry(eave - 0.1, 2.3, 16, 1, true), 0, 5.15, 0);
+  at(b.thatch, new THREE.ConeGeometry(eave * 0.62, 2.4, 14), 0, 6.55, 0);
+  // smoke vent at the top
+  at(b.darkWood, new THREE.CylinderGeometry(0.28, 0.34, 0.6, 7), 0, 7.75, 0);
+  at(b.thatch, new THREE.ConeGeometry(0.52, 0.45, 7), 0, 8.2, 0);
+  // the doorway: a dark recess framed by two bent posts and an arched lintel
+  at(b.darkWood, new THREE.BoxGeometry(1.3, 2.25, 0.5), 0, 1.65, rad - 0.12);
+  for (const s of [-1, 1]) at(b.darkWood, new THREE.CylinderGeometry(0.13, 0.16, 2.6, 6), s * 0.8, 1.85, rad + 0.12);
+  at(b.darkWood, new THREE.TorusGeometry(0.8, 0.13, 5, 10, Math.PI), 0, 3.05, rad + 0.12);
+  at(b.wood, new THREE.BoxGeometry(1.7, 0.18, 0.7), 0, 0.6, rad + 0.35);
+  if (porch) {
+    // a small thatched porch on two posts
+    for (const s of [-1, 1]) at(b.darkWood, new THREE.CylinderGeometry(0.1, 0.12, 2.9, 6), s * 1.0, 1.95, rad + 1.25);
+    const g = gable(2.6, 1.7, 0.9);
+    at(b.thatch, g, 0, 3.35, rad + 0.75);
+  }
 }
 
 export function siteLabelPos(w: World, s: Site) {
