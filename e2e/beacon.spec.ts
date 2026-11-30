@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { watchpost } from '../src/game/beacon';
 
 test.use({ viewport: { width: 800, height: 600 } });
 const eventually = expect.configure({ timeout: 30_000 });
@@ -16,13 +17,12 @@ test('the Captain offers a recruit and the brazier answers the use key', async (
   await page.keyboard.press('f');
   await page.getByRole('button', { name: 'Take a Warden with me' }).click();
   await eventually(page.locator('#task')).toContainText('Watchpost');
-  await page.evaluate(() => {
+  const post = watchpost(0);
+  await page.evaluate(({ x, z }) => {
     const w = (window as any).game.world;
-    const c = w.list.find((e: any) => e.realm === w.player.realm && e.role === 'healer');
-    // The healer stands on the road axis, fourteen metres from the town centre.
-    w.player.x = c.x + Math.cos(c.facing - Math.PI) * 81;
-    w.player.z = c.z + Math.sin(c.facing - Math.PI) * 81;
-  });
+    w.player.x = x;
+    w.player.z = z;
+  }, post);
   await eventually(page.locator('#prompt')).toContainText('Deliver the warning');
   await page.keyboard.press('f');
   await eventually(page.locator('#task')).toContainText('Protect the signal runner');
