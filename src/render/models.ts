@@ -46,6 +46,10 @@ export interface Rig {
   legs: THREE.Object3D[];
   arms: THREE.Object3D[]; // [right, left]
   glow?: THREE.Mesh;
+  /** what gathers in the hand while casting: an orb, Fire Bolt's coal, Frost Lance's growing shard */
+  glowStyle?: GlowStyle;
+  /** how long the current cast takes, for the shard to grow over */
+  castDur?: number;
   height: number;
   kind: 'humanoid' | 'quadruped' | 'spider' | 'sprite' | 'treant' | 'none';
   phase: number;
@@ -424,7 +428,7 @@ export function animate(r: Rig, e: Entity, dt: number, moved: number, now: numbe
     if (r.casting) r.castT += dt;
     if (r.glow) {
       r.glow.visible = !!r.casting && !r.bow && !e.dead;
-      if (r.glow.visible) r.glow.scale.setScalar(0.8 + Math.sin(now * 12) * 0.2);
+      if (r.glow.visible) glowPose(r, now);
     }
     return;
   }
@@ -508,19 +512,48 @@ export function animate(r: Rig, e: Entity, dt: number, moved: number, now: numbe
   if (right) { right.rotation.z = ra; right.rotation.x = rx; }
   if (left) { left.rotation.z = la; left.rotation.x = lx; }
   if (r.cape) r.cape.rotation.z = -0.1 - (walking ? 0.25 + Math.sin(r.phase * 2) * 0.05 : 0);
+  if (r.casting) r.castT += dt;
   if (r.glow) {
     r.glow.visible = !!r.casting && !r.bow;
-    if (r.glow.visible) r.glow.scale.setScalar(0.8 + Math.sin(now * 12) * 0.2);
+    if (r.glow.visible) glowPose(r, now);
   }
 }
 
-export function attachGlow(r: Rig, color: string) {
+/** The hand effect's pulse: an orb breathes, a coal flickers tight and hot, a shard grows over the cast. */
+function glowPose(r: Rig, now: number) {
+  const g = r.glow!;
+  if (r.glowStyle === 'coal') g.scale.setScalar(0.85 + Math.sin(now * 31) * 0.06 + Math.sin(now * 17) * 0.05);
+  else if (r.glowStyle === 'shard') {
+    const k = Math.min(1, r.castT / Math.max(0.3, r.castDur ?? 2));
+    g.scale.setScalar(0.25 + 0.75 * k);
+    g.rotation.x = now * 2.5;
+  } else g.scale.setScalar(0.8 + Math.sin(now * 12) * 0.2);
+}
+
+export type GlowStyle = 'orb' | 'coal' | 'shard';
+const GLOW_GEO: Record<GlowStyle, () => THREE.BufferGeometry> = {
+  orb: () => ico(0.14, 1),
+  coal: () => ico(0.12, 1),
+  // three facets, pointing out ahead of the hand
+  shard: () => new THREE.ConeGeometry(0.075, 0.6, 3).rotateZ(-Math.PI / 2),
+};
+
+export function attachGlow(r: Rig, color: string, style: GlowStyle = 'orb', castDur = 2) {
   if (r.kind !== 'humanoid') return;
+  if (r.glow && r.glowStyle !== style) {
+    r.body.remove(r.glow);
+    r.glow.geometry.dispose();
+    (r.glow.material as THREE.Material).dispose();
+    r.glow = undefined;
+  }
   if (!r.glow) {
-    r.glow = new THREE.Mesh(ico(0.14, 1), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }));
+    r.glow = new THREE.Mesh(GLOW_GEO[style](), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: style === 'coal' ? 1 : 0.9 }));
     r.glow.position.set(0.55, 1.55, 0);
     r.body.add(r.glow);
+    r.glowStyle = style;
   }
+  r.glow.rotation.set(0, 0, 0);
+  r.castDur = castDur;
   (r.glow.material as THREE.MeshBasicMaterial).color.set(color);
 }
 
