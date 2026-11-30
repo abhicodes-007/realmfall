@@ -1224,11 +1224,11 @@ export class World {
     if (ab.target === 'enemy' && target) victims.push(target);
     if (ab.target === 'enemyAoe' && target) {
       this.near(target.x, target.z, ab.radius ?? 8, (o) => { if (this.hostile(e, o)) victims.push(o); });
-      this.events.push({ type: 'aoe', x: target.x, z: target.z, r: ab.radius ?? 8, school: ab.school, id: e.id });
+      this.events.push({ type: 'aoe', x: target.x, z: target.z, r: ab.radius ?? 8, school: ab.school, id: e.id, ab: ab.id });
     }
     if (ab.target === 'pbaoe') {
       this.near(e.x, e.z, ab.radius ?? 8, (o) => { if (this.hostile(e, o)) victims.push(o); });
-      this.events.push({ type: 'aoe', x: e.x, z: e.z, r: ab.radius ?? 8, school: ab.school, id: e.id });
+      this.events.push({ type: 'aoe', x: e.x, z: e.z, r: ab.radius ?? 8, school: ab.school, id: e.id, ab: ab.id });
     }
     if (ab.target === 'self') {
       for (const f of ab.effects ?? []) this.addEffect(e, e, f);

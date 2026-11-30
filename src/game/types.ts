@@ -192,7 +192,7 @@ export type GameEvent =
   /** an instant ability goes off (spells and shots end with castEnd instead) */
   | { type: 'ability'; id: number; ab: string; target?: number }
   | { type: 'projectile'; from: number; to: number; school: string; /** the spell, when one was cast */ ab?: string; /** false when it was resisted or missed */ hit?: boolean }
-  | { type: 'aoe'; x: number; z: number; r: number; school: string; id: number }
+  | { type: 'aoe'; x: number; z: number; r: number; school: string; id: number; /** the ability, so some can have their own art */ ab?: string }
   | { type: 'death'; id: number }
   | { type: 'levelup'; level: number }
   | { type: 'capture'; keep: number; realm: Team }
