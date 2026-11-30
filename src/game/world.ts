@@ -1256,11 +1256,14 @@ export class World {
     }
     for (const v of victims) {
       if (!ab.keepsHidden) this.engage(e, v); // a Shadowstep doesn't alert its target
-      if (ab.school !== 'melee' && ab.school !== 'ranged') this.events.push({ type: 'projectile', from: e.id, to: v.id, school: ab.school });
-      else if (ab.school === 'ranged' && ab.target === 'enemy') this.events.push({ type: 'projectile', from: e.id, to: v.id, school: 'arrow' });
+      let shot: Extract<GameEvent, { type: 'projectile' }> | null = null;
+      if (ab.school !== 'melee' && ab.school !== 'ranged') shot = { type: 'projectile', from: e.id, to: v.id, school: ab.school, ab: ab.id, hit: true };
+      else if (ab.school === 'ranged' && ab.target === 'enemy') shot = { type: 'projectile', from: e.id, to: v.id, school: 'arrow', ab: ab.id, hit: true };
+      if (shot) this.events.push(shot);
       let amount = 0, crit = false;
       if (ab.power) {
         const res = this.defenseRoll(e, v, 'spell');
+        if (shot) shot.hit = res === 'hit';
         if (res !== 'hit') {
           this.reportAvoid(e, v, res);
           continue;
@@ -1269,6 +1272,7 @@ export class World {
       } else if (ab.bonus !== undefined) {
         const ranged = ab.school === 'ranged';
         const res = this.defenseRoll(e, v, ranged ? 'ranged' : 'melee');
+        if (shot) shot.hit = res === 'hit';
         if (res !== 'hit') {
           this.reportAvoid(e, v, res);
           continue;

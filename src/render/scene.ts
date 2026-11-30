@@ -243,7 +243,8 @@ export class Renderer {
           if (v) {
             v.rig.casting = ev.ab;
             v.rig.castT = 0;
-            attachGlow(v.rig, schoolColor(ABILITIES[ev.ab]?.school ?? 'energy'));
+            const style = ev.ab === 'fire_bolt' ? 'coal' : ev.ab === 'frost_lance' ? 'shard' : 'orb';
+            attachGlow(v.rig, style === 'coal' ? '#ffb347' : style === 'shard' ? '#cfefff' : schoolColor(ABILITIES[ev.ab]?.school ?? 'energy'), style, ABILITIES[ev.ab]?.cast ?? 2);
           }
           break;
         }
@@ -252,7 +253,11 @@ export class Renderer {
           if (v) v.rig.casting = null;
           break;
         }
-        case 'projectile': this.projectile(ev.from, ev.to, ev.school); break;
+        case 'projectile':
+          if (ev.ab === 'fire_bolt') this.fireBolt(ev.from, ev.to, ev.hit !== false);
+          else if (ev.ab === 'frost_lance') this.frostLance(ev.from, ev.to, ev.hit !== false);
+          else this.projectile(ev.from, ev.to, ev.school);
+          break;
         case 'aoe': this.aoe(ev.x, ev.z, ev.r, ev.school); break;
         case 'levelup': if (this.w.player) this.pillar(this.w.player, ev.level < 0 ? '#ff6b5a' : '#ffe58a'); break;
         case 'heal': {
@@ -315,6 +320,216 @@ export class Renderer {
         if (arrow) o.rotateY(Math.PI / 2);
       },
       dispose: () => { g.dispose(); m.dispose(); },
+    });
+  }
+
+  /** Where a spell leaves the caster's hand, and where it lands on the target. */
+  private ends(a: View, b: View) {
+    const start = a.pos.clone().add(new THREE.Vector3(0, a.rig.height * 0.7, 0));
+    const end = () => b.pos.clone().add(new THREE.Vector3(0, b.rig.height * 0.55, 0));
+    return { start, end };
+  }
+
+  /** A soft round dot, so embers aren't drawn as squares. */
+  private static dot: THREE.Texture | null = null;
+  private emberDot() {
+    if (!Renderer.dot) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 32;
+      const x = c.getContext('2d')!, gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+      Renderer.dot = new THREE.CanvasTexture(c);
+    }
+    return Renderer.dot;
+  }
+
+  /** Fire Bolt: a dense coal with a short ragged tail of embers; a low outward puff where it lands. */
+  private fireBolt(from: number, to: number, hit: boolean) {
+    const a = this.views.get(from), b = this.views.get(to);
+    if (!a || !b) return;
+    const { start, end } = this.ends(a, b);
+    const o = new THREE.Group();
+    const coreG = new THREE.IcosahedronGeometry(0.17, 1), shellG = new THREE.IcosahedronGeometry(0.3, 1);
+    const coreM = new THREE.MeshBasicMaterial({ color: '#fff0b0', transparent: true });
+    const shellM = new THREE.MeshBasicMaterial({ color: '#ff7a1a', transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false });
+    o.add(new THREE.Mesh(coreG, coreM), new THREE.Mesh(shellG, shellM));
+    // the tail: a capped handful of embers dropped behind the coal, each fading as it falls
+    const N = 14;
+    const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), age = new Float32Array(N).fill(9), vel = new Float32Array(N * 3);
+    const tg = new THREE.BufferGeometry();
+    tg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    tg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const tm = new THREE.PointsMaterial({ size: 0.3, map: this.emberDot(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const tail = new THREE.Points(tg, tm);
+    tail.frustumCulled = false;
+    this.scene.add(tail);
+    const d = start.distanceTo(end());
+    let next = 0, last = -1;
+    this.scene.add(o);
+    this.fx.push({
+      obj: o, t: 0, dur: Math.max(0.12, d / 38),
+      update: (f, k) => {
+        const e = end();
+        o.position.lerpVectors(start, e, k);
+        o.position.y += Math.sin(k * Math.PI) * 0.3;
+        const fade = hit ? 1 : 1 - Math.max(0, (k - 0.7) / 0.3);
+        coreM.opacity = fade;
+        shellM.opacity = 0.6 * fade;
+        o.scale.setScalar(hit ? 1 : 0.6 + 0.4 * fade);
+        const dt = last < 0 ? 0 : f.t - last;
+        last = f.t;
+        // shed one ember a frame while time runs, ring-buffered
+        if (dt > 0) {
+          const i = next++ % N;
+          age[i] = 0;
+          pos[i * 3] = o.position.x + (Math.random() - 0.5) * 0.15;
+          pos[i * 3 + 1] = o.position.y + (Math.random() - 0.5) * 0.15;
+          pos[i * 3 + 2] = o.position.z + (Math.random() - 0.5) * 0.15;
+          vel[i * 3] = (Math.random() - 0.5) * 0.8; vel[i * 3 + 1] = 0.3 + Math.random() * 0.5; vel[i * 3 + 2] = (Math.random() - 0.5) * 0.8;
+        }
+        for (let j = 0; j < N; j++) {
+          age[j] += dt;
+          pos[j * 3] += vel[j * 3] * dt; pos[j * 3 + 1] += vel[j * 3 + 1] * dt; pos[j * 3 + 2] += vel[j * 3 + 2] * dt;
+          const life = Math.max(0, 1 - age[j] / 0.45) * fade;
+          col[j * 3] = life; col[j * 3 + 1] = life * 0.45; col[j * 3 + 2] = life * 0.1;
+        }
+        tg.attributes.position.needsUpdate = true;
+        tg.attributes.color.needsUpdate = true;
+      },
+      dispose: () => {
+        coreG.dispose(); shellG.dispose(); coreM.dispose(); shellM.dispose();
+        this.scene.remove(tail); tg.dispose(); tm.dispose();
+        if (hit) this.emberPuff(end());
+      },
+    });
+  }
+
+  /** A low ring of embers thrown outward from a Fire Bolt's hit, with a brief flash. */
+  private emberPuff(at: THREE.Vector3) {
+    const N = 12;
+    const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), vel: number[] = [];
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2 + Math.random() * 0.4, sp = 2.4 + Math.random() * 1.6;
+      vel.push(Math.cos(a) * sp, 0.4 + Math.random() * 0.8, Math.sin(a) * sp);
+      pos.set([at.x, at.y - 0.3, at.z], i * 3);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const m = new THREE.PointsMaterial({ size: 0.3, map: this.emberDot(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const pts = new THREE.Points(g, m);
+    pts.frustumCulled = false;
+    const flashG = new THREE.IcosahedronGeometry(0.35, 1);
+    const flashM = new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const flash = new THREE.Mesh(flashG, flashM);
+    flash.position.copy(at);
+    const o = new THREE.Group();
+    o.add(pts, flash);
+    this.scene.add(o);
+    let last = 0;
+    this.fx.push({
+      obj: o, t: 0, dur: 0.45,
+      update: (f, k) => {
+        const dt = f.t - last; last = f.t;
+        for (let i = 0; i < N; i++) {
+          pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
+          vel[i * 3] *= 0.9; vel[i * 3 + 2] *= 0.9;
+          const life = 1 - k;
+          col[i * 3] = life; col[i * 3 + 1] = life * 0.5; col[i * 3 + 2] = life * 0.12;
+        }
+        g.attributes.position.needsUpdate = true;
+        g.attributes.color.needsUpdate = true;
+        flash.scale.setScalar(1 + k * 1.8);
+        flashM.opacity = Math.max(0, 1 - k * 2.5);
+      },
+      dispose: () => { g.dispose(); m.dispose(); flashG.dispose(); flashM.dispose(); },
+    });
+  }
+
+  /** Frost Lance: a long three-faceted shard flying point-first with a thin straight wake; splinters on a hit. */
+  private frostLance(from: number, to: number, hit: boolean) {
+    const a = this.views.get(from), b = this.views.get(to);
+    if (!a || !b) return;
+    const { start, end } = this.ends(a, b);
+    // three faces in three shades, so the shard reads as cut ice
+    const sg = new THREE.ConeGeometry(0.1, 1.25, 3).rotateX(Math.PI / 2).toNonIndexed();
+    const n = sg.attributes.position.count, sc = new Float32Array(n * 3);
+    for (let i = 0; i < n; i += 3) {
+      const f = [[0.85, 0.95, 1], [0.6, 0.82, 0.98], [0.75, 0.9, 1]][(i / 3) % 3];
+      for (let j = 0; j < 3; j++) sc.set(f, (i + j) * 3);
+    }
+    sg.setAttribute('color', new THREE.BufferAttribute(sc, 3));
+    const sm = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true });
+    const shard = new THREE.Mesh(sg, sm);
+    const wg = new THREE.CylinderGeometry(0.018, 0.018, 1, 4).rotateX(Math.PI / 2);
+    const wm = new THREE.MeshBasicMaterial({ color: '#9fdcff', transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
+    const wake = new THREE.Mesh(wg, wm);
+    const o = new THREE.Group();
+    o.add(shard, wake);
+    this.scene.add(o);
+    const d = start.distanceTo(end());
+    this.fx.push({
+      obj: o, t: 0, dur: Math.max(0.12, d / 44),
+      update: (_f, k) => {
+        const e = end();
+        const p = new THREE.Vector3().lerpVectors(start, e, k);
+        shard.position.copy(p);
+        shard.lookAt(e);
+        // the wake: up to 3 m of thin straight line behind the point
+        const len = Math.max(0.01, Math.min(3, p.distanceTo(start)));
+        const dir = e.clone().sub(start).normalize();
+        wake.position.copy(p).addScaledVector(dir, -len / 2 - 0.5);
+        wake.lookAt(p);
+        wake.scale.set(1, 1, len);
+        const fade = hit ? 1 : 1 - Math.max(0, (k - 0.7) / 0.3);
+        sm.opacity = fade;
+        wm.opacity = 0.5 * fade;
+      },
+      dispose: () => {
+        sg.dispose(); sm.dispose(); wg.dispose(); wm.dispose();
+        if (hit) { const dir = end().sub(start).normalize(); this.splinters(end().addScaledVector(dir, -0.45), dir); }
+      },
+    });
+  }
+
+  /** A few angular splinters of ice flung on from where a Frost Lance struck. */
+  private splinters(at: THREE.Vector3, dir: THREE.Vector3) {
+    const o = new THREE.Group();
+    const g = new THREE.TetrahedronGeometry(0.16, 0);
+    const m = new THREE.MeshBasicMaterial({ color: '#d8f2ff', transparent: true });
+    // a brief cold flash where it struck
+    const fg = new THREE.OctahedronGeometry(0.3, 0);
+    const fm = new THREE.MeshBasicMaterial({ color: '#9fdcff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const flash = new THREE.Mesh(fg, fm);
+    flash.position.copy(at);
+    o.add(flash);
+    const parts: { mesh: THREE.Mesh; v: THREE.Vector3; spin: THREE.Vector3 }[] = [];
+    for (let i = 0; i < 6; i++) {
+      const mesh = new THREE.Mesh(g, m);
+      mesh.position.copy(at);
+      mesh.scale.set(0.6 + Math.random() * 0.6, 1.2 + Math.random() * 1.2, 0.6 + Math.random() * 0.5);
+      const v = dir.clone().multiplyScalar(-1.2).add(new THREE.Vector3((Math.random() - 0.5) * 5, 1.2 + Math.random() * 2.2, (Math.random() - 0.5) * 5));
+      parts.push({ mesh, v, spin: new THREE.Vector3(Math.random() * 9, Math.random() * 9, Math.random() * 9) });
+      o.add(mesh);
+    }
+    this.scene.add(o);
+    let last = 0;
+    this.fx.push({
+      obj: o, t: 0, dur: 0.55,
+      update: (f, k) => {
+        const dt = f.t - last; last = f.t;
+        for (const p of parts) {
+          p.v.y -= 9 * dt;
+          p.mesh.position.addScaledVector(p.v, dt);
+          p.mesh.rotation.x += p.spin.x * dt; p.mesh.rotation.y += p.spin.y * dt; p.mesh.rotation.z += p.spin.z * dt;
+        }
+        m.opacity = 1 - k * k;
+        flash.scale.setScalar(1 + k * 2);
+        flash.rotation.y = k * 2;
+        fm.opacity = Math.max(0, 0.9 - k * 3);
+      },
+      dispose: () => { g.dispose(); m.dispose(); fg.dispose(); fm.dispose(); },
     });
   }
 

@@ -7,6 +7,16 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.67.0',
+    date: '2026-11-30',
+    title: 'Fire Bolt and Frost Lance',
+    notes: [
+      'You can now tell a Wizard’s first two spells apart at a glance. Fire Bolt gathers into a hot, flickering coal in the hand, flies trailing a short tail of embers, and throws a low ring of sparks where it lands.',
+      'Frost Lance grows into a long three-sided shard of ice in the hand, flies point-first with a thin straight wake, and breaks into splinters of ice on a hit.',
+      'A spell that is resisted fades away in flight instead of striking. An interrupted cast only loses what was gathering in the hand.',
+    ],
+  },
+  {
     version: '0.66.0',
     date: '2026-11-30',
     title: 'A tidier war map',
