@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.66.0',
+    date: '2026-11-30',
+    title: 'A tidier war map',
+    notes: [
+      'Names on the war map no longer pile on top of each other. Around Valmora, the realm’s name, Caer Lumen, the Lumen Gate, the dungeon doors and the nearby keeps can each be read: a name that would cover another, or a marker, moves above, beside or a little further from its marker.',
+      'Dungeon door names on the map now have the same dark outline as the other names, so they read against the land.',
+    ],
+  },
+  {
     version: '0.65.0',
     date: '2026-11-30',
     title: 'Doors and shutters in Caer Lumen',
