@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.72.0',
+    date: '2026-11-30',
+    title: 'Roundhouses of Tir Aenwy',
+    notes: [
+      'Eldwyn’s roundhouses are no longer plain grey drums. Each stands on a low stone plinth, with bent timber ribs and woven wattle bands round its walls, a thick, uneven skirt of thatch under a second course, and a smoke vent at the top.',
+      'Every roundhouse has a framed doorway with an arched lintel facing the square, and some have a small thatched porch.',
+    ],
+  },
+  {
     version: '0.71.0',
     date: '2026-11-30',
     title: 'Wheel ruts on the roads',
