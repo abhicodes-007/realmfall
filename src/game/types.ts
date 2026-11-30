@@ -20,6 +20,8 @@ export interface Effect {
   perTick?: number;
   /** imbue: what each melee hit lands on the target */
   proc?: EffectDef;
+  /** the ability that put it there, so its ticks can be drawn as that spell's */
+  ab?: string;
 }
 
 export interface Weapon {
@@ -184,7 +186,7 @@ export interface CharSave {
 export type GameEvent =
   | { type: 'swing'; id: number; target: number; style?: string }
   | { type: 'dmg'; id: number; src: number; amount: number; crit: boolean; school: string; result: 'hit' | 'miss' | 'parry' | 'block' | 'evade' | 'resist' }
-  | { type: 'heal'; id: number; src: number; amount: number; tick?: boolean }
+  | { type: 'heal'; id: number; src: number; amount: number; tick?: boolean; /** the healing spell, if one did it */ ab?: string }
   | { type: 'castStart'; id: number; ab: string }
   | { type: 'castEnd'; id: number; ab: string; ok: boolean }
   /** an instant ability goes off (spells and shots end with castEnd instead) */
@@ -197,6 +199,6 @@ export type GameEvent =
   | { type: 'breach'; keep: number }
   | { type: 'spawn'; id: number }
   | { type: 'despawn'; id: number }
-  | { type: 'buff'; id: number; name: string };
+  | { type: 'buff'; id: number; name: string; ab?: string };
 
 export type LogKind = 'hit-out' | 'hit-in' | 'miss' | 'spell' | 'heal' | 'xp' | 'loot' | 'system' | 'realm' | 'chat' | 'say' | 'error' | 'death';

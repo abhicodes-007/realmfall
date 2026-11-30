@@ -262,12 +262,19 @@ export class Renderer {
         case 'levelup': if (this.w.player) this.pillar(this.w.player, ev.level < 0 ? '#ff6b5a' : '#ffe58a'); break;
         case 'heal': {
           const v = this.views.get(ev.id);
-          if (v && ev.amount > 0) this.sparkle(v, '#7dff9a');
+          if (!v || ev.amount <= 0) break;
+          // a heal only draws a flourish for those near the hero, so distant healers don't catch the eye
+          const near = !this.w.player || Math.hypot(v.pos.x - this.w.player.x, v.pos.z - this.w.player.z) < 45;
+          if ((ev.ab === 'mend' || ev.ab === 'greater_mend') && !ev.tick) { if (near) this.ribbons(v, ev.ab === 'greater_mend'); }
+          else if (ev.ab === 'renew' && ev.tick) { if (near) this.leaf(v, false); }
+          else this.sparkle(v, '#7dff9a');
           break;
         }
         case 'buff': {
           const v = this.views.get(ev.id);
-          if (v) this.sparkle(v, '#9fd0ff');
+          if (!v) break;
+          if (ev.ab === 'renew') { if (!this.w.player || Math.hypot(v.pos.x - this.w.player.x, v.pos.z - this.w.player.z) < 45) this.leaf(v, true); }
+          else this.sparkle(v, '#9fd0ff');
           break;
         }
         case 'dmg': {
@@ -581,6 +588,113 @@ export class Renderer {
         m.opacity = 1 - k;
       },
       dispose: () => { g.dispose(); m.dispose(); },
+    });
+  }
+
+  /**
+   * Mend: two thin ribbons rise from the recipient's feet, round either side, and meet before
+   * the chest. Greater Mend sweeps a broader arc. They follow the recipient and fade.
+   */
+  private ribbons(v: View, greater: boolean) {
+    const o = new THREE.Group();
+    const R = greater ? 0.85 : 0.6, h = v.rig.height;
+    const chest = h * 0.62, face = -v.facing;
+    const mats: THREE.MeshBasicMaterial[] = [], geos: THREE.BufferGeometry[] = [];
+    for (const side of [-1, 1]) {
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 16; i++) {
+        const s = i / 16;
+        // from behind the body, round the side, to a point just in front of the chest
+        const a = face + Math.PI + side * s * Math.PI * (greater ? 1.1 : 1);
+        const r = R * (1 - s) + 0.32 * s;
+        pts.push(new THREE.Vector3(Math.cos(a) * r, 0.08 + chest * Math.pow(s, 0.85), -Math.sin(a) * r));
+      }
+      const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 32, greater ? 0.05 : 0.035, 5, false);
+      const m = new THREE.MeshBasicMaterial({ color: greater ? '#d6ffc8' : '#b4ffc8', transparent: true, depthWrite: false });
+      o.add(new THREE.Mesh(g, m));
+      mats.push(m);
+      geos.push(g);
+    }
+    // where they meet, a small bright knot
+    const kg = new THREE.OctahedronGeometry(greater ? 0.14 : 0.1, 0), km = new THREE.MeshBasicMaterial({ color: '#eaffe0', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const knot = new THREE.Mesh(kg, km);
+    knot.position.set(Math.cos(face) * 0.32, 0.08 + chest, -Math.sin(face) * 0.32);
+    o.add(knot);
+    this.scene.add(o);
+    this.fx.push({
+      obj: o, t: 0, dur: 1.1,
+      update: (_f, k) => {
+        o.position.copy(v.pos);
+        // climb for the first third, then fade
+        const grow = Math.min(1, k / 0.35);
+        for (const g of geos) g.setDrawRange(0, Math.floor((g.index!.count * grow) / 6) * 6);
+        const fade = k < 0.35 ? 1 : 1 - (k - 0.35) / 0.65;
+        for (const m of mats) m.opacity = fade;
+        km.opacity = k < 0.3 ? 0 : fade;
+        knot.scale.setScalar(k < 0.3 ? 0.01 : 1 + (k - 0.3) * 1.5);
+        knot.rotation.y = k * 4;
+      },
+      dispose: () => { for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); kg.dispose(); km.dispose(); },
+    });
+  }
+
+  private static leafGeo: THREE.BufferGeometry | null = null;
+  /**
+   * Renew: a small leaf by the recipient's shoulder. It unfurls when Renew is cast and pulses
+   * once on each tick that heals. It's a brief mote each time, so nothing lingers once Renew ends.
+   */
+  private leaf(v: View, unfurl: boolean) {
+    if (!Renderer.leafGeo) {
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0);
+      sh.quadraticCurveTo(0.2, 0.18, 0, 0.42);
+      sh.quadraticCurveTo(-0.2, 0.18, 0, 0);
+      Renderer.leafGeo = new THREE.ShapeGeometry(sh, 6);
+    }
+    const m = new THREE.MeshBasicMaterial({ color: '#c6ff9e', transparent: true, side: THREE.DoubleSide, depthWrite: false });
+    const rim = new THREE.MeshBasicMaterial({ color: '#1d5a22', transparent: true, side: THREE.DoubleSide, depthWrite: false });
+    const vein = new THREE.MeshBasicMaterial({ color: '#2f7a2c', transparent: true, side: THREE.DoubleSide, depthWrite: false });
+    const leaf = new THREE.Mesh(Renderer.leafGeo, m);
+    leaf.renderOrder = 4;
+    // a dark rim behind, so the leaf reads against sky and grass alike
+    const back = new THREE.Mesh(Renderer.leafGeo, rim);
+    back.scale.set(1.18, 1.12, 1);
+    back.position.set(0, -0.025, -0.002);
+    back.renderOrder = 3;
+    leaf.add(back);
+    const vg = new THREE.PlaneGeometry(0.025, 0.34).translate(0, 0.2, 0.002);
+    const vm = new THREE.Mesh(vg, vein);
+    vm.renderOrder = 5;
+    leaf.add(vm);
+    const o = new THREE.Group();
+    o.add(leaf);
+    this.scene.add(o);
+    const h = v.rig.height;
+    this.fx.push({
+      obj: o, t: 0, dur: unfurl ? 1.4 : 0.8,
+      update: (_f, k) => {
+        // beside the head, over the shoulder: clear of the body and below the nameplate
+        const side = -v.facing + Math.PI / 2;
+        o.position.set(v.pos.x + Math.cos(side) * 0.5, v.pos.y + h * 0.68, v.pos.z - Math.sin(side) * 0.5);
+        o.scale.setScalar(1.5);
+        o.lookAt(this.camera.position.x, o.position.y, this.camera.position.z);
+        if (unfurl) {
+          // opens from a curled bud, sways, fades
+          const open = Math.min(1, k / 0.35);
+          leaf.scale.set(0.15 + 0.85 * open, 0.4 + 0.6 * open, 1);
+          leaf.rotation.z = (1 - open) * 1.2 + Math.sin(k * 9) * 0.1 * open;
+        } else {
+          // one gentle pulse
+          const p = Math.sin(Math.min(1, k / 0.6) * Math.PI);
+          leaf.scale.setScalar(0.8 + 0.35 * p);
+          leaf.rotation.z = 0.15;
+        }
+        const fade = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+        m.opacity = 0.95 * fade;
+        rim.opacity = 0.9 * fade;
+        vein.opacity = 0.9 * fade;
+      },
+      dispose: () => { m.dispose(); rim.dispose(); vein.dispose(); vg.dispose(); },
     });
   }
 
