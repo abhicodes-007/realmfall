@@ -7,6 +7,16 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.54.0',
+    date: '2026-11-30',
+    title: 'Solid stone',
+    notes: [
+      'Pillars, sarcophagi, anvils, braziers, crystal clusters and root stumps in the dungeons are now solid. You, your companions and the monsters walk round them instead of through them.',
+      'A pillar blocks sight. Step behind one and archers and casters lose their shot, so you can pull a pack round a pillar to bring it to you. Low furniture such as a sarcophagus or an anvil can still be seen and shot over.',
+      'The furniture now stands against the walls, out of doorways and clear of where monsters wait. The great halls have an inlaid slab in place of their altar, so the middle of the room is open for the fight.',
+    ],
+  },
+  {
     version: '0.53.0',
     date: '2026-11-29',
     title: 'No stall at the door',
