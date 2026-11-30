@@ -5,10 +5,9 @@ import { hash2 } from '../game/rng';
 import { groundColor, groundY } from './terrain';
 import { swayMaterial } from './props';
 
-const RADIUS = 30;     // metres of grass around the player
-const CELL = 0.62;     // one chance of a tuft per cell
+const NEAR_RADIUS = 30;
+const MEADOW_RADIUS = 90;
 const MOVE = 4;        // re-plant once the player has moved this far
-const MAX_TUFTS = 7500, MAX_FLOWERS = 900;
 
 /** Both windings of each triangle, all normals up: tufts are lit like the ground from either side. */
 function upFacing(pos: number[], col: number[]) {
@@ -45,6 +44,21 @@ function tuftGeometry() {
   return upFacing(pos, col);
 }
 
+/** A broad patch of blades at meadow distance. Each blade takes one triangle per side. */
+function meadowGeometry() {
+  const pos: number[] = [], col: number[] = [];
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4;
+    const dx = Math.cos(a), dz = Math.sin(a);
+    const radius = 0.16 + 0.08 * (i % 4);
+    const x = dx * radius, z = dz * radius;
+    pos.push(x - dz * 0.1, 0, z + dx * 0.1, x + dz * 0.1, 0, z - dx * 0.1,
+      x + dx * 0.16, 0.38 + (i % 3) * 0.09, z + dz * 0.16);
+    col.push(0.69, 0.69, 0.69, 0.76, 0.76, 0.76, 1.12, 1.12, 1.12);
+  }
+  return upFacing(pos, col);
+}
+
 /** A stem and a little four-petalled head; the head takes the instance colour. */
 function flowerGeometry() {
   const head = new THREE.OctahedronGeometry(0.095, 0).scale(1, 0.5, 1).translate(0, 0.3, 0);
@@ -73,20 +87,29 @@ const FLOWERS = ['#f4e26b', '#ffffff', '#c99be8', '#f08a5d', '#8ec5ff'];
  */
 export class Grass {
   readonly group = new THREE.Group();
-  private tufts: THREE.InstancedMesh;
-  private flowers: THREE.InstancedMesh;
+  private bands: GrassBand[];
   private cx = Infinity;
   private cz = Infinity;
 
   constructor(private geo: Geo) {
     const material = swayMaterial(0, 0.22, { flatShading: false });
-    this.tufts = new THREE.InstancedMesh(tuftGeometry(), material, MAX_TUFTS);
-    this.flowers = new THREE.InstancedMesh(flowerGeometry(), material, MAX_FLOWERS);
-    for (const m of [this.tufts, this.flowers]) {
-      m.receiveShadow = true;
-      m.frustumCulled = false;
-      m.count = 0;
-      this.group.add(m);
+    const flower = flowerGeometry();
+    const makeBand = (cell: number, radius: number, tuft: THREE.BufferGeometry, maxTufts: number, maxFlowers: number): GrassBand => ({
+      cell, radius, cells: new Map(),
+      tufts: new THREE.InstancedMesh(tuft, material, maxTufts),
+      flowers: new THREE.InstancedMesh(flower, material, maxFlowers),
+    });
+    this.bands = [
+      makeBand(0.62, NEAR_RADIUS, tuftGeometry(), 7500, 900),
+      makeBand(2.5, MEADOW_RADIUS, meadowGeometry(), 4300, 500),
+    ];
+    for (const band of this.bands) {
+      for (const mesh of [band.tufts, band.flowers]) {
+        mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        mesh.count = 0;
+        this.group.add(mesh);
+      }
     }
     this.group.name = 'grass';
   }
@@ -108,12 +131,10 @@ export class Grass {
     return base * (1 - smoothstep(0.3, 0.55, slope)) * (1 - smoothstep(18, 30, h)) * smoothstep(1.3, 2.2, h);
   }
 
-  /** What grows in each ground cell, worked out once and kept while the cell is near the player. */
-  private cells = new Map<number, Spot | null>();
-
-  private spot(i: number, j: number): Spot | null {
+  /** Both bands use the same ground and biome rules, sampled on different grids. */
+  private spot(i: number, j: number, cell: number): Spot | null {
     const seed = this.geo.seed;
-    const px = (i + hash2(i, j, seed + 1)) * CELL, pz = (j + hash2(i, j, seed + 2)) * CELL;
+    const px = (i + hash2(i, j, seed + 1)) * cell, pz = (j + hash2(i, j, seed + 2)) * cell;
     const h = this.geo.height(px, pz);
     const lush = this.lushness(px, pz, h);
     const roll = hash2(i, j, seed + 3);
@@ -139,48 +160,66 @@ export class Grass {
     if (Math.hypot(x - this.cx, z - this.cz) < MOVE) return;
     this.cx = x;
     this.cz = z;
+    const outdoors = Math.hypot(x, z) <= WORLD_R + MEADOW_RADIUS;
+    this.group.visible = outdoors;
+    if (outdoors) for (const band of this.bands) this.plant(band, x, z);
+  }
+
+  private plant(band: GrassBand, x: number, z: number) {
+    const { cell, radius, tufts, flowers, cells } = band;
+    const meadow = radius === MEADOW_RADIUS;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
     const up = new THREE.Vector3(0, 1, 0);
     let nt = 0, nf = 0;
-    const i0 = Math.floor((x - RADIUS) / CELL), i1 = Math.ceil((x + RADIUS) / CELL);
-    const j0 = Math.floor((z - RADIUS) / CELL), j1 = Math.ceil((z + RADIUS) / CELL);
+    const i0 = Math.floor((x - radius) / cell), i1 = Math.ceil((x + radius) / cell);
+    const j0 = Math.floor((z - radius) / cell), j1 = Math.ceil((z + radius) / cell);
     // forget cells well out of reach
-    for (const key of this.cells.keys()) {
+    for (const key of cells.keys()) {
       const i = Math.floor(key / 65536) - 32768, j = (key % 65536) - 32768;
-      if (Math.abs(i * CELL - x) > RADIUS + 10 || Math.abs(j * CELL - z) > RADIUS + 10) this.cells.delete(key);
+      if (Math.abs(i * cell - x) > radius + 10 || Math.abs(j * cell - z) > radius + 10) cells.delete(key);
     }
     for (let i = i0; i <= i1; i++) {
       for (let j = j0; j <= j1; j++) {
         const key = (i + 32768) * 65536 + (j + 32768);
-        let s = this.cells.get(key);
-        if (s === undefined) { s = this.spot(i, j); this.cells.set(key, s); }
+        let s = cells.get(key);
+        if (s === undefined) { s = this.spot(i, j, cell); cells.set(key, s); }
         if (!s) continue;
         const d = Math.hypot(s.x - x, s.z - z);
-        if (d > RADIUS) continue;
-        // shrink toward the edge of the patch so it fades in rather than pops
-        const size = s.size * (0.35 + 0.65 * (1 - smoothstep(RADIUS * 0.75, RADIUS, d)));
+        if (d > radius) continue;
+        // Fade the meadow in as the individual foreground blades fade away.
+        const overlap = meadow ? smoothstep(NEAR_RADIUS * 0.65, NEAR_RADIUS, d) : 1;
+        const size = s.size * overlap * (1 - smoothstep(radius * 0.75, radius, d));
+        if (size < 0.025) continue;
         q.setFromAxisAngle(up, s.angle);
         p.set(s.x, s.y, s.z);
         if (s.flower) {
-          if (nf >= MAX_FLOWERS) continue;
-          sc.setScalar(size * 1.1);
-          this.flowers.setMatrixAt(nf, m.compose(p, q, sc));
-          this.flowers.setColorAt(nf++, s.colour);
+          if (nf >= flowers.instanceMatrix.count) continue;
+          sc.setScalar(size * (meadow ? 1.7 : 1.1));
+          flowers.setMatrixAt(nf, m.compose(p, q, sc));
+          flowers.setColorAt(nf++, s.colour);
         } else {
-          if (nt >= MAX_TUFTS) continue;
+          if (nt >= tufts.instanceMatrix.count) continue;
           sc.set(size, size * s.tall, size);
-          this.tufts.setMatrixAt(nt, m.compose(p, q, sc));
-          this.tufts.setColorAt(nt++, s.colour);
+          tufts.setMatrixAt(nt, m.compose(p, q, sc));
+          tufts.setColorAt(nt++, s.colour);
         }
       }
     }
-    this.tufts.count = nt;
-    this.flowers.count = nf;
-    for (const mesh of [this.tufts, this.flowers]) {
+    tufts.count = nt;
+    flowers.count = nf;
+    for (const mesh of [tufts, flowers]) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   }
+}
+
+interface GrassBand {
+  cell: number;
+  radius: number;
+  cells: Map<number, Spot | null>;
+  tufts: THREE.InstancedMesh;
+  flowers: THREE.InstancedMesh;
 }
 
 interface Spot { x: number; y: number; z: number; angle: number; size: number; tall: number; flower: boolean; colour: THREE.Color }
