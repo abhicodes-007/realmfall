@@ -43,6 +43,25 @@ em { color: #7dff9a; font-style: normal; }
   .card-panel.creator { grid-template-columns: 1fr; }
   .preview { position: relative; height: 300px; }
 }
+/* The usual desktop is 1280×800. Keep the title, the name and Enter on screen there; shorter windows still scroll. */
+@media (max-height: 860px) {
+  #title { padding: 10px 16px 12px; }
+  .logo { margin-bottom: 6px; }
+  .logo h1 { font-size: clamp(36px, 5.5vw, 56px); line-height: 1; }
+  .logo p { font-size: 15px; letter-spacing: 0.14em; margin-top: 2px; }
+  .card-panel.creator { padding: 12px 16px 10px; gap: 16px; }
+  .card-panel h2 { margin: 2px 0 4px; font-size: 15px; }
+  .realms { gap: 8px; }
+  .realm { padding: 8px 10px; gap: 2px; }
+  .realm b { font-size: 17px; }
+  .realm small { line-height: 1.25; }
+  .classes, .races { gap: 6px; }
+  .cls, .race { padding: 6px 8px; }
+  .clsdesc { min-height: 0; margin: 4px 0; }
+  .namerow { margin: 4px 0 8px; }
+  .namerow input { padding: 6px 10px; }
+  .big { padding: 8px 18px; }
+}
 .card-panel h2 { font-size: 17px; color: var(--gold2); margin: 6px 0 10px; }
 .realms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .realm { text-align: left; padding: 12px; display: flex; flex-direction: column; gap: 6px; border-color: color-mix(in srgb, var(--c) 50%, transparent); background: linear-gradient(color-mix(in srgb, var(--d) 70%, #000), #15110b); }
