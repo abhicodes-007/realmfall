@@ -7,12 +7,30 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.55.1',
+    version: '0.57.1',
     date: '2026-11-30',
     title: 'Dismissing one companion leaves the others',
     notes: [
       'At the Captain, dismissing one companion no longer sends the rest of your company away and brings them back. The others keep their health, power, blessings, and who they were fighting.',
       'A companion who is down stays down. If you had the one who left selected, that selection clears. The open place in the company can be filled straight away.',
+    ],
+  },
+  {
+    version: '0.57.0',
+    date: '2026-11-30',
+    title: 'Realm standards',
+    notes: [
+      'Each realm has its own device. Valmora flies a tower with three battlements, Eldwyn a branching oak, and Hroth a mountain split by a cleft. A neutral keep, Highcrown among them, flies a hollow diamond.',
+      'The same device is on the shield when you choose a realm, on the banners and flag of a keep, and on that keep’s marker on the war map. A keep under attack still shows crossed swords beside its name.',
+    ],
+  },
+  {
+    version: '0.56.0',
+    date: '2026-11-30',
+    title: 'Maps in the dungeon’s colours',
+    notes: [
+      'Underground, the minimap takes on the dungeon’s own colours: warm stone in Barrowdeep, earth and moss in Rotheart Hollow, blue ice in Hrimgard Deep, and dark basalt in the Cinder Vault. A lighter rim marks the walls round what you have explored.',
+      'A dot in the dungeon’s glow marks the way out on the minimap.',
     ],
   },
   {
