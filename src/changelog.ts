@@ -7,12 +7,33 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.55.0',
+    version: '0.57.0',
     date: '2026-11-30',
     title: 'Realm standards',
     notes: [
       'Each realm has its own device. Valmora flies a tower with three battlements, Eldwyn a branching oak, and Hroth a mountain split by a cleft. A neutral keep, Highcrown among them, flies a hollow diamond.',
       'The same device is on the shield when you choose a realm, on the banners and flag of a keep, and on that keep’s marker on the war map. A keep under attack still shows crossed swords beside its name.',
+    ],
+  },
+  {
+    version: '0.56.0',
+    date: '2026-11-30',
+    title: 'Maps in the dungeon’s colours',
+    notes: [
+      'Underground, the minimap takes on the dungeon’s own colours: warm stone in Barrowdeep, earth and moss in Rotheart Hollow, blue ice in Hrimgard Deep, and dark basalt in the Cinder Vault. A lighter rim marks the walls round what you have explored.',
+      'A dot in the dungeon’s glow marks the way out on the minimap.',
+    ],
+  },
+  {
+    version: '0.55.0',
+    date: '2026-11-30',
+    title: 'Where the bosses wait',
+    notes: [
+      'Each boss now waits in a chamber you will remember, and its centrepiece shines through the dark from the doorway.',
+      'The Barrow King sits his throne on a stepped dais between two fire bowls, with burial urns either side and a tomb broken open beside him.',
+      'At the heart of Rotheart Hollow, roots wrench up into the roof round a split trunk, and its heartwood glows gold within.',
+      'In Hrimgard Deep the frost giant sleeps on a bed of packed ice under a fur, beside a frozen hoard of gold, with a great frost crystal at its head and icicles the size of spears overhead.',
+      'The Forge Regent stands before his furnace, its mouth roaring, its chimney rising through the rock, and a great anvil in front of it.',
     ],
   },
   {

@@ -10,7 +10,8 @@ import { sfx } from './audio';
 import { formatMoney } from '../game/items';
 import { drawShield } from '../render/heraldry';
 import { LINES, freePoints, lineOf } from '../game/specs';
-import { dungeonAt } from '../game/dungeon';
+import { dungeonAt, startOf, type Theme } from '../game/dungeon';
+import { THEMES } from '../render/dungeons';
 import { REALM_ABILITIES, RA_BY_ID, raFree, raBlocked, realmLevelText, type RaId } from '../game/realm';
 
 const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string) => root.querySelector(sel) as T;
@@ -503,14 +504,18 @@ export class Hud {
     const map = this.r.mapCanvas;
     const dg = dungeonAt(p.x, p.z);
     if (dg) {
-      // underground: the rooms, not the world
-      g.fillStyle = '#0c0b0a';
+      // underground: the rooms, not the world, in the dungeon's own colours
+      const pal = minimapPalette(dg.theme);
+      g.fillStyle = pal.dark;
       g.fillRect(0, 0, S, S);
       const ex = this.r.explored;
-      const box = (r: { x0: number; z0: number; x1: number; z1: number }) => g.fillRect(S / 2 + (r.x0 - p.x) * scale, S / 2 + (r.z0 - p.z) * scale, (r.x1 - r.x0) * scale, (r.z1 - r.z0) * scale);
+      const box = (r: { x0: number; z0: number; x1: number; z1: number }, grow = 0) => g.fillRect(S / 2 + (r.x0 - p.x) * scale - grow, S / 2 + (r.z0 - p.z) * scale - grow, (r.x1 - r.x0) * scale + grow * 2, (r.z1 - r.z0) * scale + grow * 2);
       const seen = (i: number) => !ex || ex.d !== dg || ex.seen[i];
+      // the walls round what has been seen: a lighter rim drawn under the floor, so only the outside shows
+      g.fillStyle = pal.edge;
+      dg.rects.forEach((r, i) => { if (seen(i)) box(r, 1.5); });
       // only the rooms seen this visit, and a stub of each way on out of them
-      g.fillStyle = '#3a3630';
+      g.fillStyle = pal.stub;
       dg.rects.forEach((r, i) => {
         if (seen(i)) return;
         for (const [j, q] of dg.rects.entries()) {
@@ -520,8 +525,14 @@ export class Hud {
           if (touches && o.x0 < o.x1 && o.z0 < o.z1) box(o);
         }
       });
-      g.fillStyle = '#5a554c';
+      g.fillStyle = pal.floor;
       dg.rects.forEach((r, i) => { if (seen(i)) box(r); });
+      // the way out
+      const s0 = startOf(dg);
+      g.fillStyle = pal.exit;
+      g.beginPath();
+      g.arc(S / 2 + (s0.x - 4 - p.x) * scale, S / 2 + (s0.z - p.z) * scale, 3.5, 0, Math.PI * 2);
+      g.fill();
     } else if (map) {
       const n = map.width;
       const k = n / (WORLD_R * 2);
@@ -611,4 +622,23 @@ export { nm, KEEPS };
 /** "Troll " before a class name, or nothing for those without a race. */
 function raceName(e: Entity) {
   return e.race ? `${RACES[e.race].name} ` : '';
+}
+
+/** Mix two #rrggbb colours. */
+function mixHex(a: string, b: string, t: number) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const ch = (sh: number) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t);
+  return `rgb(${ch(16)}, ${ch(8)}, ${ch(0)})`;
+}
+
+/** The minimap's colours underground, from the dungeon's own palette. */
+function minimapPalette(theme: Theme) {
+  const t = THEMES[theme];
+  return {
+    dark: t.fog,
+    floor: mixHex(t.stone, t.fog, 0.58),
+    stub: mixHex(t.stone, t.fog, 0.8),
+    edge: mixHex(t.stone, '#ffffff', 0.12),
+    exit: t.glow,
+  };
 }

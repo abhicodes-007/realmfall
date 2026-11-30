@@ -35,6 +35,12 @@ export interface DungeonDef {
   oz: number;
   rects: Rect[];
   spawns: DungeonSpawn[];
+  /**
+   * Where the boss chamber's centrepiece stands, against its back wall: a throne, a root mass,
+   * a giant's bed, a furnace. Decoration only (nobody collides with it), so `ry` is just the way
+   * it faces, toward the chamber's way in.
+   */
+  seat: { x: number; z: number; ry: number };
   /** solid things standing on the floor: pillars, and the large furniture along the walls */
   pieces: Piece[];
 }
@@ -63,6 +69,8 @@ interface Plan {
   packs: [number, number][];
   minis: [[number, number], [number, number]];
   boss: [number, number];
+  /** the boss chamber's centrepiece: x, z and facing */
+  seat: [number, number, number];
 }
 
 const HALL: [number, number, number, number] = [-10, -10, 10, 10];
@@ -86,6 +94,7 @@ const BARROW: Plan = {
   packs: [[45, 0], [75, 0], [50, -30], [121, 0], [142, 70], [168, 84]],
   minis: [[154, 0], [140, 132]],
   boss: [206, 136],
+  seat: [222, 136, -Math.PI / 2], // the king's throne, on the east wall, facing the way in
 };
 
 /** Rotheart Hollow: a crooked root passage, a grotto off the first glade, and a fork that rejoins at the hollow. */
@@ -107,6 +116,7 @@ const HOLLOW: Plan = {
   packs: [[58, -3], [70, -11], [52, -48], [37, -48], [140, 72], [160, 88]],
   minis: [[136, 3], [216, 79]],
   boss: [170, 137],
+  seat: [168, 156, Math.PI], // the heart of the hollow, against the north wall
 };
 
 /** Hrimgard Deep: wide caverns joined by narrow crevasses, a side cave, and a loop past a frozen chamber. */
@@ -127,6 +137,7 @@ const DEEP: Plan = {
   packs: [[58, -10], [74, -22], [50, 40], [121, -40], [105, 90], [135, 96]],
   minis: [[116, 35], [186, 90]],
   boss: [132, 142],
+  seat: [132, 160, Math.PI], // the giant's bed, along the north wall
 };
 
 interface Theme0 {
@@ -146,7 +157,8 @@ function build(id: string, realm: RealmId, name: string, theme: Theme, blurb: st
     { kind: 'mini', ...at(plan.minis[1]), boss: t.mini[1][0], mobs: t.mini[1][2], level: 17 },
     { kind: 'boss', ...at(plan.boss), boss: t.boss[0], mobs: t.boss[1], level: 18 },
   ];
-  return { id, realm, name, theme, levels: [13, 18], blurb, ox, oz, rects, spawns, pieces: [] };
+  const [sx, sz, sry] = plan.seat;
+  return { id, realm, name, theme, levels: [13, 18], blurb, ox, oz, rects, spawns, seat: { x: sx + ox, z: sz + oz, ry: sry }, pieces: [] };
 }
 
 export const HOME_DUNGEONS = [
@@ -173,6 +185,7 @@ export const UNDERDEEP: DungeonDef = {
   id: 'cinder_vault', realm: -1, name: 'The Cinder Vault', theme: 'cinder', levels: [16, 20],
   blurb: 'Beneath Highcrown, three stairs meet at a drowned forge. Its master still pays his tithe in enchanted steel.',
   ox: vaultX, oz: 0, pieces: [],
+  seat: { x: vaultX + 114, z: 77, ry: Math.PI }, // the Regent's furnace, on the north wall
   rects: [
     [-11, -10, 12, 10], [9, -4, 42, 4], [39, -14, 66, 14],
     [49, -44, 56, -11], [37, -66, 69, -41],
@@ -211,7 +224,8 @@ function furnish(d: DungeonDef): Piece[] {
     walkableRooms(d, x, z, r + 0.2)
     && Math.hypot(x - start.x, z - start.z) > r + 6
     && d.spawns.every((s) => Math.hypot(s.x - x, s.z - z) > r + (s.kind === 'pack' ? 5 : 8.5))
-    && out.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + r + 4.5);
+    && out.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + r + 4.5)
+    && Math.hypot(d.seat.x - x, d.seat.z - z) > r + 8;
   for (const r of d.rects) {
     const wd = r.x1 - r.x0, dp = r.z1 - r.z0;
     if (wd > 25 && dp > 25)

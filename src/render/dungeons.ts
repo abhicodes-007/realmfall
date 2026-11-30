@@ -189,7 +189,12 @@ function onRun(r: Run, t: number, out: number) {
 const faceOut = (r: Run) => Math.atan2(r.nx, r.nz);
 
 /** A source of light: a pool light can sit here. */
-interface Source { x: number; y: number; z: number; color: THREE.Color; power: number; phase: number }
+interface Source {
+  x: number; y: number; z: number; color: THREE.Color; power: number; phase: number;
+  /** a centrepiece's light: always gets a pool light while the hero is within KEEP metres */
+  keep?: boolean;
+}
+const KEEP = 60;
 
 // --- the parts of a dungeon ---------------------------------------------------------------
 
@@ -199,6 +204,8 @@ interface Parts {
   prop: THREE.BufferGeometry[];
   accent: THREE.BufferGeometry[];
   glow: THREE.BufferGeometry[];
+  /** glowing parts that shine through the fog: the boss chamber's centrepiece, seen from its door */
+  beacon: THREE.BufferGeometry[];
   halos: { x: number; y: number; z: number; color: string; size: number }[];
   sources: Source[];
 }
@@ -483,6 +490,116 @@ function stump(p: Parts, x: number, z: number, look: Look, rng: Rng) {
   p.sources.push({ x, y: Y0 + 2, z, color: new THREE.Color(look.light), power: 30, phase: rng.next() * 100 });
 }
 
+/**
+ * The boss chamber's centrepiece, against its back wall (see `seat` in game/dungeon.ts). Built in
+ * local space, +z facing out into the chamber, then turned and placed; decoration only.
+ */
+function centrepiece(p: Parts, th: Theme, look: Look, d: DungeonDef, rng: Rng) {
+  const { x: sx, z: sz, ry } = d.seat;
+  const cs = Math.cos(ry), sn = Math.sin(ry);
+  /** a local point to world */
+  const W = (lx: number, lz: number) => ({ x: sx + lx * cs + lz * sn, z: sz - lx * sn + lz * cs });
+  const at = (g: THREE.BufferGeometry, lx: number, ly: number, lz: number) => put(g.translate(lx, ly, lz), sx, Y0, sz, ry);
+  const light = (lx: number, ly: number, lz: number, color: string, power: number, halo = 3.5) => {
+    const w = W(lx, lz);
+    p.halos.push({ x: w.x, y: Y0 + ly, z: w.z, color, size: halo });
+    p.sources.push({ x: w.x, y: Y0 + ly + 0.5, z: w.z, color: new THREE.Color(color), power, phase: rng.next() * 100, keep: true });
+  };
+  if (th === 'crypt') {
+    // the Barrow King's throne on a stepped dais, burial urns either side, a tomb broken open
+    [[7, 5.4, -0.9], [5.6, 4.2, -1.4], [4.2, 3.0, -1.9]].forEach(([w, dd, z], i) => p.prop.push(paint(at(box(w, 0.25, dd), 0, 0.125 + i * 0.25, z), i % 2 ? look.stone : look.stone2)));
+    p.prop.push(paint(at(box(1.9, 0.6, 1.4), 0, 1.05, -2.0), look.stone));
+    p.prop.push(paint(at(box(1.9, 3.2, 0.4), 0, 2.35, -2.65), look.stone, 0.9));
+    for (const s of [-1, 1]) p.prop.push(paint(at(box(0.3, 0.55, 1.4), s * 0.95, 1.6, -2.0), look.stone2));
+    p.prop.push(paint(at(box(2.2, 0.3, 0.55), 0, 4.05, -2.65), look.stone2));
+    for (const s of [-0.7, 0, 0.7]) p.prop.push(paint(at(new THREE.ConeGeometry(0.16, s ? 0.5 : 0.8, 4), s, s ? 4.45 : 4.6, -2.65), '#c9a45a'));
+    p.prop.push(paint(at(box(1.5, 0.08, 0.6), 0, 1.4, -1.9), '#5a1a18'));
+    p.beacon.push(paint(at(new THREE.OctahedronGeometry(0.22, 0), 0, 4.0, -2.35), '#ffd77a'));
+    // fire bowls on tall stands either side of the throne
+    for (const s of [-1, 1]) {
+      p.prop.push(paint(at(new THREE.CylinderGeometry(0.12, 0.2, 2.2, 6), s * 2.1, 1.1, -1.6), '#2b2523'));
+      p.prop.push(paint(at(new THREE.CylinderGeometry(0.55, 0.3, 0.35, 8, 1, true), s * 2.1, 2.35, -1.6), '#2b2523'));
+      for (let i = 0; i < 3; i++) p.beacon.push(paint(at(new THREE.ConeGeometry(0.2, 0.7 + rng.next() * 0.4, 5), s * 2.1 + (rng.next() - 0.5) * 0.4, 2.8, -1.6 + (rng.next() - 0.5) * 0.4), i ? look.glow : '#ffe6a0'));
+      const f = W(s * 2.1, -1.6);
+      p.halos.push({ x: f.x, y: Y0 + 2.9, z: f.z, color: look.light, size: 3.5 });
+    }
+    const urn = new THREE.LatheGeometry([[0, 0], [0.42, 0.05], [0.62, 0.55], [0.55, 1.3], [0.32, 1.65], [0.4, 1.85], [0, 1.9]].map(([a, b]) => new THREE.Vector2(a, b)), 10);
+    for (const s of [-1, 1]) {
+      p.prop.push(paint(at(urn.clone(), s * 3.3, 0, -1.3), look.stone, 1.05));
+      candles(p, W(s * 3.3, 0.1).x, W(s * 3.3, 0.1).z, look, rng);
+    }
+    urn.dispose();
+    const t = W(-5.2, -0.6);
+    sarcophagus(p, t.x, t.z, ry + Math.PI / 2, look, rng);
+    rubble(p, W(-4.4, 1).x, W(-4.4, 1).z, look.stone2, rng, 6, 1.6);
+    light(0, 3.2, 0.5, look.light, 50, 6);
+  } else if (th === 'grove') {
+    // the heart of the hollow: roots wrench up into the roof round a split trunk, heartwood glowing within
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * (0.15 + (0.7 * i) / 6) + (rng.next() - 0.5) * 0.2;
+      const r0 = 3.2 + rng.next() * 1.4;
+      const pts = [
+        new THREE.Vector3(Math.cos(a) * r0, -0.1, -1.6 - Math.sin(a) * r0 * 0.5),
+        new THREE.Vector3(Math.cos(a) * r0 * 0.5, 1.6, -1.8 - Math.sin(a) * 0.6),
+        new THREE.Vector3(Math.cos(a) * 1.1, 3.4, -2.2),
+        new THREE.Vector3(Math.cos(a) * (1.4 + rng.next()), WALL_H + 0.3, -2.6 - rng.next()),
+      ];
+      p.prop.push(paint(at(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.32 + rng.next() * 0.22, 6, false), 0, 0, 0), look.stone, 0.7 + rng.next() * 0.2));
+    }
+    const half = (a: number) => new THREE.CylinderGeometry(1.1, 1.5, WALL_H + 0.2, 10, 1, true, a, Math.PI * 0.8);
+    p.prop.push(paint(at(half(0.25), 0, (WALL_H + 0.2) / 2, -2.2), look.stone, 0.85));
+    p.prop.push(paint(at(half(Math.PI + 0.25), 0, (WALL_H + 0.2) / 2, -2.2), look.stone, 0.8));
+    p.beacon.push(paint(at(new THREE.CylinderGeometry(0.55, 0.7, WALL_H - 0.4, 8), 0, (WALL_H - 0.4) / 2, -2.2), '#ffcf6a'));
+    p.beacon.push(paint(at(new THREE.CylinderGeometry(0.3, 0.4, WALL_H, 6), 0, WALL_H / 2, -2.2), '#fff0b0'));
+    for (let i = 0; i < 5; i++) {
+      const lx = (rng.next() - 0.5) * 6, lz = -0.5 + rng.next() * 1.5;
+      mushrooms(p, W(lx, lz).x, W(lx, lz).z, look, rng, false);
+    }
+    light(0, 2.4, -0.6, '#ffc46a', 50, 7);
+  } else if (th === 'ice') {
+    // the frost giant's bed of packed ice under a fur, a frozen hoard, icicles the size of spears
+    p.accent.push(paint(at(box(9, 0.9, 4), 0, 0.45, -1.8), look.accent, 0.95));
+    p.accent.push(paint(at(box(2, 0.7, 3.4), -3.6, 1.2, -1.8), look.accent, 1.1));
+    p.prop.push(paint(at(box(6.6, 0.22, 3.7), 0.9, 1.0, -1.75).rotateZ(0), '#6b5238'));
+    p.prop.push(paint(at(box(6.8, 0.12, 0.5), 0.9, 1.05, 0.15), '#7d6244'));
+    for (let i = 0; i < 26; i++) {
+      const a = rng.next() * Math.PI * 2, r = Math.sqrt(rng.next()) * 1.6;
+      p.prop.push(paint(at(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 8).rotateX((rng.next() - 0.5) * 1.2), 6.4 + Math.cos(a) * r, 0.05 + (1.6 - r) * 0.25 + rng.next() * 0.1, -1.0 + Math.sin(a) * r), '#d8b04a', 0.9 + rng.next() * 0.3));
+    }
+    p.prop.push(paint(at(new THREE.SphereGeometry(1.5, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.4, 1), 6.4, 0, -1.0), '#c9a03e'));
+    for (const [lx, lz, a] of [[5.2, -2.6, 0.2], [7.6, -2.4, -0.3]]) {
+      p.prop.push(paint(at(box(1.2, 0.8, 0.8).rotateY(a), lx, 0.4, lz), '#5a3c22'));
+      p.prop.push(paint(at(box(1.25, 0.12, 0.85).rotateY(a), lx, 0.85, lz), '#c9a45a'));
+    }
+    for (let lx = -6; lx <= 8; lx += 1.1 + rng.next() * 0.8) {
+      const len = 1.8 + rng.next() * 2.2;
+      p.accent.push(paint(at(new THREE.ConeGeometry(0.22 + len * 0.06, len, 6).rotateX(Math.PI), lx, WALL_H - len / 2, -3.6 + rng.next() * 0.8), look.accent, 0.9 + rng.next() * 0.2));
+    }
+    // a great frost crystal at the bed's head, lit from within
+    for (let i = 0; i < 5; i++) {
+      const h = 1.8 + rng.next() * 1.6;
+      p.beacon.push(paint(at(new THREE.OctahedronGeometry(1, 0).scale(0.3, h, 0.3).rotateZ((rng.next() - 0.5) * 0.7).rotateX((rng.next() - 0.5) * 0.5), -5.4 + (rng.next() - 0.5), h * 0.55, -2.6 + (rng.next() - 0.5) * 0.8), i % 2 ? '#bfe9ff' : '#8fd6ff'));
+    }
+    light(-5.4, 2.2, -1.6, look.light, 44, 7);
+  } else {
+    // the Forge Regent's furnace: a brick hearth with a roaring mouth, its chimney up through the rock, a great anvil before it
+    p.prop.push(paint(at(box(7, 4.2, 3.4), 0, 2.1, -2.3), look.stone2));
+    p.prop.push(paint(at(box(7.4, 0.5, 3.8), 0, 4.45, -2.3), look.stone));
+    p.prop.push(paint(at(box(2.4, WALL_H - 4.7 + 0.3, 2.4), 0, 4.7 + (WALL_H - 4.7 + 0.3) / 2, -2.6), look.stone2, 0.9));
+    for (const s of [-1, 1]) p.prop.push(paint(at(box(0.6, 2.6, 0.5), s * 1.95, 1.3, -0.5), look.stone));
+    p.prop.push(paint(at(box(4.5, 0.6, 0.55), 0, 2.85, -0.5), look.stone));
+    p.beacon.push(paint(at(box(3.3, 2.3, 0.1), 0, 1.25, -0.62), '#ff7a1a'));
+    p.beacon.push(paint(at(box(2.4, 1.5, 0.12), 0, 1.0, -0.55), '#ffd070'));
+    for (let i = 0; i < 10; i++) p.glow.push(paint(at(new THREE.DodecahedronGeometry(0.22 + rng.next() * 0.2, 0), (rng.next() - 0.5) * 3, 0.15, 0.1 + rng.next() * 0.6), i % 3 ? '#ff6a1a' : '#ffb040'));
+    const an = W(0, 3.2);
+    anvil(p, an.x, an.z, ry + Math.PI / 2);
+    const tongs = W(1.1, 3.2);
+    p.prop.push(paint(put(box(0.06, 0.06, 1.1).rotateX(0.3), tongs.x, Y0 + 1.2, tongs.z, ry), '#2a2624'));
+    for (const s of [-1, 1]) { const c = W(s * 4.6, -0.8); chain(p, c.x, c.z, 2.8, rng); }
+    light(0, 1.6, 0.6, '#ff6a1a', 60, 7);
+  }
+}
+
 /** Small clutter you can walk through, kept clear of the solid pieces and of doorways. */
 function dressRoom(p: Parts, th: Theme, look: Look, d: DungeonDef, ri: number, rng: Rng, grid: Grid) {
   const r = d.rects[ri];
@@ -683,7 +800,7 @@ let rock: DungeonTex | undefined;
 const rockUsers: THREE.MeshStandardMaterial[] = [];
 const applyRock = (m: THREE.MeshStandardMaterial) => { if (rock) { m.map = rock.map; m.normalMap = rock.normal; } };
 
-function themeMat(th: Theme, part: 'floor' | 'wall' | 'rock' | 'roof' | 'prop' | 'accent' | 'glow'): THREE.Material {
+function themeMat(th: Theme, part: 'floor' | 'wall' | 'rock' | 'roof' | 'prop' | 'accent' | 'glow' | 'beacon'): THREE.Material {
   const key = th + part;
   let m = mats.get(key);
   if (m) return m;
@@ -706,7 +823,7 @@ function themeMat(th: Theme, part: 'floor' | 'wall' | 'rock' | 'roof' | 'prop' |
   } else if (part === 'accent') {
     m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: th === 'ice' ? 0.15 : 0.6, metalness: 0.05, emissive: look.accentGlow, emissiveIntensity: 0.3, transparent: th === 'ice', opacity: 0.88 });
   } else {
-    m = new THREE.MeshBasicMaterial({ vertexColors: true });
+    m = new THREE.MeshBasicMaterial({ vertexColors: true, fog: part !== 'beacon' });
   }
   if (part === 'wall' || part === 'rock' || part === 'roof' || part === 'prop' || part === 'accent') cutaway(m as THREE.MeshStandardMaterial, part === 'roof' ? 'roof' : part === 'rock' ? 'rim' : 'none');
   mats.set(key, m);
@@ -922,7 +1039,7 @@ function* buildSteps(d: DungeonDef): Generator<void, Built> {
   }
   wallRuns.sort((p, q) => p.line - q.line || p.a - q.a || p.nx - q.nx || p.nz - q.nz);
 
-  const parts: Parts = { prop: [], accent: [], glow: [], halos: [], sources: [] };
+  const parts: Parts = { prop: [], accent: [], glow: [], beacon: [], halos: [], sources: [] };
   const corridorAt = (x: number, z: number) => d.rects.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && Math.min(r.x1 - r.x0, r.z1 - r.z0) <= 8)
     && !d.rects.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && Math.min(r.x1 - r.x0, r.z1 - r.z0) > 8);
   for (const r of wallRuns) {
@@ -945,6 +1062,7 @@ function* buildSteps(d: DungeonDef): Generator<void, Built> {
   });
   yield;
   dressPieces(parts, th, look, d, rng);
+  centrepiece(parts, th, look, d, rng);
   doorways(parts, th, look, d, grid);
   exitPortal(parts, look, d, grid, rng);
 
@@ -964,7 +1082,8 @@ function* buildSteps(d: DungeonDef): Generator<void, Built> {
   if (parts.prop.length) add(mergeGeometries(parts.prop, false)!, themeMat(th, 'prop'), true);
   if (parts.accent.length) add(mergeGeometries(parts.accent, false)!, themeMat(th, 'accent'), true);
   if (parts.glow.length) add(mergeGeometries(parts.glow, false)!, themeMat(th, 'glow'), false);
-  for (const g of [...parts.prop, ...parts.accent, ...parts.glow]) g.dispose();
+  if (parts.beacon.length) add(mergeGeometries(parts.beacon, false)!, themeMat(th, 'beacon'), false);
+  for (const g of [...parts.prop, ...parts.accent, ...parts.glow, ...parts.beacon]) g.dispose();
   const halo = halos(parts.halos);
   group.add(halo);
   // the veil in the exit arch
@@ -1173,14 +1292,17 @@ export class DungeonView {
     const src = b.sources;
     if (this.order.length !== src.length) this.order = src.map((_, i) => i);
     const d2 = (i: number) => (src[i].x - focus.x) ** 2 + (src[i].z - focus.z) ** 2;
-    this.order.sort((p, q) => d2(p) - d2(q));
+    // a centrepiece in sight range jumps the queue, so it is lit from its chamber's door
+    const kept = (i: number) => !!src[i].keep && d2(i) < KEEP * KEEP;
+    const rank = (i: number) => (kept(i) ? -1 : d2(i));
+    this.order.sort((p, q) => rank(p) - rank(q));
     const cut = src.length > POOL ? Math.sqrt(d2(this.order[POOL])) : Infinity;
     for (let j = 0; j < POOL; j++) {
       const l = this.lights[j];
       if (j >= src.length) { l.intensity = 0; continue; }
       const s = src[this.order[j]];
       const dist = Math.sqrt(d2(this.order[j]));
-      const fade = Math.min(1, (cut - dist) / 6);
+      const fade = kept(this.order[j]) ? Math.min(1, (KEEP - dist) / 8) : Math.min(1, (cut - dist) / 6);
       const flicker = 0.84 + 0.1 * Math.sin(time * 8.7 + s.phase) + 0.06 * Math.sin(time * 21.3 + s.phase * 2.7);
       l.position.set(s.x, s.y, s.z);
       l.color.copy(s.color);
