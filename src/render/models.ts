@@ -57,6 +57,11 @@ export interface Rig {
   bow?: boolean;
   orbit?: THREE.Object3D;
   cape?: THREE.Object3D;
+  /**
+   * Where a block or a parry flashes. `pos` is the contact, `dir` points out from the shield
+   * or along the blade, and `side` is a perpendicular. Tracks the pose when the rig has one.
+   */
+  guard?: (kind: 'block' | 'parry', pos: THREE.Vector3, dir: THREE.Vector3, side: THREE.Vector3) => boolean;
 }
 
 function hashId(id: number, salt: number) {
@@ -180,8 +185,10 @@ function humanoid(e: Entity): Rig {
   }
   const [right, left] = arms;
   const hand = new THREE.Group();
+  hand.name = 'Hand_R';
   hand.position.set(0, -0.7, 0);
   right.add(hand);
+  let held: THREE.Object3D | undefined;
   if (L.weapon === 'sword') {
     const w = new THREE.Group();
     w.add(mesh(box(0.05, 0.92, 0.1, 0.62), mat('#d5dae0')));
@@ -189,30 +196,35 @@ function humanoid(e: Entity): Rig {
     w.add(mesh(box(0.06, 0.2, 0.06, 0.02), mat('#3a2a1e')));
     w.rotation.z = -1.2;
     hand.add(w);
+    held = w;
   } else if (L.weapon === 'dagger') {
     const w = new THREE.Group();
     w.add(mesh(box(0.04, 0.42, 0.08, 0.34), mat('#d5dae0')));
     w.add(mesh(box(0.06, 0.04, 0.18, 0.12), mat('#3a2a1e')));
     w.rotation.z = -1.2;
     hand.add(w);
+    held = w;
   } else if (L.weapon === 'axe') {
     const w = new THREE.Group();
     w.add(mesh(box(0.06, 0.82, 0.06, 0.38), mat('#4a3626')));
     w.add(mesh(box(0.04, 0.26, 0.24, 0.7, 0, 0.12), mat('#c9cdd2')));
     w.rotation.z = -1.2;
     hand.add(w);
+    held = w;
   } else if (L.weapon === 'mace') {
     const w = new THREE.Group();
     w.add(mesh(box(0.06, 0.7, 0.06, 0.32), mat('#4a3626')));
     w.add(mesh(ico(0.13), mat(C.darkMetal), 0, 0.72, 0));
     w.rotation.z = -1.2;
     hand.add(w);
+    held = w;
   } else if (L.weapon === 'staff') {
     const w = new THREE.Group();
     w.add(mesh(cyl(0.035, 0.045, 1.8, 5, 0.2), mat('#5a3d22')));
     const gem = mesh(ico(0.1), mat(L.trim, { emissive: shade(L.trim, 0.8) }), 0, 1.15, 0);
     w.add(gem);
     hand.add(w);
+    held = w;
   } else if (L.weapon === 'bow') {
     const w = new THREE.Group();
     const arc = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.025, 4, 10, Math.PI * 0.9), mat('#6b4a2f'));
@@ -225,9 +237,13 @@ function humanoid(e: Entity): Rig {
     lh.position.set(0, -0.7, 0);
     lh.add(w);
     left.add(lh);
+    held = w;
   }
+  const node = weaponNode(L.weapon);
+  if (held && node) held.name = node;
   if (L.shield) {
     const s = new THREE.Group();
+    s.name = 'Shield';
     s.add(mesh(box(0.08, 0.62, 0.5), mat(L.trim)));
     s.add(mesh(box(0.1, 0.2, 0.2), mat('#d4af37')));
     s.position.set(0.12, -0.42, -0.06);
@@ -245,7 +261,11 @@ function humanoid(e: Entity): Rig {
   const rb = raceBody(e);
   const s = e.scale * rb.size;
   root.scale.setScalar(s);
-  return { root, body, legs, arms, height: 2.05 * e.scale * raceHeight(rb), kind: 'humanoid', phase: hashId(e.id, 3) * 6, swingT: 9, castT: 0, casting: null, dieT: -1, bow: L.weapon === 'bow', cape };
+  return {
+    root, body, legs, arms, height: 2.05 * e.scale * raceHeight(rb), kind: 'humanoid', phase: hashId(e.id, 3) * 6,
+    swingT: 9, castT: 0, casting: null, dieT: -1, bow: L.weapon === 'bow', cape,
+    guard: attachGuard(root, weaponNode(L.weapon), L.shield),
+  };
 }
 
 function quadruped(e: Entity): Rig {
@@ -541,4 +561,103 @@ export function bake(root: THREE.Object3D) {
     out.castShadow = true;
     g.add(out);
   }
+}
+
+/** The gear node a weapon kind is parented to, in both the sculpted models and the block rig. */
+export function weaponNode(kind: Look['weapon']): string | null {
+  switch (kind) {
+    case 'sword': return 'Sword';
+    case 'axe': return 'Axe';
+    case 'dagger': return 'Dagger';
+    case 'bow': return 'Bow';
+    case 'staff': return 'Staff';
+    case 'mace': return 'Mace';
+    default: return null;
+  }
+}
+
+const _gA = new THREE.Vector3();
+const _gC = new THREE.Vector3();
+const _gUp = new THREE.Vector3(0, 1, 0);
+
+function firstMesh(obj: THREE.Object3D): THREE.Mesh | null {
+  const own = obj as THREE.Mesh;
+  if (own.isMesh && own.visible) return own;
+  let found: THREE.Mesh | null = null;
+  obj.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!found && m.isMesh && m.visible) found = m;
+  });
+  return found;
+}
+
+function meshCentre(obj: THREE.Object3D, out: THREE.Vector3): boolean {
+  const mesh = firstMesh(obj);
+  if (!mesh) return false;
+  const geo = mesh.geometry;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const box = geo.boundingBox;
+  if (!box) return false;
+  box.getCenter(_gC);
+  mesh.localToWorld(out.copy(_gC));
+  return true;
+}
+
+/** An upper-body point when a rig has no shield or weapon to follow. */
+export function fallbackGuard(root: THREE.Object3D, kind: 'block' | 'parry', pos: THREE.Vector3, dir: THREE.Vector3, side: THREE.Vector3) {
+  root.updateMatrixWorld(true);
+  const block = kind === 'block';
+  root.localToWorld(pos.set(block ? 0.2 : 0.5, 1.18, block ? -0.36 : 0.28));
+  root.localToWorld(_gA.set(block ? 0.02 : 0.12, 1.12, block ? -0.02 : 0.06));
+  dir.subVectors(pos, _gA);
+  if (dir.lengthSq() < 1e-5) dir.set(1, 0, 0);
+  else dir.normalize();
+  side.crossVectors(_gUp, dir);
+  if (side.lengthSq() < 1e-5) side.set(0, 0, 1);
+  else side.normalize();
+}
+
+/**
+ * Contact point for a block (the shield) or a parry (the weapon). The sculpted gear and the
+ * block-built gear share node names, and both move with the arm, so the flash follows the pose.
+ */
+export function attachGuard(root: THREE.Object3D, weapon: string | null, shield: boolean): NonNullable<Rig['guard']> {
+  return (kind, pos, dir, side) => {
+    root.updateMatrixWorld(true);
+    if (kind === 'block' && shield) {
+      const obj = root.getObjectByName('Shield');
+      if (obj?.visible && meshCentre(obj, pos)) {
+        const chest = root.getObjectByName('Chest');
+        if (chest) chest.getWorldPosition(_gA);
+        else root.localToWorld(_gA.set(0, 1.2, 0));
+        dir.subVectors(pos, _gA);
+        dir.y *= 0.4;
+        if (dir.lengthSq() < 1e-5) dir.set(0, 0, 1);
+        else dir.normalize();
+        pos.addScaledVector(dir, 0.07);
+        side.crossVectors(_gUp, dir);
+        if (side.lengthSq() < 1e-5) side.set(1, 0, 0);
+        else side.normalize();
+        return true;
+      }
+    }
+    if (kind === 'parry' && weapon) {
+      const obj = root.getObjectByName(weapon);
+      if (obj?.visible && meshCentre(obj, pos)) {
+        const parent = obj.parent;
+        if (parent) parent.getWorldPosition(_gA);
+        else root.getWorldPosition(_gA);
+        dir.subVectors(pos, _gA);
+        if (dir.lengthSq() < 1e-5) dir.set(1, 0.2, 0);
+        else dir.normalize();
+        pos.addScaledVector(dir, 0.06);
+        side.crossVectors(dir, _gUp);
+        if (side.lengthSq() < 1e-5) side.set(0, 0, 1);
+        else side.normalize();
+        return true;
+      }
+    }
+    fallbackGuard(root, kind, pos, dir, side);
+    return true;
+  };
 }

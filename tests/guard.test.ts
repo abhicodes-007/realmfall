@@ -1,0 +1,83 @@
+import { describe, it, expect } from 'vitest';
+import * as THREE from 'three';
+import { World } from '../src/game/world';
+import { buildRig } from '../src/render/models';
+import { GuardFx, guardKind } from '../src/render/guardFx';
+import type { Entity } from '../src/game/types';
+
+function warden(): Entity {
+  const w = new World(1, { populate: false, headless: true });
+  const e = w.makeCombatant('guard', 'warden', 0, 5, 0, 0, 'Warden');
+  e.race = 'valmoran';
+  return e;
+}
+
+describe('block and parry flashes', () => {
+  it('only a block or a parry involving the player', () => {
+    expect(guardKind('block', 1, 1, 2)).toBe('block');
+    expect(guardKind('parry', 1, 2, 1)).toBe('parry');
+    for (const result of ['evade', 'hit', 'miss', 'resist']) expect(guardKind(result, 1, 1, 2)).toBeNull();
+    expect(guardKind('block', 1, 4, 5)).toBeNull();
+    expect(guardKind('parry', undefined, 1, 2)).toBeNull();
+  });
+
+  it('sits on the shield and the weapon and follows the arm', () => {
+    const rig = buildRig(warden());
+    const pos = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3();
+    const block = new THREE.Vector3(), parry = new THREE.Vector3();
+    expect(rig.guard!('block', block, dir, side)).toBe(true);
+    expect(dir.length()).toBeGreaterThan(0.9);
+    expect(rig.guard!('parry', parry, dir, side)).toBe(true);
+    expect(block.y).toBeGreaterThan(0.8);
+    expect(block.y).toBeLessThan(rig.height);
+    expect(parry.y).toBeGreaterThan(0.7);
+    expect(parry.y).toBeLessThan(rig.height);
+    expect(block.distanceTo(parry)).toBeGreaterThan(0.25);
+    // The shield hangs on the left arm, the sword on the right.
+    expect(block.z).toBeLessThan(parry.z);
+
+    rig.arms[1].rotation.z = 1.4;
+    rig.guard!('block', pos, dir, side);
+    expect(pos.distanceTo(block)).toBeGreaterThan(0.15);
+
+    rig.arms[0].rotation.z = 2;
+    rig.guard!('parry', pos, dir, side);
+    expect(pos.distanceTo(parry)).toBeGreaterThan(0.15);
+  });
+
+  it('uses an upper-body point when the shield and weapon are not drawn', () => {
+    const rig = buildRig(warden());
+    rig.root.getObjectByName('Shield')!.visible = false;
+    rig.root.getObjectByName('Sword')!.visible = false;
+    const pos = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3();
+    rig.guard!('block', pos, dir, side);
+    expect(pos.y).toBeGreaterThan(0.9);
+    expect(pos.y).toBeLessThan(1.7);
+    const parry = new THREE.Vector3();
+    rig.guard!('parry', parry, dir, side);
+    expect(parry.y).toBeGreaterThan(0.9);
+    expect(parry.distanceTo(pos)).toBeGreaterThan(0.15);
+  });
+
+  it('reuses the same meshes for every contact and fades within a moment', () => {
+    const scene = new THREE.Scene();
+    const fx = new GuardFx(scene);
+    const cam = new THREE.PerspectiveCamera(60, 16 / 10, 0.1, 100);
+    cam.position.set(0, 2, 6);
+    const rig = buildRig(warden());
+    const anchor = () => ({ rig, pos: rig.root.position });
+    const flecks = fx.flecks.geometry.attributes.position.array;
+    const strokes = fx.strokes.geometry.attributes.position.array;
+    for (let i = 0; i < 20; i++) fx.spawn(i % 2 === 0 ? 'block' : 'parry', 1, 2, i);
+    fx.update(0.016, anchor, cam);
+    expect(fx.active).toBe(6);
+    expect(fx.flecks.visible).toBe(true);
+    expect(fx.strokes.visible).toBe(true);
+    expect(fx.flecks.geometry.attributes.position.array).toBe(flecks);
+    expect(fx.strokes.geometry.attributes.position.array).toBe(strokes);
+    fx.update(0.2, anchor, cam);
+    expect(fx.active).toBe(0);
+    expect(fx.flecks.visible).toBe(false);
+    expect(fx.strokes.visible).toBe(false);
+  });
+});
