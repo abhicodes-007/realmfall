@@ -7,6 +7,16 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.77.0',
+    date: '2026-11-30',
+    title: 'The next ability on each line',
+    notes: [
+      'Each specialization line now names the next ability it will unlock, and the rank it unlocks at. Blades at 1 reads “Next: Backhand at 4”.',
+      'Rest the pointer on that line, or move to it with the keyboard, and it tells you what the ability does and how many points the ranks up to it cost. It also says whether you are waiting on a higher level or on more points.',
+      'A finished line says it has no further ability. Training and respeccing update the line straight away, and looking at it never spends a point.',
+    ],
+  },
+  {
     version: '0.76.0',
     date: '2026-11-30',
     title: 'The creator fits the screen',
