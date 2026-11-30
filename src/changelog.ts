@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.73.0',
+    date: '2026-11-30',
+    title: 'Longhouses of Skelvik',
+    notes: [
+      'Skelvik’s halls are no longer dark boxes. Each longhouse stands on a stone footing, with plank walls framed into bays by posts, a steep thatched roof with thick eaves, and carved bargeboards that cross above each end of the ridge.',
+      'The door at the front gable is framed and sheltered by a lean-to porch. Some halls have round shields hanging on their walls, and others have a woodpile stacked against the side.',
+    ],
+  },
+  {
     version: '0.72.0',
     date: '2026-11-30',
     title: 'Roundhouses of Tir Aenwy',
