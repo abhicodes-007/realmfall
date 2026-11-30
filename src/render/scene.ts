@@ -52,6 +52,20 @@ interface Fx { obj: THREE.Object3D; t: number; dur: number; update: (f: Fx, k: n
 
 const DAY = 24 * 60; // seconds per day
 
+/** A soft round dot for puffs of dust, so points aren't drawn as squares. */
+let dustTex: THREE.Texture | null = null;
+function dustDot() {
+  if (!dustTex) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const x = c.getContext('2d')!, gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+    dustTex = new THREE.CanvasTexture(c);
+  }
+  return dustTex;
+}
+
 export class Renderer {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -258,7 +272,7 @@ export class Renderer {
           else if (ev.ab === 'frost_lance') this.frostLance(ev.from, ev.to, ev.hit !== false);
           else this.projectile(ev.from, ev.to, ev.school);
           break;
-        case 'aoe': this.aoe(ev.x, ev.z, ev.r, ev.school); break;
+        case 'aoe': if (ev.ab === 'volley') this.volley(ev.x, ev.z, ev.r, ev.id); else this.aoe(ev.x, ev.z, ev.r, ev.school); break;
         case 'levelup': if (this.w.player) this.pillar(this.w.player, ev.level < 0 ? '#ff6b5a' : '#ffe58a'); break;
         case 'heal': {
           const v = this.views.get(ev.id);
@@ -537,6 +551,88 @@ export class Renderer {
         fm.opacity = Math.max(0, 0.9 - k * 3);
       },
       dispose: () => { g.dispose(); m.dispose(); fg.dispose(); fm.dispose(); },
+    });
+  }
+
+  /**
+   * Volley: a handful of arrows come down at a slant from the archer's side, landing over a third
+   * of a second across the area, each with a puff of dust, then they fade. The area is fixed
+   * where the volley was loosed, and it is one cluster however many it catches.
+   */
+  private volley(x: number, z: number, r: number, from: number) {
+    const N = 10, STAGGER = 0.33, FLIGHT = 0.28, LINGER = 0.5;
+    const src = this.views.get(from);
+    // the arrows come from the archer's side of the area
+    let dx = src ? x - src.pos.x : 1, dz = src ? z - src.pos.z : 0;
+    const dl = Math.hypot(dx, dz) || 1;
+    dx /= dl; dz /= dl;
+    const lands: THREE.Vector3[] = [], starts: THREE.Vector3[] = [];
+    for (let i = 0; i < N; i++) {
+      // spread evenly over the disc (sunflower spiral), with a little jitter
+      const a = i * 2.39996 + Math.random() * 0.4, rr = r * 0.92 * Math.sqrt((i + 0.5) / N);
+      const lx = x + Math.cos(a) * rr, lz = z + Math.sin(a) * rr;
+      const land = new THREE.Vector3(lx, this.w.geo.standY(lx, lz), lz);
+      lands.push(land);
+      starts.push(land.clone().add(new THREE.Vector3(-dx * 5.5, 9, -dz * 5.5)));
+    }
+    // a pale shaft, an iron head, white fletching: readable against grass and stone alike
+    const part = (geo: THREE.BufferGeometry, col: string) => {
+      const n = geo.toNonIndexed();
+      geo.dispose();
+      const c = new THREE.Color(col), a = new Float32Array(n.attributes.position.count * 3);
+      for (let i = 0; i < a.length; i += 3) a.set([c.r, c.g, c.b], i);
+      n.setAttribute('color', new THREE.BufferAttribute(a, 3));
+      return n;
+    };
+    const g = mergeGeometries([
+      part(new THREE.CylinderGeometry(0.035, 0.035, 1.3, 5), '#c8a774'),
+      part(new THREE.ConeGeometry(0.08, 0.22, 4).translate(0, 0.76, 0), '#5d6066'),
+      part(new THREE.BoxGeometry(0.18, 0.24, 0.012).translate(0, -0.54, 0), '#f2ede2'),
+      part(new THREE.BoxGeometry(0.012, 0.24, 0.18).translate(0, -0.54, 0), '#f2ede2'),
+    ])!;
+    const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true });
+    const arrows = new THREE.InstancedMesh(g, m, N);
+    arrows.frustumCulled = false;
+    const dust = new Float32Array(N * 3), dcol = new Float32Array(N * 3);
+    const dg = new THREE.BufferGeometry();
+    dg.setAttribute('position', new THREE.BufferAttribute(dust, 3));
+    dg.setAttribute('color', new THREE.BufferAttribute(dcol, 3));
+    const dm = new THREE.PointsMaterial({ size: 1.2, map: dustDot(), vertexColors: true, transparent: true, depthWrite: false });
+    const puffs = new THREE.Points(dg, dm);
+    puffs.frustumCulled = false;
+    const o = new THREE.Group();
+    o.add(arrows, puffs);
+    this.scene.add(o);
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), S1 = new THREE.Vector3(1, 1, 1), S0 = new THREE.Vector3(0, 0, 0);
+    const dir = new THREE.Vector3(), at = new THREE.Vector3();
+    const dur = STAGGER + FLIGHT + LINGER;
+    this.fx.push({
+      obj: o, t: 0, dur,
+      update: (_f, k) => {
+        const tau = k * dur;
+        for (let i = 0; i < N; i++) {
+          const t0 = (i / N) * STAGGER, s = (tau - t0) / FLIGHT;
+          dir.subVectors(lands[i], starts[i]).normalize();
+          if (s < 0) { M.compose(starts[i], Q, S0); arrows.setMatrixAt(i, M); dust.set([lands[i].x, lands[i].y, lands[i].z], i * 3); continue; }
+          // in flight, then stuck point-down in the ground
+          at.lerpVectors(starts[i], lands[i], Math.min(1, s));
+          if (s >= 1) at.addScaledVector(dir, 0.25);
+          Q.setFromUnitVectors(UP, dir);
+          M.compose(at, Q, S1);
+          arrows.setMatrixAt(i, M);
+          // the strike: a puff of pale dust that rises a little; hidden until the arrow lands
+          const p = s >= 1 ? Math.min(1, (tau - t0 - FLIGHT) / 0.35) : -1;
+          dust[i * 3 + 1] = p < 0 ? lands[i].y - 50 : lands[i].y + 0.2 + p * 0.3;
+          dcol.set([0.86, 0.78, 0.62], i * 3);
+        }
+        arrows.instanceMatrix.needsUpdate = true;
+        dg.attributes.position.needsUpdate = true;
+        dg.attributes.color.needsUpdate = true;
+        m.opacity = tau < dur - 0.25 ? 1 : (dur - tau) / 0.25;
+        dm.opacity = 0.75 * (tau < dur - 0.35 ? 1 : Math.max(0, (dur - tau) / 0.35));
+        dm.size = 0.9 + 0.7 * Math.min(1, tau / dur);
+      },
+      dispose: () => { g.dispose(); m.dispose(); dg.dispose(); dm.dispose(); arrows.dispose(); },
     });
   }
 
