@@ -6,7 +6,7 @@ import { classDerived } from '../src/game/stats';
 import { REALM_DEFS } from '../src/game/geo';
 import { LINES, autoSpec, BUILDS, freePoints, lineCost, pointsAt, respecCost, spent } from '../src/game/specs';
 import { migrateChar } from '../src/ui/save';
-import { realmLevel, realmLevelText, raFree } from '../src/game/realm';
+import { realmLevel, realmLevelText, nextRealmLevelRp, nextRealmLevelNote, raFree } from '../src/game/realm';
 import { DUNGEONS, startOf, walkable, los as dungeonLos, route as dungeonRoute } from '../src/game/dungeon';
 import { dist } from '../src/game/world';
 import { classFor, type ClassId } from '../src/game/data';
@@ -477,6 +477,19 @@ describe('realm abilities', () => {
     expect(realmLevel(400)).toEqual({ rank: 1, sub: 0, index: 10 });
     expect(realmLevelText(1200)).toBe('3L0');
     expect(realmLevel(1e9).index).toBe(90);
+  });
+
+  it('the next payoff is the next realm level, not the next rank', () => {
+    expect(nextRealmLevelRp(0)).toBe(40);
+    expect(nextRealmLevelNote(0)).toBe(' · next realm level at 40 RP');
+    // 1L4 sits at 160 RP. The next level is 200, while the next rank is still 400.
+    expect(realmLevelText(160)).toBe('1L4');
+    expect(nextRealmLevelRp(160)).toBe(200);
+    expect(nextRealmLevelRp(399)).toBe(400);
+    expect(nextRealmLevelRp(400)).toBe(480);
+    expect(nextRealmLevelRp(50000)).toBeNull();
+    expect(nextRealmLevelNote(50000)).toBe('');
+    expect(nextRealmLevelRp(1e9)).toBeNull();
   });
 
   it('buying levels costs points, and classes can only buy their own', () => {

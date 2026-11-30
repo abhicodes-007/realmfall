@@ -28,6 +28,24 @@ export const realmLevelText = (rp: number) => {
   return `${l.rank + 1}L${l.sub}`;
 };
 
+/**
+ * Realm points where the next realm level begins.
+ * Null on the last rank, which has no further level. This is the next point you earn,
+ * not the start of the next rank.
+ */
+export function nextRealmLevelRp(rp: number): number | null {
+  const lv = realmLevel(rp);
+  const next = REALM_RANKS[lv.rank + 1];
+  if (next === undefined) return null;
+  return Math.ceil(REALM_RANKS[lv.rank] + ((lv.sub + 1) * (next - REALM_RANKS[lv.rank])) / 10);
+}
+
+/** " · next realm level at 40 RP", or "" once there is no further realm level. */
+export function nextRealmLevelNote(rp: number): string {
+  const at = nextRealmLevelRp(rp);
+  return at == null ? '' : ` · next realm level at ${at.toLocaleString()} RP`;
+}
+
 export type RaId =
   | 'toughness' | 'aug_str' | 'aug_con' | 'aug_dex' | 'aug_acuity'
   | 'mastery_arms' | 'mastery_magery' | 'mastery_healing'

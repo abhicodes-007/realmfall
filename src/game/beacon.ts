@@ -1,11 +1,45 @@
 import { classFor, type Role } from './data';
-import { REALM_DEFS, siteById, type RealmId } from './geo';
+import { REALM_DEFS, ROADS, siteById, type RealmId } from './geo';
 import type { Entity } from './types';
 import { dist, type World } from './world';
 
-export function watchpost(realm: RealmId) {
+/** How far down the gate road the brazier stands, in metres from the town. */
+const WATCH_ALONG = 95;
+/** Beside the road, clear of the wheel ruts, and still inside the 7 m prompt. */
+const WATCH_ASIDE = 4.2;
+
+/** The town-to-gate road for this realm. */
+export function gateRoad(realm: RealmId) {
   const town = siteById(`town${realm}`);
-  return { x: town.x + Math.cos(town.facing) * 95, z: town.z + Math.sin(town.facing) * 95 };
+  const gate = siteById(`gate${realm}`);
+  const road = ROADS.find((r) => r[0] === town && r[r.length - 1] === gate);
+  if (!road) throw new Error(`no gate road for realm ${realm}`);
+  return road;
+}
+
+/** A point this many metres from the town, and the direction of the road there (toward the gate). */
+export function alongGateRoad(realm: RealmId, metres: number) {
+  const road = gateRoad(realm);
+  let left = Math.max(0, metres);
+  for (let i = 0; i < road.length - 1; i++) {
+    const a = road[i], b = road[i + 1];
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    if (left <= len || i === road.length - 2) {
+      const t = len === 0 ? 0 : Math.min(1, left / len);
+      const dx = len === 0 ? 1 : (b.x - a.x) / len;
+      const dz = len === 0 ? 0 : (b.z - a.z) / len;
+      return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, dx, dz };
+    }
+    left -= len;
+  }
+  const last = road[road.length - 1];
+  return { x: last.x, z: last.z, dx: 1, dz: 0 };
+}
+
+/** The brazier stands on the shoulder of the gate road, within reach of anyone following it. */
+export function watchpost(realm: RealmId) {
+  const road = alongGateRoad(realm, WATCH_ALONG);
+  return { x: road.x + road.dz * WATCH_ASIDE, z: road.z - road.dx * WATCH_ASIDE };
 }
 
 /** The warning travels with the hero. The skirmish itself restarts at the post after a retreat. */
@@ -41,9 +75,9 @@ export class BeaconMission {
   }
 
   private guard(realm: RealmId, role: Role, name: string, x: number, z: number, hp = 1) {
-    const post = watchpost(this.w.char!.realm);
+    const road = alongGateRoad(this.w.char!.realm, WATCH_ALONG);
     const e = this.w.makeCombatant('guard', classFor(realm, role), realm, 1, x, z, name, hp);
-    e.ai.post = { ...post, facing: siteById(`town${realm}`).facing };
+    e.ai.post = { x: road.x, z: road.z, facing: Math.atan2(road.dz, road.dx) };
     e.noReward = true;
     this.troops.push(this.w.add(e));
     return e;
@@ -53,8 +87,8 @@ export class BeaconMission {
     if (!this.prompt()) return;
     const w = this.w, ch = w.char!;
     const post = watchpost(ch.realm);
-    const town = siteById(`town${ch.realm}`);
-    const dx = Math.cos(town.facing), dz = Math.sin(town.facing);
+    const road = alongGateRoad(ch.realm, WATCH_ALONG);
+    const dx = road.dx, dz = road.dz;
     if (!this.runner) {
       this.runner = this.guard(ch.realm, 'archer', 'Signal runner', post.x + dz * 2, post.z - dx * 2, 1.4);
       this.runner.hp = Math.ceil(this.runner.maxHp * 0.7);

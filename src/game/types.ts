@@ -20,6 +20,8 @@ export interface Effect {
   perTick?: number;
   /** imbue: what each melee hit lands on the target */
   proc?: EffectDef;
+  /** the ability that put it there, so its ticks can be drawn as that spell's */
+  ab?: string;
 }
 
 export interface Weapon {
@@ -184,19 +186,19 @@ export interface CharSave {
 export type GameEvent =
   | { type: 'swing'; id: number; target: number; style?: string }
   | { type: 'dmg'; id: number; src: number; amount: number; crit: boolean; school: string; result: 'hit' | 'miss' | 'parry' | 'block' | 'evade' | 'resist' }
-  | { type: 'heal'; id: number; src: number; amount: number; tick?: boolean }
+  | { type: 'heal'; id: number; src: number; amount: number; tick?: boolean; /** the healing spell, if one did it */ ab?: string }
   | { type: 'castStart'; id: number; ab: string }
   | { type: 'castEnd'; id: number; ab: string; ok: boolean }
   /** an instant ability goes off (spells and shots end with castEnd instead) */
   | { type: 'ability'; id: number; ab: string; target?: number }
-  | { type: 'projectile'; from: number; to: number; school: string }
-  | { type: 'aoe'; x: number; z: number; r: number; school: string; id: number }
+  | { type: 'projectile'; from: number; to: number; school: string; /** the spell, when one was cast */ ab?: string; /** false when it was resisted or missed */ hit?: boolean }
+  | { type: 'aoe'; x: number; z: number; r: number; school: string; id: number; /** the ability, so some can have their own art */ ab?: string }
   | { type: 'death'; id: number }
   | { type: 'levelup'; level: number }
   | { type: 'capture'; keep: number; realm: Team }
   | { type: 'breach'; keep: number }
   | { type: 'spawn'; id: number }
   | { type: 'despawn'; id: number }
-  | { type: 'buff'; id: number; name: string };
+  | { type: 'buff'; id: number; name: string; ab?: string };
 
 export type LogKind = 'hit-out' | 'hit-in' | 'miss' | 'spell' | 'heal' | 'xp' | 'loot' | 'system' | 'realm' | 'chat' | 'say' | 'error' | 'death';

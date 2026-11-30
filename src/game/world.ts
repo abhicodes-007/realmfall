@@ -675,7 +675,7 @@ export class World {
 
   // ---------- effects ----------
 
-  addEffect(e: Entity, src: Entity, def: EffectDef, hitDmg = 0, healAmt = 0) {
+  addEffect(e: Entity, src: Entity, def: EffectDef, hitDmg = 0, healAmt = 0, ab?: string) {
     if (e.dead) return;
     const now = this.t;
     let name = def.type as string;
@@ -748,7 +748,7 @@ export class World {
     const existing = e.effects.findIndex((f) => f.type === def.type && f.name === name);
     // Determination shortens what holds you
     const dur = def.type === 'stun' || def.type === 'root' || def.type === 'snare' ? def.dur * (1 - raValue(e.ras, 'determination')) : def.dur;
-    const eff: Effect = { type: def.type, name, until: now + dur, start: now, value, stat, src: src.id, perTick, nextTick: now + 1, proc: def.type === 'imbue' ? def.proc : undefined };
+    const eff: Effect = { type: def.type, name, until: now + dur, start: now, value, stat, src: src.id, perTick, nextTick: now + 1, proc: def.type === 'imbue' ? def.proc : undefined, ...(ab ? { ab } : {}) };
     if (existing >= 0) e.effects[existing] = eff;
     else e.effects.push(eff);
     if (def.type === 'taunt') {
@@ -758,7 +758,7 @@ export class World {
     if (def.type === 'stun') { this.plog(e, 'You are stunned!', 'hit-in'); this.plog(src, `${cap(e.name)} is stunned!`, 'spell'); }
     if (def.type === 'root') { this.plog(e, 'You are rooted to the ground!', 'hit-in'); this.plog(src, `${cap(e.name)} is rooted!`, 'spell'); }
     if (def.type === 'snare') this.plog(src, `${cap(e.name)} slows down!`, 'spell');
-    if (def.type === 'buff' || def.type === 'absorb' || def.type === 'hot' || def.type === 'freedom' || def.type === 'thorns' || def.type === 'imbue') this.events.push({ type: 'buff', id: e.id, name });
+    if (def.type === 'buff' || def.type === 'absorb' || def.type === 'hot' || def.type === 'freedom' || def.type === 'thorns' || def.type === 'imbue') this.events.push({ type: 'buff', id: e.id, name, ...(ab ? { ab } : {}) });
   }
 
   private updateEffects(e: Entity) {
@@ -769,7 +769,7 @@ export class World {
         f.nextTick += 1;
         const src = this.get(f.src);
         if (f.type === 'dot') this.damage(e, src ?? e, f.perTick ?? 1, 'bleed', false, 'hit');
-        else this.heal(e, src ?? e, f.perTick ?? 1, true);
+        else this.heal(e, src ?? e, f.perTick ?? 1, true, f.ab);
         if (e.dead) return;
       }
       if (now >= f.until || (f.type === 'absorb' && f.value <= 0)) {
@@ -1071,7 +1071,7 @@ export class World {
     if (d.hp <= 0) this.kill(d, a);
   }
 
-  heal(d: Entity, src: Entity, amount: number, tick = false) {
+  heal(d: Entity, src: Entity, amount: number, tick = false, ab?: string) {
     if (d.dead) return;
     // regeneration leaves hp fractional, so topping someone up can heal a fraction
     const real = Math.min(d.maxHp - d.hp, Math.round(amount));
@@ -1079,7 +1079,7 @@ export class World {
     // The health bar already rounds up, so a top-up under half a point would read as 0.
     const shown = Math.round(real);
     // tick marks a heal-over-time pulse so it can chime instead of playing a full heal
-    this.events.push({ type: 'heal', id: d.id, src: src.id, amount: shown, ...(tick ? { tick } : {}) });
+    this.events.push({ type: 'heal', id: d.id, src: src.id, amount: shown, ...(tick ? { tick } : {}), ...(ab ? { ab } : {}) });
     if (shown > 0 && src === this.player) {
       if (d === src) this.log(`You heal yourself for ${shown} hit points.${tick ? '' : ''}`, 'heal');
       else this.log(`You heal ${d.name} for ${shown} hit points.`, 'heal');
@@ -1224,11 +1224,11 @@ export class World {
     if (ab.target === 'enemy' && target) victims.push(target);
     if (ab.target === 'enemyAoe' && target) {
       this.near(target.x, target.z, ab.radius ?? 8, (o) => { if (this.hostile(e, o)) victims.push(o); });
-      this.events.push({ type: 'aoe', x: target.x, z: target.z, r: ab.radius ?? 8, school: ab.school, id: e.id });
+      this.events.push({ type: 'aoe', x: target.x, z: target.z, r: ab.radius ?? 8, school: ab.school, id: e.id, ab: ab.id });
     }
     if (ab.target === 'pbaoe') {
       this.near(e.x, e.z, ab.radius ?? 8, (o) => { if (this.hostile(e, o)) victims.push(o); });
-      this.events.push({ type: 'aoe', x: e.x, z: e.z, r: ab.radius ?? 8, school: ab.school, id: e.id });
+      this.events.push({ type: 'aoe', x: e.x, z: e.z, r: ab.radius ?? 8, school: ab.school, id: e.id, ab: ab.id });
     }
     if (ab.target === 'self') {
       for (const f of ab.effects ?? []) this.addEffect(e, e, f);
@@ -1246,8 +1246,8 @@ export class World {
         if (ab.heal && ab.power) {
           const amt = this.spellAmount(e, ab);
           const hot = ab.effects?.find((f) => f.type === 'hot');
-          if (hot) this.addEffect(t, e, hot, 0, amt);
-          else this.heal(t, e, amt);
+          if (hot) this.addEffect(t, e, hot, 0, amt, ab.id);
+          else this.heal(t, e, amt, false, ab.id);
         }
         for (const f of ab.effects ?? []) if (f.type !== 'hot') this.addEffect(t, e, f);
       }
@@ -1256,11 +1256,14 @@ export class World {
     }
     for (const v of victims) {
       if (!ab.keepsHidden) this.engage(e, v); // a Shadowstep doesn't alert its target
-      if (ab.school !== 'melee' && ab.school !== 'ranged') this.events.push({ type: 'projectile', from: e.id, to: v.id, school: ab.school });
-      else if (ab.school === 'ranged' && ab.target === 'enemy') this.events.push({ type: 'projectile', from: e.id, to: v.id, school: 'arrow' });
+      let shot: Extract<GameEvent, { type: 'projectile' }> | null = null;
+      if (ab.school !== 'melee' && ab.school !== 'ranged') shot = { type: 'projectile', from: e.id, to: v.id, school: ab.school, ab: ab.id, hit: true };
+      else if (ab.school === 'ranged' && ab.target === 'enemy') shot = { type: 'projectile', from: e.id, to: v.id, school: 'arrow', ab: ab.id, hit: true };
+      if (shot) this.events.push(shot);
       let amount = 0, crit = false;
       if (ab.power) {
         const res = this.defenseRoll(e, v, 'spell');
+        if (shot) shot.hit = res === 'hit';
         if (res !== 'hit') {
           this.reportAvoid(e, v, res);
           continue;
@@ -1269,6 +1272,7 @@ export class World {
       } else if (ab.bonus !== undefined) {
         const ranged = ab.school === 'ranged';
         const res = this.defenseRoll(e, v, ranged ? 'ranged' : 'melee');
+        if (shot) shot.hit = res === 'hit';
         if (res !== 'hit') {
           this.reportAvoid(e, v, res);
           continue;
@@ -1737,7 +1741,7 @@ export class World {
   }
 
   /** Places the player somewhere instantly (teleporters). */
-  teleport(x: number, z: number, name: string) {
+  teleport(x: number, z: number, name: string, facing?: number) {
     const p = this.player!;
     if (this.t - p.lastCombat < 8) {
       this.log('You can’t travel while in combat!', 'error');
@@ -1745,6 +1749,7 @@ export class World {
     }
     p.x = x;
     p.z = z;
+    if (facing !== undefined) p.facing = facing;
     p.target = null;
     p.attacking = false;
     this.log(`You are transported to ${name}.`, 'system');
@@ -1982,13 +1987,15 @@ export class World {
     }
   }
 
-  travelOptions(): { label: string; x: number; z: number; name: string }[] {
+  travelOptions(): { label: string; x: number; z: number; name: string; facing?: number }[] {
     const ch = this.char!, p = this.player!;
-    const out: { label: string; x: number; z: number; name: string }[] = [];
+    const out: { label: string; x: number; z: number; name: string; facing?: number }[] = [];
     const town = siteById(`town${ch.realm}`), gate = siteById(`gate${ch.realm}`);
     const nearTown = dist(p, town) < 80;
-    if (!nearTown) out.push({ label: town.name, x: town.x + Math.cos(town.facing) * 6, z: town.z + Math.sin(town.facing) * 6, name: town.name });
-    if (dist(p, gate) > 40) out.push({ label: `${gate.name} (the Frontier)`, x: gate.x + Math.cos(gate.facing) * 8, z: gate.z + Math.sin(gate.facing) * 8, name: gate.name });
+    if (!nearTown) out.push({ label: town.name, x: town.x + Math.cos(town.facing) * 6, z: town.z + Math.sin(town.facing) * 6, name: town.name, facing: town.facing });
+    // arrive out past the gate's ring of stones, facing the frontier, so the camera behind the
+    // hero stands in the open rather than inside the portal arch
+    if (dist(p, gate) > 40) out.push({ label: `${gate.name} (the Frontier)`, x: gate.x + Math.cos(gate.facing) * 16, z: gate.z + Math.sin(gate.facing) * 16, name: gate.name, facing: gate.facing });
     if (!nearTown) {
       for (const k of this.keeps) {
         if (k.owner !== ch.realm || dist(p, k.site) < 40) continue;

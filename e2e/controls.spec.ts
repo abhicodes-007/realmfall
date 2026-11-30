@@ -43,8 +43,10 @@ test('underground the camera stays close and level, and the outdoor view comes b
   await page.mouse.move(400, 300);
   for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 200);
   await expect.poll(async () => (await cam()).d).toBeLessThanOrEqual(17);
-  await page.evaluate(() => { const w = (window as any).game.world; w.player.lastCombat = -99; return w.leaveDungeon(); });
-  await expect.poll(async () => (await cam()).d).toBe(34);
+  expect(await page.evaluate(() => { const w = (window as any).game.world; w.player.lastCombat = -99; return w.leaveDungeon(); })).toBeNull();
+  // The outdoor distance comes back on the next drawn frame. Software WebGL can take a while to draw one.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined)))));
+  await expect.poll(async () => (await cam()).d, { timeout: 20_000 }).toBe(34);
   expect((await cam()).p).toBeCloseTo(1.3);
 });
 

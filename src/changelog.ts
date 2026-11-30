@@ -7,6 +7,148 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.76.0',
+    date: '2026-11-30',
+    title: 'The creator fits the screen',
+    notes: [
+      'On a 1280×800 screen, the hero creator now shows your name and the Enter button as soon as it opens. You no longer have to scroll to start.',
+      'Choosing another realm, people or calling keeps that button on screen. A shorter window can still scroll down to it.',
+    ],
+  },
+  {
+    version: '0.75.0',
+    date: '2026-11-30',
+    title: 'The watchpost is on the road',
+    notes: [
+      'The watchpost brazier now stands beside the gate road, close enough to deliver the Captain’s warning without leaving it.',
+      'The distance keeps falling as you walk toward it, in every realm.',
+    ],
+  },
+  {
+    version: '0.74.0',
+    date: '2026-11-30',
+    title: 'Shallows and ripples',
+    notes: [
+      'Lakes and fjords now show their depth. Water over a sandy shelf is a clear, warm green, and it darkens to deep blue as the bottom falls away.',
+      'A thin, broken line of foam follows every shoreline. Two slow sets of ripples cross the surface and catch the sun, and they soften at dusk.',
+    ],
+  },
+  {
+    version: '0.73.0',
+    date: '2026-11-30',
+    title: 'Longhouses of Skelvik',
+    notes: [
+      'Skelvik’s halls are no longer dark boxes. Each longhouse stands on a stone footing, with plank walls framed into bays by posts, a steep thatched roof with thick eaves, and carved bargeboards that cross above each end of the ridge.',
+      'The door at the front gable is framed and sheltered by a lean-to porch. Some halls have round shields hanging on their walls, and others have a woodpile stacked against the side.',
+    ],
+  },
+  {
+    version: '0.72.0',
+    date: '2026-11-30',
+    title: 'Roundhouses of Tir Aenwy',
+    notes: [
+      'Eldwyn’s roundhouses are no longer plain grey drums. Each stands on a low stone plinth, with bent timber ribs and woven wattle bands round its walls, a thick, uneven skirt of thatch under a second course, and a smoke vent at the top.',
+      'Every roundhouse has a framed doorway with an arched lintel facing the square, and some have a small thatched porch.',
+    ],
+  },
+  {
+    version: '0.71.0',
+    date: '2026-11-30',
+    title: 'Wheel ruts on the roads',
+    notes: [
+      'The roads out of each town are now worn by cart wheels: two dark ruts in packed earth, a strip of grass down the middle, and dusty edges that fade into the fields. They follow the road from the town square out to the realm’s gate, round each bend.',
+    ],
+  },
+  {
+    version: '0.70.0',
+    date: '2026-11-30',
+    title: 'A clear view at the gate',
+    notes: [
+      'Travelling to your realm’s gate through the Porter no longer leaves the camera wedged between the gate’s great standing stones, which filled both sides of the view with grey slabs. You now arrive just beyond the ring of stones, facing out toward the frontier, with the camera behind you.',
+      'Whenever you arrive somewhere new at once (by the Porter, through a dungeon door, or back from the dead), the camera now starts behind you.',
+    ],
+  },
+  {
+    version: '0.69.0',
+    date: '2026-11-30',
+    title: 'Volley rains arrows',
+    notes: [
+      'Volley now looks like what it does. Instead of a ring spreading on the ground, a handful of arrows come down at a slant from your side of the field, landing one after another across the whole area. Each one kicks up a puff of dust and stands in the ground for a moment before fading.',
+      'The arrows land where you loosed them, on hillsides and dungeon floors alike, even if your target has since moved on. However many enemies the volley catches, it is one shower.',
+    ],
+  },
+  {
+    version: '0.68.0',
+    date: '2026-11-30',
+    title: 'Heals you can read',
+    notes: [
+      'Mend now shows as two thin ribbons of light that rise from the feet of whoever you heal, round either side, and meet in front of their chest. Greater Mend sweeps a broader arc. They follow the one you heal as they move, and the same ribbons rise round you when you heal yourself.',
+      'Renew unfurls a small leaf by the shoulder of whoever receives it, and the leaf pulses once each time Renew heals them. A tick that heals nothing shows nothing.',
+      'Potions, life-draining spells and other healing keep their green sparkle, and heals far from you stay quiet so they don’t draw your eye.',
+    ],
+  },
+  {
+    version: '0.67.0',
+    date: '2026-11-30',
+    title: 'Fire Bolt and Frost Lance',
+    notes: [
+      'You can now tell a Wizard’s first two spells apart at a glance. Fire Bolt gathers into a hot, flickering coal in the hand, flies trailing a short tail of embers, and throws a low ring of sparks where it lands.',
+      'Frost Lance grows into a long three-sided shard of ice in the hand, flies point-first with a thin straight wake, and breaks into splinters of ice on a hit.',
+      'A spell that is resisted fades away in flight instead of striking. An interrupted cast only loses what was gathering in the hand.',
+    ],
+  },
+  {
+    version: '0.66.0',
+    date: '2026-11-30',
+    title: 'A tidier war map',
+    notes: [
+      'Names on the war map no longer pile on top of each other. Around Valmora, the realm’s name, Caer Lumen, the Lumen Gate, the dungeon doors and the nearby keeps can each be read: a name that would cover another, or a marker, moves above, beside or a little further from its marker.',
+      'Dungeon door names on the map now have the same dark outline as the other names, so they read against the land.',
+    ],
+  },
+  {
+    version: '0.65.0',
+    date: '2026-11-30',
+    title: 'Doors and shutters in Caer Lumen',
+    notes: [
+      'The houses round Caer Lumen’s square now look lived in. Each has a front door under a projecting lintel, facing the square, and windows with a pair of shutters, on the front and both sides.',
+      'Dark timbers frame the plaster: posts at the corners, a rail round the middle, and a beam and king post across the gable. Some houses have a flower box under a window or a small window up in the gable, so no two neighbours look quite alike.',
+    ],
+  },
+  {
+    version: '0.64.0',
+    date: '2026-11-30',
+    title: 'The next realm level',
+    notes: [
+      'The character sheet now names the next realm level, the same step Realm Abilities already shows. A new recruit reads “next realm level at 40 RP”, not 400.',
+      'Partway through a rank it points at the next level in that rank. On the last rank it stops promising another one.',
+    ],
+  },
+  {
+    version: '0.63.0',
+    date: '2026-11-30',
+    title: 'Grass across the meadow',
+    notes: ['Grass and patches of wildflowers now reach about ninety metres across open fields. As you approach, the wider clumps give way to individual blades.'],
+  },
+  {
+    version: '0.62.0',
+    date: '2026-11-30',
+    title: 'A cast on the target',
+    notes: [
+      'An enemy you have selected now shows the spell or bow draw they are in the middle of, just under their health. The bar fills until it lands, so you can time an interrupt.',
+      'A spell is marked with a star and a drawn bow with a bow. You only see it while you can see that enemy. It goes away when the cast finishes or is interrupted, when they die, when you lose sight of them, or when you pick someone else. Your own cast bar still shows at the same time.',
+    ],
+  },
+  {
+    version: '0.61.0',
+    date: '2026-11-30',
+    title: 'No more block people',
+    notes: [
+      'The old figures built from blocks are gone. On the creation screen the hero you pick is shown in their own armour and robes, never as a stack of blocks first. Every hero is fetched as the game starts, so they are usually ready by the time you click.',
+      'Out in the realms, soldiers, guards, travellers and outlaws look the same far off as up close. They no longer turn from blocks into their real selves as you walk towards them, and beasts and monsters no longer start out as blocks either.',
+    ],
+  },
+  {
     version: '0.60.0',
     date: '2026-11-30',
     title: 'Who the heal is for',

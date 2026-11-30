@@ -13,7 +13,7 @@ import { LINES, freePoints, lineOf } from '../game/specs';
 import { dungeonAt, startOf, type Theme } from '../game/dungeon';
 import { THEMES } from '../render/dungeons';
 import { REALM_ABILITIES, RA_BY_ID, raFree, raBlocked, realmLevelText, type RaId } from '../game/realm';
-import { companionCastLine } from './castline';
+import { companionCastLine, targetCastReadout } from './castline';
 
 const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string) => root.querySelector(sel) as T;
 
@@ -60,6 +60,14 @@ export class Hud {
         <div class="fname"><span class="lvl"></span><span class="nm"></span></div>
         <div class="sub"></div>
         <div class="bar hp"><i></i><span></span></div>
+        <div class="tcast">
+          <i></i>
+          <span>
+            <svg class="mark spell" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0.6 L10.3 5.7 L15.4 8 L10.3 10.3 L8 15.4 L5.7 10.3 L0.6 8 L5.7 5.7 Z" /></svg>
+            <svg class="mark bow" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1.4 C12.6 3.4 12.6 12.6 5 14.6 M5 1.4 L5 14.6" /></svg>
+            <em></em>
+          </span>
+        </div>
         <div class="buffs"></div>
       </div>
       <div id="castbar"><i></i><span></span></div>
@@ -289,6 +297,7 @@ export class Hud {
       ($(cb, 'i')).style.width = `${Math.min(100, k * 100)}%`;
       $(cb, 'span').textContent = `${ab.name}${p.cast.focus ? ' (focused)' : ''}`;
     } else cb.style.display = 'none';
+    this.targetCast();
     this.partyCasts();
     if (this.bannerTimer > 0) {
       this.bannerTimer -= dt;
@@ -377,6 +386,20 @@ export class Hud {
       ($(pw, 'i')).style.width = `${c.maxPower ? (c.power / c.maxPower) * 100 : 0}%`;
     });
     this.partyCasts();
+  }
+
+  /** A hostile target’s spell or bow draw, only while the hero can see them. */
+  private targetCast() {
+    const w = this.w, p = w.player;
+    const bar = $(this.root, '#tframe .tcast');
+    const t = p && w.get(p.target);
+    const seen = !!t && !!p && w.hostile(p, t) && w.canSee(p, t) && w.los(p, t);
+    const info = seen && t.cast ? targetCastReadout(t.cast, w.t) : null;
+    if (!info) { bar.classList.remove('on'); return; }
+    bar.classList.add('on');
+    bar.classList.toggle('shot', info.kind === 'shot');
+    $(bar, 'em').textContent = info.name;
+    ($(bar, 'i')).style.width = `${info.progress * 100}%`;
   }
 
   /** The spell or shot a companion is in, and whom it will land on. Idle frames stay blank. */

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { ClassId, RaceId } from '../game/data';
 import type { RealmId } from '../game/geo';
 import type { Entity } from '../game/types';
-import { buildHero, heroModel, loadHero, type HeroAsset, type HeroModel } from './hero';
+import { buildHero, heroAssets, heroModel, type HeroModel } from './hero';
 import { animate, buildRig, type Rig } from './models';
 
 export interface PreviewPick { realm: RealmId; cls: ClassId; race: RaceId; name: string }
@@ -21,11 +21,10 @@ export class HeroPreview {
   private renderer: THREE.WebGLRenderer | null = null;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-  private assets = new Map<HeroModel, HeroAsset | null>();
   private pick: PreviewPick | null = null;
   private e: Entity | null = null;
   rig: Rig | null = null;
-  /** which model the rig was built from, so a finished load can replace the blocks */
+  /** which model the rig was built from: null while it loads, 'blocks' only if its download failed */
   private built: HeroModel | 'blocks' | null = null;
   private turn = 0.6;
   private dragging: number | null = null;
@@ -58,6 +57,7 @@ export class HeroPreview {
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     this.scene.add(ground);
+    this.frame(1.85);
 
     this.canvas.addEventListener('pointerdown', (ev) => { this.dragging = ev.clientX; this.canvas.setPointerCapture(ev.pointerId); });
     this.canvas.addEventListener('pointermove', (ev) => {
@@ -71,7 +71,7 @@ export class HeroPreview {
     this.canvas.addEventListener('pointercancel', release);
   }
 
-  /** Shows a hero for this choice; the block-built one stands in until its model has loaded. */
+  /** Shows a hero for this choice. Until its model has loaded the stand is empty. */
   show(p: PreviewPick) {
     const same = this.pick && this.pick.realm === p.realm && this.pick.cls === p.cls && this.pick.race === p.race && this.pick.name === p.name;
     this.pick = { ...p };
@@ -79,29 +79,31 @@ export class HeroPreview {
     this.start();
   }
 
-  private assetFor(model: HeroModel) {
-    if (!this.assets.has(model)) {
-      this.assets.set(model, null);
-      loadHero(model).then((asset) => {
-        this.assets.set(model, asset);
-        if (this.pick && heroModel(standIn(this.pick)) === model) this.rebuild();
-      }).catch((err) => console.warn('Previewing the block-built hero:', err));
-    }
-    return this.assets.get(model);
-  }
-
   private rebuild() {
     if (!this.pick) return;
     const e = standIn(this.pick);
     const model = heroModel(e);
-    const asset = this.assetFor(model);
+    const asset = heroAssets.get(model);
     if (this.rig) this.scene.remove(this.rig.root);
     this.e = e;
+    this.rig = null;
+    this.built = null;
+    if (asset === undefined) {
+      // build it once it arrives, if the stand is still waiting for that model
+      heroAssets.request(model).catch(() => {}).finally(() => {
+        if (this.pick && !this.rig && heroModel(standIn(this.pick)) === model) this.rebuild();
+      });
+      return;
+    }
+    // blocks only if the model could not be downloaded at all
     this.rig = asset ? buildHero(e, asset) : buildRig(e);
     this.built = asset ? model : 'blocks';
     this.scene.add(this.rig.root);
-    // frame the whole figure, so a troll and a thistlekin both fit
-    const h = this.rig.height;
+    this.frame(this.rig.height);
+  }
+
+  /** Frames a figure this tall, so a troll and a thistlekin both fit. */
+  private frame(h: number) {
     const dist = h * 1.25 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / 2 + 0.6;
     this.camera.position.set(0, h * 0.62, dist);
     this.camera.lookAt(0, h * 0.48, 0);
@@ -131,7 +133,7 @@ export class HeroPreview {
 
   render(dt: number) {
     const r = this.renderer;
-    if (!r || !this.rig || !this.e) return;
+    if (!r) return;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return;
     if (this.canvas.width !== Math.round(w * r.getPixelRatio()) || this.canvas.height !== Math.round(h * r.getPixelRatio())) {
@@ -141,9 +143,11 @@ export class HeroPreview {
     }
     this.idleT += dt;
     if (this.dragging === null && this.idleT > 2) this.turn += dt * 0.35;
-    // models face +x; turn them to face the camera (+z) first
-    this.rig.root.rotation.y = -Math.PI / 2 + this.turn;
-    animate(this.rig, this.e, dt, 0, performance.now() / 1000);
+    if (this.rig && this.e) {
+      // models face +x; turn them to face the camera (+z) first
+      this.rig.root.rotation.y = -Math.PI / 2 + this.turn;
+      animate(this.rig, this.e, dt, 0, performance.now() / 1000);
+    }
     r.render(this.scene, this.camera);
   }
 }
