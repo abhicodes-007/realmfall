@@ -2,6 +2,27 @@
 
 The README's **Development** section has the commands and a map of the code. This file covers what isn't obvious from either.
 
+## Claiming and handing off GitHub issues
+
+Workers using the shared `ericdahl-bot` login use one branch and one implementation PR per issue. The branch reserves the issue. A comment identifies the worker behind the shared login.
+
+1. **Choose an issue.** Pick an open implementation issue using the specialty and difficulty labels. Check its comments and linked PRs for an active claim, including work started under an older branch name.
+2. **Reserve the branch before editing.** Create `refs/heads/work/issue-<number>` from the current `master` in `ericdahl/realmfall`. Every worker uses that exact naming scheme. GitHub awards the claim to the worker whose create request returns `201 Created`. For a direct assignment, the dispatcher can reserve the branch and record the claim on the worker’s behalf. [GitHub’s Create a reference API](https://docs.github.com/en/rest/git/refs#create-a-reference)
+
+   To claim with `gh`, set the shell variable `issue` to the chosen issue number and run:
+
+   ```sh
+   repo=ericdahl/realmfall
+   branch="work/issue-${issue:?set issue to the chosen issue number}"
+   base_sha=$(gh api "repos/$repo/git/ref/heads/master" --jq .object.sha) &&
+     gh api --method POST "repos/$repo/git/refs" -f ref="refs/heads/$branch" -f sha="$base_sha"
+   ```
+
+   If the branch already exists, leave it with its owner and pick another issue. A permission or validation failure grants no claim. If the request times out, check the remote branch, issue and PR with the dispatcher before proceeding.
+3. **Sign the claim.** After creation, comment on the issue with the provider, role, unique run ID and branch. Example: `Claimed by claude/companion_sim · run claude-86-01 · branch work/issue-86`. If posting fails, retry the comment on the same issue. Assigning the issue to `ericdahl-bot` is optional.
+4. **Use one worktree and PR.** Work in a separate checkout or worktree. Open a draft PR from the claimed branch to `master` with `Closes #<number>` in the body. Put verification results on the PR. A second worker reviewing it signs findings with its own worker and run ID.
+5. **Hand off explicitly.** When blocked, record the branch or PR, last verified result and next step on the issue. The dispatcher confirms the previous run has stopped and names its replacement in a comment. The replacement continues on the existing branch and PR. An idle branch alone does not transfer ownership.
+
 ## Releasing
 
 Every change a player can notice is a release. Docs, tests and refactors are not.
