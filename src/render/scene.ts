@@ -4,6 +4,7 @@ import type { World } from '../game/world';
 import type { Entity, GameEvent } from '../game/types';
 import { ABILITIES } from '../game/data';
 import { buildTerrain, buildWater } from './terrain';
+import { buildRoads } from './roads';
 import { buildProps, wind } from './props';
 import { Grass } from './grass';
 import { clothMaterial } from './heraldry';
@@ -149,6 +150,8 @@ export class Renderer {
     const terrain = buildTerrain(w.geo);
     this.mapCanvas = terrain.userData.map ?? null;
     this.scene.add(terrain);
+    const roads = buildRoads(w.geo);
+    if (roads) this.scene.add(roads);
     this.water = buildWater();
     this.scene.add(this.water);
     this.scene.add(buildProps(w.geo));

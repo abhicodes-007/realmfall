@@ -7,6 +7,14 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.71.0',
+    date: '2026-11-30',
+    title: 'Wheel ruts on the roads',
+    notes: [
+      'The roads out of each town are now worn by cart wheels: two dark ruts in packed earth, a strip of grass down the middle, and dusty edges that fade into the fields. They follow the road from the town square out to the realm’s gate, round each bend.',
+    ],
+  },
+  {
     version: '0.70.0',
     date: '2026-11-30',
     title: 'A clear view at the gate',
