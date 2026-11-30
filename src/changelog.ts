@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.63.0',
+    date: '2026-11-30',
+    title: 'The next realm level',
+    notes: [
+      'The character sheet now names the next realm level, the same step Realm Abilities already shows. A new recruit reads “next realm level at 40 RP”, not 400.',
+      'Partway through a rank it points at the next level in that rank. On the last rank it stops promising another one.',
+    ],
+  },
+  {
     version: '0.62.0',
     date: '2026-11-30',
     title: 'A cast on the target',
