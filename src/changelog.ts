@@ -7,11 +7,20 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.52.1',
-    date: '2026-11-29',
+    version: '0.53.1',
+    date: '2026-11-30',
     title: 'Whole hit points',
     notes: [
       'Heals that top you up to full no longer report long fractions such as "heals you for 6.396000000000015 hit points". They show whole hit points, in the log and in the green numbers over your head.',
+    ],
+  },
+  {
+    version: '0.53.0',
+    date: '2026-11-29',
+    title: 'No stall at the door',
+    notes: [
+      'Going into a dungeon for the first time no longer makes the game stutter. It is made ready while you walk up to its door, so you step straight in.',
+      'Dungeons you have left no longer use any of your computer’s effort while you are above ground.',
     ],
   },
   {
