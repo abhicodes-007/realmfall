@@ -108,6 +108,8 @@ export function buildTerrain(geo: Geo, segs = TERRAIN_SEGS): THREE.Mesh {
   mesh.receiveShadow = true;
   mesh.name = 'terrain';
   mesh.userData.map = mapImage(segs + 1, colors, nor, heights);
+  mesh.userData.heights = heights;
+  mesh.userData.segs = segs;
   return mesh;
 }
 
@@ -181,13 +183,87 @@ function mapImage(n: number, colors: Float32Array, nor: THREE.BufferAttribute, h
   return c;
 }
 
-export function buildWater(): THREE.Mesh {
+/**
+ * The water: one disc, shaded by depth. Depth comes from the terrain's own heights, baked once
+ * into a small texture, so the shallows over a beach are warm and clear, deep water cool and
+ * dark, and a thin broken line of foam follows the real shoreline. Two slow ripple directions
+ * cross to catch the sun, fading with distance and in the evening.
+ */
+export function buildWater(heights?: Float32Array, segs = TERRAIN_SEGS): THREE.Mesh {
   const g = new THREE.CircleGeometry(WORLD_R * 1.1, 64);
   g.rotateX(-Math.PI / 2);
-  const m = new THREE.MeshPhongMaterial({ color: '#3a7a99', transparent: true, opacity: 0.78, shininess: 90, specular: '#cfe8ff' });
+  // depth below the water line, -8..+8 m mapped to 0..1 (0.5 at the shore)
+  const n = segs + 1;
+  const data = new Uint8Array(n * n);
+  if (heights) for (let i = 0; i < n * n; i++) data[i] = Math.max(0, Math.min(255, Math.round((0.5 + (WATER_Y - heights[i]) / 16) * 255)));
+  else data.fill(255);
+  const depthMap = new THREE.DataTexture(data, n, n, THREE.RedFormat);
+  depthMap.magFilter = depthMap.minFilter = THREE.LinearFilter;
+  depthMap.needsUpdate = true;
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: true,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+      depthMap: { value: null }, time: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) },
+      light: { value: 1 }, sunCol: { value: new THREE.Color('#fff3dc') },
+      shallow: { value: new THREE.Color('#5f9e96') }, deep: { value: new THREE.Color('#1a4a6a') }, foam: { value: new THREE.Color('#f4f7f2') },
+      worldR: { value: WORLD_R },
+    }]),
+    vertexShader: `varying vec3 vWorld;
+      #include <fog_pars_vertex>
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        vec4 mvPosition = viewMatrix * wp;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform sampler2D depthMap; uniform float time; uniform vec3 sunDir; uniform float light; uniform vec3 sunCol;
+      uniform vec3 shallow; uniform vec3 deep; uniform vec3 foam; uniform float worldR;
+      varying vec3 vWorld;
+      #include <fog_pars_fragment>
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+      }
+      void main() {
+        vec2 uv = (vWorld.xz + worldR) / (2.0 * worldR);
+        float depth = (texture2D(depthMap, uv).r - 0.5) * 16.0;
+        if (depth < -0.25) discard; // under the land
+        vec2 p = vWorld.xz;
+        // two slow, crossing ripple trains and a little noise to break their regularity
+        float a1 = dot(p, vec2(0.21, 0.13)) + time * 0.9, a2 = dot(p, vec2(-0.09, 0.24)) + time * 0.7;
+        float n1 = vnoise(p * 0.15 + time * 0.08);
+        vec3 nrm = normalize(vec3(-(0.21 * cos(a1) * 0.12 - 0.09 * cos(a2) * 0.1) + (n1 - 0.5) * 0.08, 1.0, -(0.13 * cos(a1) * 0.12 + 0.24 * cos(a2) * 0.1) + (n1 - 0.5) * 0.08));
+        // colour by depth: warm and clear over the shallows, cool and dark out deep
+        float k = smoothstep(0.1, 2.6, depth);
+        vec3 col = mix(shallow, deep, k);
+        float alpha = mix(0.22, 0.9, smoothstep(0.0, 2.2, depth));
+        // the sun's glint off the ripples, quieter far away and low in the sky
+        vec3 toEye = cameraPosition - vWorld;
+        float dist = length(toEye);
+        vec3 V = toEye / dist, H = normalize(normalize(sunDir) + V);
+        float glint = pow(max(dot(nrm, H), 0.0), 90.0) * smoothstep(0.0, 0.35, sunDir.y) * (1.0 - smoothstep(40.0, 260.0, dist));
+        // a little sky in the water at a glancing angle
+        float fres = pow(1.0 - max(dot(V, nrm), 0.0), 4.0);
+        col = mix(col, vec3(0.55, 0.68, 0.82) * light, fres * 0.2);
+        col *= 0.35 + 0.65 * light;
+        col += sunCol * glint * 0.8;
+        // a thin, broken line of foam along the shore
+        float fringe = 1.0 - smoothstep(0.03, 0.18, abs(depth - 0.07));
+        float broken = smoothstep(0.5, 0.75, vnoise(p * 2.2 + vec2(time * 0.2, 0.0))) * (0.7 + 0.3 * sin(time * 1.3 + p.x * 0.4));
+        float f = fringe * broken * (1.0 - smoothstep(80.0, 220.0, dist));
+        col = mix(col, foam * (0.45 + 0.55 * light), f * 0.85);
+        alpha = max(alpha, f * 0.85);
+        gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+  m.uniforms.depthMap.value = depthMap;
   const mesh = new THREE.Mesh(g, m);
   mesh.position.y = WATER_Y;
-  mesh.receiveShadow = true;
   mesh.name = 'water';
   return mesh;
 }

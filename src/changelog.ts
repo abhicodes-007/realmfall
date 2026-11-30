@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.74.0',
+    date: '2026-11-30',
+    title: 'Shallows and ripples',
+    notes: [
+      'Lakes and fjords now show their depth. Water over a sandy shelf is a clear, warm green, and it darkens to deep blue as the bottom falls away.',
+      'A thin, broken line of foam follows every shoreline. Two slow sets of ripples cross the surface and catch the sun, and they soften at dusk.',
+    ],
+  },
+  {
     version: '0.73.0',
     date: '2026-11-30',
     title: 'Longhouses of Skelvik',
