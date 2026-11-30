@@ -605,7 +605,7 @@ export class Panels {
     this.updateVaultDoor();
     body.querySelectorAll<HTMLButtonElement>('[data-travel]').forEach((b) => b.addEventListener('click', () => {
       const o = w.travelOptions()[+b.dataset.travel!];
-      if (o && w.teleport(o.x, o.z, o.name)) { this.close('dialog'); sfx.teleport(); }
+      if (o && w.teleport(o.x, o.z, o.name, o.facing)) { this.close('dialog'); sfx.teleport(); }
     }));
     body.querySelectorAll<HTMLButtonElement>('[data-lead]').forEach((b) => b.addEventListener('click', () => {
       if (!('kind' in t)) return;

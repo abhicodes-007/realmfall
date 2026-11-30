@@ -7,12 +7,56 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.70.0',
+    version: '0.75.0',
     date: '2026-11-30',
     title: 'The watchpost is on the road',
     notes: [
-      'The watchpost brazier now stands on the gate road, close enough to deliver the Captain’s warning without leaving it.',
+      'The watchpost brazier now stands beside the gate road, close enough to deliver the Captain’s warning without leaving it.',
       'The distance keeps falling as you walk toward it, in every realm.',
+    ],
+  },
+  {
+    version: '0.74.0',
+    date: '2026-11-30',
+    title: 'Shallows and ripples',
+    notes: [
+      'Lakes and fjords now show their depth. Water over a sandy shelf is a clear, warm green, and it darkens to deep blue as the bottom falls away.',
+      'A thin, broken line of foam follows every shoreline. Two slow sets of ripples cross the surface and catch the sun, and they soften at dusk.',
+    ],
+  },
+  {
+    version: '0.73.0',
+    date: '2026-11-30',
+    title: 'Longhouses of Skelvik',
+    notes: [
+      'Skelvik’s halls are no longer dark boxes. Each longhouse stands on a stone footing, with plank walls framed into bays by posts, a steep thatched roof with thick eaves, and carved bargeboards that cross above each end of the ridge.',
+      'The door at the front gable is framed and sheltered by a lean-to porch. Some halls have round shields hanging on their walls, and others have a woodpile stacked against the side.',
+    ],
+  },
+  {
+    version: '0.72.0',
+    date: '2026-11-30',
+    title: 'Roundhouses of Tir Aenwy',
+    notes: [
+      'Eldwyn’s roundhouses are no longer plain grey drums. Each stands on a low stone plinth, with bent timber ribs and woven wattle bands round its walls, a thick, uneven skirt of thatch under a second course, and a smoke vent at the top.',
+      'Every roundhouse has a framed doorway with an arched lintel facing the square, and some have a small thatched porch.',
+    ],
+  },
+  {
+    version: '0.71.0',
+    date: '2026-11-30',
+    title: 'Wheel ruts on the roads',
+    notes: [
+      'The roads out of each town are now worn by cart wheels: two dark ruts in packed earth, a strip of grass down the middle, and dusty edges that fade into the fields. They follow the road from the town square out to the realm’s gate, round each bend.',
+    ],
+  },
+  {
+    version: '0.70.0',
+    date: '2026-11-30',
+    title: 'A clear view at the gate',
+    notes: [
+      'Travelling to your realm’s gate through the Porter no longer leaves the camera wedged between the gate’s great standing stones, which filled both sides of the view with grey slabs. You now arrive just beyond the ring of stones, facing out toward the frontier, with the camera behind you.',
+      'Whenever you arrive somewhere new at once (by the Porter, through a dungeon door, or back from the dead), the camera now starts behind you.',
     ],
   },
   {

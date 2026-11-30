@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test';
 
+// Looping sources end only after their fade-out (2.5 s on the audio clock, then 0.1 s), and the
+// 'ended' events wait on the main thread, which software WebGL keeps busy: on a loaded runner that
+// takes over five seconds, so give it room.
+const RELEASE = { timeout: 20_000 };
+
 test('ambience unlocks, follows travel, mutes and releases looping sources', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -59,7 +64,7 @@ test('ambience unlocks, follows travel, mutes and releases looping sources', asy
   await page.keyboard.press('Escape');
   await page.locator('[data-s="muted"]').check();
   expect(await page.evaluate(() => (window as any).audioProbe.gains[0].gain.value)).toBe(0);
-  await expect.poll(() => page.evaluate(() => (window as any).audioProbe.count())).toBe(0);
+  await expect.poll(() => page.evaluate(() => (window as any).audioProbe.count()), RELEASE).toBe(0);
   await page.locator('[data-s="muted"]').uncheck();
   await expect.poll(() => page.evaluate(() => (window as any).audioProbe.count())).toBe(dungeonLoops);
 
@@ -69,13 +74,13 @@ test('ambience unlocks, follows travel, mutes and releases looping sources', asy
     document.dispatchEvent(new Event('visibilitychange'));
   });
   expect(await page.evaluate(() => (window as any).audioProbe.gains[0].gain.value)).toBe(0);
-  await expect.poll(() => page.evaluate(() => (window as any).audioProbe.count())).toBe(0);
+  await expect.poll(() => page.evaluate(() => (window as any).audioProbe.count()), RELEASE).toBe(0);
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, value: false });
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await expect.poll(() => page.evaluate(() => (window as any).audioProbe.count())).toBe(dungeonLoops);
   await page.evaluate(() => (window as any).game.quit());
-  await expect.poll(() => page.evaluate(() => (window as any).audioProbe.count())).toBe(0);
+  await expect.poll(() => page.evaluate(() => (window as any).audioProbe.count()), RELEASE).toBe(0);
   expect(errors).toEqual([]);
 });
