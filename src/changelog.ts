@@ -12,7 +12,7 @@ export const CHANGELOG: Release[] = [
     title: 'The next ability on each line',
     notes: [
       'Each specialization line now names the next ability it will unlock, and the rank it unlocks at. Blades at 1 reads “Next: Backhand at 4”.',
-      'Rest the pointer on that line, or move to it with the keyboard, and it tells you what the ability does and how many points the ranks up to it cost. It also says whether you are waiting on a higher level or on more points.',
+      'Rest the pointer on that line, or move to it with the keyboard, and it tells you what the ability does and how many points the ranks up to it cost. It also says whether you are waiting on a higher level, still short of points, or ready to train.',
       'A finished line says it has no further ability. Training and respeccing update the line straight away, and looking at it never spends a point.',
     ],
   },

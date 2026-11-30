@@ -11,20 +11,41 @@ test('each specialization line names the next ability it will unlock', async ({ 
 
   await page.keyboard.press('k');
   const blades = page.locator('.line').filter({ hasText: 'Blades' }).first();
-  await expect(blades.locator('.next')).toHaveText('Next: Backhand at 4');
-  await blades.locator('.next').hover();
-  await expect(blades.locator('.nextdetail')).toBeVisible();
-  await expect(blades.locator('.nextdetail')).toContainText('Ranks 2, 3 and 4 cost 9 points.');
-  await expect(blades.locator('.nextdetail')).toContainText('Reach level 4');
-  await blades.locator('.next').focus();
-  await expect(blades.locator('.nextdetail')).toBeVisible();
-  await expect(blades.locator('.nextdetail')).toContainText('Backhand.');
+  const next = blades.locator('.next');
+  const detail = blades.locator('.nextdetail');
+  await expect(next).toHaveText('Next: Backhand at 4');
+  await expect(next).toHaveAttribute('aria-describedby', 'next-blades');
+  await next.focus();
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText('Ranks 2, 3 and 4 cost 9 points.');
+  await expect(detail).toContainText('Reach level 4');
+  await expect(detail).toContainText('Backhand.');
+  await next.evaluate((el) => (el as HTMLElement).blur());
+  await expect(detail).toBeHidden();
+  await next.hover();
+  await expect(detail).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(detail).toBeHidden();
+  await next.click();
+  await page.mouse.move(0, 0);
+  await expect(detail).toBeHidden();
 
   const afterHover = await page.evaluate(() => {
     const c = (window as any).game.world.char;
     return { specs: JSON.stringify(c.specs), hotbar: JSON.stringify(c.hotbar) };
   });
   expect(afterHover).toEqual(before);
+
+  await page.evaluate(() => {
+    const g = (window as any).game;
+    g.world.char.level = 8;
+    g.world.char.specs = { blades: 1, shields: 6, defence: 7 };
+    g.panels.refresh('abilities');
+  });
+  await expect(next).toHaveText('Next: Backhand at 4');
+  await next.hover();
+  await expect(detail).toContainText('You have 5 points toward that.');
+  await expect(detail).not.toContainText('Reach level');
 
   await page.evaluate(() => {
     const g = (window as any).game;

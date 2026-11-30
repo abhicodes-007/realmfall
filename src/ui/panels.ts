@@ -301,8 +301,10 @@ export class Panels {
       const can = lv < ch.level && free >= next;
       const why = lv >= ch.level ? 'Lines can\u2019t go above your level' : free < next ? `Needs ${next} points` : `Spend ${next} points to reach ${next}`;
       const unlock = nextUnlock(l, lv);
-      const preview = unlock ? `<span class="next" tabindex="0">Next: ${unlock.label}</span>` : `<span class="next done">No further ability</span>`;
-      const detail = unlock ? `<div class="nextdetail">${nextUnlockDetail(l, lv, ch.level, free)}</div>` : '';
+      const preview = unlock
+        ? `<span class="next" tabindex="0" aria-describedby="next-${l.id}">Next: ${unlock.label}</span>`
+        : `<span class="next done">No further ability</span>`;
+      const detail = unlock ? `<div class="nextdetail" id="next-${l.id}">${nextUnlockDetail(l, lv, ch.level, free)}</div>` : '';
       const abil = l.abilities.map((id) => {
         const ab = ABILITIES[id];
         const known = p.abilities.includes(id);

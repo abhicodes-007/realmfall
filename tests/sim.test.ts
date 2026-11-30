@@ -332,6 +332,9 @@ describe('realm classes', () => {
     expect(nextUnlockDetail(blades, 1, 1, 0)).toContain('You have 0 points');
     expect(nextUnlockDetail(blades, 1, 8, 3)).toContain('You have 3 points');
     expect(nextUnlockDetail(blades, 1, 8, 3)).not.toContain('Reach level');
+    expect(nextUnlockDetail(blades, 1, 8, 3)).not.toContain('You can train');
+    expect(nextUnlockDetail(blades, 1, 8, 9)).toContain('You can train toward it now.');
+    expect(nextUnlockDetail(blades, 1, 8, 1)).toContain('You have 1 point');
     expect(nextUnlock(blades, 4)!.label).toBe('Flank Cut at 8');
     expect(nextUnlock(blades, 16)).toBeNull();
     expect(nextUnlockDetail(blades, 16, 16, 0)).toBe('Every ability on this line is unlocked.');
@@ -339,6 +342,7 @@ describe('realm classes', () => {
     expect(nextUnlock(axes, 1)!.label).toBe('Gash at 4');
     const tied = nextUnlock({ id: 'x', name: 'X', desc: '', abilities: ['slash', 'shield_bash'] }, 0)!;
     expect(tied.label).toBe('Slash and Shield Bash at 1');
+    expect(tied.cost).toBe('Rank 1 costs 1 point.');
     expect(tied.descriptions).toHaveLength(2);
   });
 
