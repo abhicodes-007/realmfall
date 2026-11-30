@@ -82,6 +82,51 @@ export const pointsForLevel = (level: number) => pointsAt(level) - pointsAt(leve
 /** Points it takes to raise a line from 1 to n. */
 export const lineCost = (n: number) => (n * (n + 1)) / 2 - 1;
 
+export interface NextUnlock {
+  /** "Backhand at 4", or "Backhand and Riposte at 4" when several share the rank. */
+  label: string;
+  rank: number;
+  /** Points to raise the line from its current rank up to `rank`. */
+  points: number;
+  /** One line per ability that unlocks at `rank`, name then the existing description. */
+  descriptions: string[];
+  /** "Ranks 2, 3 and 4 cost 9 points." */
+  cost: string;
+}
+
+/** The next ability a line will unlock, or null once every ability on it is known. */
+export function nextUnlock(line: LineDef, rank: number): NextUnlock | null {
+  const ahead = line.abilities.map((id) => ABILITIES[id]).filter((a) => a && a.level > rank);
+  if (!ahead.length) return null;
+  const at = Math.min(...ahead.map((a) => a.level));
+  const abilities = ahead.filter((a) => a.level === at);
+  const names = abilities.map((a) => a.name);
+  const label = names.length === 1 ? `${names[0]} at ${at}` : `${names.slice(0, -1).join(', ')} and ${names.at(-1)} at ${at}`;
+  const steps: number[] = [];
+  for (let r = rank + 1; r <= at; r++) steps.push(r);
+  const points = lineCost(at) - lineCost(rank);
+  const listed = steps.length === 1 ? `Rank ${steps[0]}` : `Ranks ${steps.slice(0, -1).join(', ')} and ${steps.at(-1)}`;
+  const pointWord = points === 1 ? 'point' : 'points';
+  return {
+    label,
+    rank: at,
+    points,
+    descriptions: abilities.map((a) => `${a.name}. ${a.desc}`),
+    cost: `${listed} cost${steps.length === 1 ? 's' : ''} ${points} ${pointWord}.`,
+  };
+}
+
+/** The hover text: descriptions, the point cost, and whether level or points are what is missing. */
+export function nextUnlockDetail(line: LineDef, rank: number, level: number, free: number): string {
+  const next = nextUnlock(line, rank);
+  if (!next) return 'Every ability on this line is unlocked.';
+  const bits = [...next.descriptions, next.cost];
+  if (level < next.rank) bits.push(`Reach level ${next.rank} before the line can go that far.`);
+  if (free < next.points) bits.push(`You have ${free} ${free === 1 ? 'point' : 'points'} toward that.`);
+  if (level >= next.rank && free >= next.points) bits.push('You can train toward it now.');
+  return bits.join(' ');
+}
+
 export function spent(specs: Specs) {
   let n = 0;
   for (const v of Object.values(specs)) n += lineCost(v);

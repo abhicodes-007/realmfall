@@ -10,7 +10,7 @@ import { iconUrl } from './icons';
 import { abilityTip, type Hud } from './hud';
 import { sfx } from './audio';
 import { showNotes } from './title';
-import { LINES, freePoints, respecCost } from '../game/specs';
+import { LINES, freePoints, nextUnlock, nextUnlockDetail, respecCost } from '../game/specs';
 import { REALM_ABILITIES, raFree, raBlocked, raText, raRespecCost, realmLevel, realmLevelText, nextRealmLevelNote, type RaId, type RealmAbilityDef } from '../game/realm';
 
 export type PanelId = 'char' | 'bag' | 'abilities' | 'realm' | 'map' | 'dialog' | 'help' | 'menu';
@@ -300,12 +300,17 @@ export class Panels {
       const next = lv + 1;
       const can = lv < ch.level && free >= next;
       const why = lv >= ch.level ? 'Lines can\u2019t go above your level' : free < next ? `Needs ${next} points` : `Spend ${next} points to reach ${next}`;
+      const unlock = nextUnlock(l, lv);
+      const preview = unlock
+        ? `<span class="next" tabindex="0" aria-describedby="next-${l.id}">Next: ${unlock.label}</span>`
+        : `<span class="next done">No further ability</span>`;
+      const detail = unlock ? `<div class="nextdetail" id="next-${l.id}">${nextUnlockDetail(l, lv, ch.level, free)}</div>` : '';
       const abil = l.abilities.map((id) => {
         const ab = ABILITIES[id];
         const known = p.abilities.includes(id);
         return `<div class="abil ${known ? '' : 'locked'}" draggable="${known}" data-ab="${id}"><img src="${iconUrl(ab.icon, ab.school)}" alt=""><div><b>${ab.name}</b> <small>${l.name} ${ab.level}</small><br><small>${ab.desc}</small></div></div>`;
       }).join('');
-      return `<div class="line"><div class="lhead"><b>${l.name}</b><span class="lv">${lv}</span><button class="train" data-line="${l.id}" ${can ? '' : 'disabled'} title="${why}">+ ${next} pts</button></div><p class="muted ldesc">${l.desc}</p>${abil}</div>`;
+      return `<div class="line"><div class="lhead"><b>${l.name}</b><span class="lv">${lv}</span>${preview}<button class="train" data-line="${l.id}" ${can ? '' : 'disabled'} title="${why}">+ ${next} pts</button></div>${detail}<p class="muted ldesc">${l.desc}</p>${abil}</div>`;
     }).join('');
     const respecLabel = this.respecArmed ? 'Click again to respec' : `Respec${cost ? ` (${moneyText(cost)})` : ' (free)'}`;
     body.innerHTML = `<p class="muted">${cls.desc}</p>
