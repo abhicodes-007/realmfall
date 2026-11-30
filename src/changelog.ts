@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.65.0',
+    date: '2026-11-30',
+    title: 'The watchpost is on the road',
+    notes: [
+      'The watchpost brazier now stands on the gate road, close enough to deliver the Captain’s warning without leaving it.',
+      'The distance keeps falling as you walk toward it, in every realm.',
+    ],
+  },
+  {
     version: '0.64.0',
     date: '2026-11-30',
     title: 'The next realm level',

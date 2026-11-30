@@ -1,11 +1,40 @@
 import { classFor, type Role } from './data';
-import { REALM_DEFS, siteById, type RealmId } from './geo';
+import { REALM_DEFS, ROADS, siteById, type RealmId } from './geo';
 import type { Entity } from './types';
 import { dist, type World } from './world';
 
-export function watchpost(realm: RealmId) {
+/** How far down the gate road the brazier stands, in metres from the town. */
+const WATCH_ALONG = 95;
+
+/** The town-to-gate road for this realm. */
+export function gateRoad(realm: RealmId) {
   const town = siteById(`town${realm}`);
-  return { x: town.x + Math.cos(town.facing) * 95, z: town.z + Math.sin(town.facing) * 95 };
+  const gate = siteById(`gate${realm}`);
+  const road = ROADS.find((r) => r[0] === town && r[r.length - 1] === gate);
+  if (!road) throw new Error(`no gate road for realm ${realm}`);
+  return road;
+}
+
+/** A point this many metres from the town, staying on the gate road. */
+export function alongGateRoad(realm: RealmId, metres: number) {
+  const road = gateRoad(realm);
+  let left = Math.max(0, metres);
+  for (let i = 0; i < road.length - 1; i++) {
+    const a = road[i], b = road[i + 1];
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    if (left <= len || i === road.length - 2) {
+      const t = len === 0 ? 0 : Math.min(1, left / len);
+      return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+    }
+    left -= len;
+  }
+  const last = road[road.length - 1];
+  return { x: last.x, z: last.z };
+}
+
+/** The brazier stands on the gate road, within reach of anyone following it. */
+export function watchpost(realm: RealmId) {
+  return alongGateRoad(realm, WATCH_ALONG);
 }
 
 /** The warning travels with the hero. The skirmish itself restarts at the post after a retreat. */
