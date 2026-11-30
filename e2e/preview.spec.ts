@@ -58,6 +58,33 @@ test('the creation screen shows the hero you are choosing', async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
+test('a hero whose model is still downloading appears once it arrives, never as blocks first', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  let deliver!: () => void;
+  const held = new Promise<void>(resolve => { deliver = resolve; });
+  await page.route('**/*huskarl*.glb', async route => {
+    await held;
+    await route.continue();
+  });
+  try {
+    await page.goto('/');
+    await page.waitForFunction(() => (window as any).game?.title.preview, null, { timeout: 90_000 });
+    const drawn = () => page.evaluate(() => (window as any).game.title.preview.drawn);
+    await expect.poll(drawn, { timeout: 60_000 }).toBe('warden');
+    await page.locator('.realm[data-r="2"]').click();
+    await page.locator('.cls[data-c="huskarl"]').click();
+    await expect(page.locator('.preview-cap')).toHaveText(/Huskarl$/);
+    await page.waitForTimeout(1000);
+    expect(await drawn()).toBeNull();
+    deliver();
+    await expect.poll(drawn, { timeout: 60_000 }).toBe('huskarl');
+  } finally {
+    deliver();
+  }
+  expect(errors).toEqual([]);
+});
+
 test('a typed name stays across realm, people and calling, and the hero enters with that face', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

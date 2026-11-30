@@ -89,9 +89,10 @@ export class HeroPreview {
     this.rig = null;
     this.built = null;
     if (asset === undefined) {
-      // build it once it arrives, if this is still the hero being chosen
-      const pick = this.pick;
-      heroAssets.request(model).catch(() => {}).finally(() => { if (this.pick === pick) this.rebuild(); });
+      // build it once it arrives, if the stand is still waiting for that model
+      heroAssets.request(model).catch(() => {}).finally(() => {
+        if (this.pick && !this.rig && heroModel(standIn(this.pick)) === model) this.rebuild();
+      });
       return;
     }
     // blocks only if the model could not be downloaded at all
