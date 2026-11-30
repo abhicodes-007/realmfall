@@ -13,6 +13,7 @@ import { dungeonAt } from '../game/dungeon';
 import { CREATURES, buildCreature, loadCreature, type CreatureAsset } from './creatures';
 import { buildHero, heroModel, loadHero, type HeroAsset, type HeroModel } from './hero';
 import { buildRig, animate, attachGlow, schoolColor, type Rig } from './models';
+import { GuardFx, guardKind } from './guardFx';
 
 export interface PlateInfo { text: string; sub?: string; color: string; show: boolean }
 
@@ -75,6 +76,7 @@ export class Renderer {
   private portals: THREE.Mesh[] = [];
   private ring: THREE.Mesh;
   private fx: Fx[] = [];
+  private guardFx: GuardFx;
   private stars: THREE.Points;
   private clouds: THREE.Mesh;
   private dungeons: DungeonView;
@@ -176,6 +178,7 @@ export class Renderer {
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd84a', transparent: true, opacity: 0.85, depthWrite: false }));
     this.ring.renderOrder = 2;
     this.scene.add(this.ring);
+    this.guardFx = new GuardFx(this.scene);
   }
 
   resize(wd: number, ht: number) {
@@ -271,6 +274,12 @@ export class Renderer {
         case 'buff': {
           const v = this.views.get(ev.id);
           if (v) this.sparkle(v, '#9fd0ff');
+          break;
+        }
+        case 'dmg': {
+          // Misses, evades and resists share the melee school with a block and a parry.
+          const kind = guardKind(ev.result, this.w.player?.id, ev.id, ev.src);
+          if (kind) this.guardFx.spawn(kind, ev.id, ev.src, Math.floor(this.w.t * 20) ^ ev.id);
           break;
         }
         case 'despawn': this.drop(ev.id); break;
@@ -523,6 +532,7 @@ export class Renderer {
     });
     for (const pm of this.portals) pm.rotation.z += dt * 0.8;
     // effects
+    this.guardFx.update(dt, (id) => this.views.get(id) ?? null, this.camera);
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const f = this.fx[i];
       f.t += dt;
