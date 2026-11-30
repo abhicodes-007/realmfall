@@ -174,15 +174,14 @@ export function buildStructures(w: World) {
   }
 
   // Houses, styled per realm.
-  for (const h of w.houses) {
+  w.houses.forEach((h, hi) => {
     const y0 = geo.height(h.x, h.z) - 0.3;
     if (h.realm === 0) {
       plaster.push(place(new THREE.BoxGeometry(h.w, 4.2, h.d), h.x, y0 + 2.1, h.z, -h.rot));
       wood.push(place(new THREE.BoxGeometry(h.w + 0.2, 0.4, h.d + 0.2), h.x, y0 + 4.3, h.z, -h.rot));
       roofsRed.push(place(gable(h.w + 1.2, h.d + 0.8, 3.2), h.x, y0 + 4.4, h.z, -h.rot));
-      plaster.push(place(gable(h.w, 0.1, 3.0), h.x, y0 + 4.4, h.z, -h.rot));
-      wood.push(place(new THREE.BoxGeometry(1.2, 2.2, 0.2), h.x, y0 + 1.1, h.z + 0, -h.rot));
       darkWood.push(place(new THREE.BoxGeometry(0.8, 1.6, 0.8), h.x + Math.cos(h.rot) * (h.w / 2 - 1), y0 + 6.2, h.z + Math.sin(h.rot) * (h.w / 2 - 1)));
+      valmoranFacade(h, hi, y0, { plaster, wood, darkWood });
     } else if (h.realm === 1) {
       const rad = Math.min(h.w, h.d) * 0.55;
       plaster.push(place(new THREE.CylinderGeometry(rad, rad, 3.6, 10), h.x, y0 + 1.8, h.z));
@@ -196,7 +195,7 @@ export function buildStructures(w: World) {
         darkWood.push(place(new THREE.BoxGeometry(0.3, 1.8, 0.3).rotateZ(-0.5).translate(-0.4, 0, 0), ex, y0 + 7.6, ez, -h.rot));
       }
     }
-  }
+  });
 
   // Towns and gates.
   const portalMats: THREE.MeshBasicMaterial[] = [];
@@ -267,6 +266,56 @@ export function buildStructures(w: World) {
   if (lamps.length) group.add(new THREE.Mesh(merge(lamps), new THREE.MeshBasicMaterial({ color: '#ffd27a' })));
 
   return { group, keepViews, portals, beaconFires };
+}
+
+/**
+ * The face of a Valmoran house: a door with a dark surround under a projecting lintel, shuttered
+ * windows, corner posts and a mid rail, and plaster gables with a king post. The front (local +z)
+ * faces the town square. Three variants, so the square isn't one house repeated.
+ */
+function valmoranFacade(h: { x: number; z: number; w: number; d: number; rot: number }, i: number, y0: number, b: { plaster: THREE.BufferGeometry[]; wood: THREE.BufferGeometry[]; darkWood: THREE.BufferGeometry[] }) {
+  const at = (g: THREE.BufferGeometry, x: number, y: number, z: number) => b.darkWood.push(place(g.translate(x, y, z), h.x, y0, h.z, -h.rot));
+  const wd = (g: THREE.BufferGeometry, x: number, y: number, z: number) => b.wood.push(place(g.translate(x, y, z), h.x, y0, h.z, -h.rot));
+  const pl = (g: THREE.BufferGeometry, x: number, y: number, z: number) => b.plaster.push(place(g.translate(x, y, z), h.x, y0, h.z, -h.rot));
+  const fz = h.d / 2, hw = h.w / 2;
+  const variant = i % 3;
+  // corner posts and a mid rail all round
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) at(new THREE.BoxGeometry(0.34, 4.2, 0.34), sx * (hw - 0.1), 2.1, sz * (fz - 0.1));
+  for (const sz of [-1, 1]) at(new THREE.BoxGeometry(h.w + 0.06, 0.22, 0.12), 0, 2.85, sz * (fz + 0.04));
+  for (const sx of [-1, 1]) at(new THREE.BoxGeometry(0.12, 0.22, h.d + 0.06), sx * (hw + 0.04), 2.85, 0);
+  // the door: surround, leaf, step and a lintel that stands proud of the wall
+  const dx = variant === 1 ? -Math.min(1.2, hw - 1.6) : 0;
+  for (const sx of [-1, 1]) at(new THREE.BoxGeometry(0.2, 2.5, 0.18), dx + sx * 0.75, 1.25, fz + 0.06);
+  at(new THREE.BoxGeometry(1.9, 0.28, 0.5), dx, 2.62, fz + 0.2);
+  wd(new THREE.BoxGeometry(1.3, 2.3, 0.1), dx, 1.15, fz + 0.04);
+  at(new THREE.BoxGeometry(0.08, 0.08, 0.06), dx + 0.42, 1.15, fz + 0.12);
+  wd(new THREE.BoxGeometry(1.8, 0.22, 0.6), dx, 0.11, fz + 0.3);
+  // a shuttered window: dark pane, a sill, a shutter either side
+  const window = (x: number, y: number, z: number, along: 'x' | 'z', out: number) => {
+    const g = (w: number, hh: number, dd: number) => (along === 'x' ? new THREE.BoxGeometry(w, hh, dd) : new THREE.BoxGeometry(dd, hh, w));
+    const P = (u: number, o: number) => (along === 'x' ? [x + u, z + o * out] : [x + o * out, z + u]);
+    let [px, pz] = P(0, 0.03); at(g(0.9, 1.0, 0.06), px, y, pz);
+    [px, pz] = P(0, 0.12); wd(g(1.1, 0.12, 0.25), px, y - 0.56, pz);
+    for (const s of [-1, 1]) { [px, pz] = P(s * 0.7, 0.07); wd(g(0.46, 1.06, 0.07), px, y, pz); }
+  };
+  // windows on the front, kept clear of the door and the corners
+  const spots = variant === 1 ? [dx + 2.4] : [-1, 1].map((s) => s * Math.max(2.2, hw - 1.4));
+  for (const x of spots) if (Math.abs(x) + 1.0 < hw - 0.3 && Math.abs(x - dx) > 2.0) window(x, 1.9, fz, 'x', 1);
+  if (variant === 1) {
+    // a flower box under the window
+    const x = spots[0];
+    if (Math.abs(x) + 1.0 < hw - 0.3) { wd(new THREE.BoxGeometry(1.0, 0.3, 0.32), x, 1.15, fz + 0.2); pl(new THREE.BoxGeometry(0.9, 0.12, 0.2), x, 1.35, fz + 0.2); }
+  }
+  // one window on each side wall
+  for (const s of [-1, 1]) window(s * hw, 1.9, (variant === 2 ? -1 : 1) * Math.min(1.2, fz - 1.6), 'z', s);
+  // plaster gable ends under the eaves, a king post up the front one, and a little window over the door
+  for (const sz of [-1, 1]) {
+    const g = gable(h.w - 0.1, 0.1, 3.0);
+    pl(g, 0, 4.45, sz * (fz - 0.02));
+  }
+  at(new THREE.BoxGeometry(h.w - 0.4, 0.2, 0.1), 0, 4.6, fz + 0.06);
+  if (variant === 2) window(0, 5.35, fz, 'x', 1);
+  else at(new THREE.BoxGeometry(0.22, 2.6, 0.1), 0, 5.75, fz + 0.06);
 }
 
 export function siteLabelPos(w: World, s: Site) {
