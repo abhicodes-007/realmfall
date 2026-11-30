@@ -109,6 +109,16 @@ em { color: #7dff9a; font-style: normal; }
 #party .pmcast.heal i { background: linear-gradient(#8ee6a0, #2f7a45); }
 #party .pmcast.notime i { display: none; }
 #tframe { left: 274px; display: none; }
+#tframe .tcast { display: none; position: relative; height: 16px; margin-top: 4px; background: #0a0806; border: 1px solid #000; border-radius: 3px; overflow: hidden; }
+#tframe .tcast.on { display: block; }
+#tframe .tcast > i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(#c4b0ea, #5c3d86); }
+#tframe .tcast.shot > i { background: linear-gradient(#e8cf8f, #a07b2a); }
+#tframe .tcast span { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; height: 16px; font-size: 11px; font-weight: 700; color: #f3e6c4; text-shadow: 0 1px 1px #000; white-space: nowrap; }
+#tframe .tcast .mark { width: 13px; height: 13px; flex: none; }
+#tframe .tcast .mark.spell { fill: currentColor; }
+#tframe .tcast .mark.bow { display: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+#tframe .tcast.shot .mark.spell { display: none; }
+#tframe .tcast.shot .mark.bow { display: block; }
 .fname { font-family: Cinzel, Georgia, serif; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fname .lvl { display: inline-block; min-width: 24px; padding: 0 4px; margin-right: 6px; text-align: center; background: #000; border: 1px solid var(--line); border-radius: 3px; font-size: 13px; color: var(--ink); }
 .frame .sub { font-size: 12px; color: var(--muted); margin: 2px 0 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

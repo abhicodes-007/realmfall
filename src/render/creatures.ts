@@ -22,6 +22,7 @@ import type { MobDef } from '../game/data';
 import type { Entity } from '../game/types';
 import type { Rig } from './models';
 import { fromZero } from './anim';
+import { ModelCache } from './cache';
 
 /**
  * Creatures with a sculpted model, by MobDef variant. Each GLB comes from a script in `art/`
@@ -58,7 +59,7 @@ export const CREATURES: Record<string, CreatureDef> = {
   bear: { url: bearUrl, tints: { Coat: ['color', 3.6], Moss: ['color2', 1.7] }, stride: 1.5 },
 };
 
-export async function loadCreature(variant: string) {
+async function loadCreature(variant: string) {
   const { scene, animations } = await new GLTFLoader().loadAsync(CREATURES[variant].url);
   fromZero(animations);
   function clip(name: string) {
@@ -70,6 +71,9 @@ export async function loadCreature(variant: string) {
   return { variant, scene, height, idle: clip('Idle'), stride: clip('Stride'), bite: clip('Bite'), fall: clip('Fall') };
 }
 export type CreatureAsset = Awaited<ReturnType<typeof loadCreature>>;
+
+/** Every creature model, loaded once, by variant. */
+export const creatureAssets = new ModelCache(loadCreature, 'creature model');
 
 // Cache dyed materials by coat so packs share geometry and materials but pose independently.
 const coats = new Map<string, THREE.MeshStandardMaterial>();

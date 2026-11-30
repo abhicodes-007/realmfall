@@ -7,10 +7,28 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.61.0',
+    version: '0.63.0',
     date: '2026-11-30',
     title: 'Grass across the meadow',
     notes: ['Grass and patches of wildflowers now reach about ninety metres across open fields. As you approach, the wider clumps give way to individual blades.'],
+  },
+  {
+    version: '0.62.0',
+    date: '2026-11-30',
+    title: 'A cast on the target',
+    notes: [
+      'An enemy you have selected now shows the spell or bow draw they are in the middle of, just under their health. The bar fills until it lands, so you can time an interrupt.',
+      'A spell is marked with a star and a drawn bow with a bow. You only see it while you can see that enemy. It goes away when the cast finishes or is interrupted, when they die, when you lose sight of them, or when you pick someone else. Your own cast bar still shows at the same time.',
+    ],
+  },
+  {
+    version: '0.61.0',
+    date: '2026-11-30',
+    title: 'No more block people',
+    notes: [
+      'The old figures built from blocks are gone. On the creation screen the hero you pick is shown in their own armour and robes, never as a stack of blocks first. Every hero is fetched as the game starts, so they are usually ready by the time you click.',
+      'Out in the realms, soldiers, guards, travellers and outlaws look the same far off as up close. They no longer turn from blocks into their real selves as you walk towards them, and beasts and monsters no longer start out as blocks either.',
+    ],
   },
   {
     version: '0.60.0',

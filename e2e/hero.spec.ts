@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 
 test.use({ viewport: { width: 640, height: 480 } });
 
-test('the Warden swaps to its own model, wears its gear and animates', async ({ page }) => {
-  // Hold the model so the hero is first drawn from blocks, then swapped.
+test('the Warden waits for its own model, wears its gear and animates', async ({ page }) => {
+  // Hold the model: the hero is not drawn at all until it arrives, never from blocks.
   let deliver!: () => void;
   const held = new Promise<void>(resolve => { deliver = resolve; });
   await page.route('**/*warden*.glb', async route => {
@@ -13,8 +13,9 @@ test('the Warden swaps to its own model, wears its gear and animates', async ({ 
   try {
     await page.goto('/?autostart&class=warden');
     await page.waitForFunction(() => (window as any).game?.world.player);
-    await page.waitForFunction(() => { const g = (window as any).game; return g.renderer.views.has(g.world.player.id); });
-    expect(await page.evaluate(() => { const g = (window as any).game; return g.renderer.views.get(g.world.player.id).rig.legs.length; })).toBe(2);
+    await page.waitForFunction(() => (window as any).game.renderer.views.size > 0);
+    await page.waitForTimeout(1000);
+    expect(await page.evaluate(() => { const g = (window as any).game; return g.renderer.views.has(g.world.player.id); })).toBe(false);
     deliver();
     await page.waitForFunction(() => { const g = (window as any).game; return g.renderer.views.get(g.world.player.id)?.rig.body.getObjectByName('Sallet'); });
 
