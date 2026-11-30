@@ -43,25 +43,6 @@ em { color: #7dff9a; font-style: normal; }
   .card-panel.creator { grid-template-columns: 1fr; }
   .preview { position: relative; height: 300px; }
 }
-/* The usual desktop is 1280×800. Keep the title, the name and Enter on screen there; shorter windows still scroll. */
-@media (max-height: 860px) {
-  #title { padding: 10px 16px 12px; }
-  .logo { margin-bottom: 6px; }
-  .logo h1 { font-size: clamp(36px, 5.5vw, 56px); line-height: 1; }
-  .logo p { font-size: 15px; letter-spacing: 0.14em; margin-top: 2px; }
-  .card-panel.creator { padding: 12px 16px 10px; gap: 16px; }
-  .card-panel h2 { margin: 2px 0 4px; font-size: 15px; }
-  .realms { gap: 8px; }
-  .realm { padding: 8px 10px; gap: 2px; }
-  .realm b { font-size: 17px; }
-  .realm small { line-height: 1.25; }
-  .classes, .races { gap: 6px; }
-  .cls, .race { padding: 6px 8px; }
-  .clsdesc { min-height: 0; margin: 4px 0; }
-  .namerow { margin: 4px 0 8px; }
-  .namerow input { padding: 6px 10px; }
-  .big { padding: 8px 18px; }
-}
 .card-panel h2 { font-size: 17px; color: var(--gold2); margin: 6px 0 10px; }
 .realms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .realm { text-align: left; padding: 12px; display: flex; flex-direction: column; gap: 6px; border-color: color-mix(in srgb, var(--c) 50%, transparent); background: linear-gradient(color-mix(in srgb, var(--d) 70%, #000), #15110b); }
@@ -90,6 +71,26 @@ em { color: #7dff9a; font-style: normal; }
 .row { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
 .big { font-family: Cinzel, Georgia, serif; font-size: 18px; padding: 10px 22px; background: linear-gradient(#8a6a2e, #5a4219); border-color: var(--gold2); }
 .big.ghost { background: transparent; }
+/* The usual desktop is 1280×800. Keep the title, the name and Enter on screen there; shorter windows still scroll.
+   These follow the base rules above so they actually override them, and they stay inside the title screen. */
+@media (max-height: 860px) and (min-width: 761px) {
+  #title { padding: 10px 16px 12px; }
+  #title .logo { margin-bottom: 6px; }
+  #title .logo h1 { font-size: clamp(36px, 5.5vw, 56px); line-height: 1; }
+  #title .logo p { font-size: 15px; letter-spacing: 0.14em; margin-top: 2px; }
+  #title .card-panel.creator { padding: 12px 16px 10px; gap: 16px; }
+  #title .creator h2 { margin: 2px 0 4px; font-size: 15px; }
+  #title .realms { gap: 8px; }
+  #title .realm { padding: 8px 10px; gap: 2px; }
+  #title .realm b { font-size: 17px; }
+  #title .realm small { line-height: 1.25; }
+  #title .classes, #title .races { gap: 6px; }
+  #title .cls, #title .race { padding: 6px 8px; }
+  #title .clsdesc { min-height: 0; margin: 4px 0; }
+  #title .namerow { margin: 4px 0 8px; }
+  #title .namerow input { padding: 6px 10px; }
+  #title .big { padding: 8px 18px; }
+}
 .chars { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
 .char { display: flex; align-items: center; gap: 12px; padding: 8px 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(201,166,90,0.25); border-radius: 6px; }
 .char > div { flex: 1; }
