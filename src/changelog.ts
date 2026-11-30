@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.56.0',
+    date: '2026-11-30',
+    title: 'Maps in the dungeon’s colours',
+    notes: [
+      'Underground, the minimap takes on the dungeon’s own colours: warm stone in Barrowdeep, earth and moss in Rotheart Hollow, blue ice in Hrimgard Deep, and dark basalt in the Cinder Vault. A lighter rim marks the walls round what you have explored.',
+      'A dot in the dungeon’s glow marks the way out on the minimap.',
+    ],
+  },
+  {
     version: '0.55.0',
     date: '2026-11-30',
     title: 'Where the bosses wait',
