@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Cast } from '../src/game/types';
-import { companionCastLine, type CastSubject } from '../src/ui/castline';
+import { companionCastLine, targetCastReadout, type CastSubject } from '../src/ui/castline';
 
 const caster = { id: 2 };
 const player: CastSubject = { id: 1, name: 'Tester', kind: 'player' };
@@ -54,5 +54,22 @@ describe('companion cast line', () => {
 
   it('does not move the bar backwards when the clock is before the cast', () => {
     expect(companionCastLine(caster, cast('mend', player.id, 10, 12.5), 9, player.id, player, true).progress).toBe(0);
+  });
+});
+
+describe('target cast readout', () => {
+  it('names a grave caller’s Dark Mending and how far along it is, including mid-cast', () => {
+    const mid = targetCastReadout(cast('dark_mend', 9, 0, 2.5), 1);
+    expect(mid).toMatchObject({ name: 'Dark mending', kind: 'spell', progress: 0.4 });
+    expect(targetCastReadout(cast('dark_mend', 9, 0, 2.5), 0)?.progress).toBe(0);
+    expect(targetCastReadout(cast('dark_mend', 9, 0, 2.5), 9)?.progress).toBe(1);
+  });
+
+  it('marks a bow draw as a shot and gives an instant no bar', () => {
+    const shot = targetCastReadout(cast('aimed_shot', 4, 0, 2.6), 1.3);
+    expect(shot).toMatchObject({ name: 'Aimed Shot', kind: 'shot' });
+    expect(shot?.progress).toBeCloseTo(0.5);
+    expect(targetCastReadout(cast('rush', 4, 0, 1), 0.5)).toBeNull();
+    expect(targetCastReadout(cast('mend', 4, 5, 5), 5)).toBeNull();
   });
 });
