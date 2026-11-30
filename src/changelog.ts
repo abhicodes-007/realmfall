@@ -7,7 +7,7 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.60.0',
+    version: '0.61.0',
     date: '2026-11-30',
     title: 'Grass across the meadow',
     notes: ['Grass and patches of wildflowers now reach about ninety metres across open fields. As you approach, the wider clumps give way to individual blades.'],
