@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.57.1',
+    date: '2026-11-30',
+    title: 'Dismissing one companion leaves the others',
+    notes: [
+      'At the Captain, dismissing one companion no longer sends the rest of your company away and brings them back. The others keep their health, power, blessings, and who they were fighting.',
+      'A companion who is down stays down. If you had the one who left selected, that selection clears. The open place in the company can be filled straight away.',
+    ],
+  },
+  {
     version: '0.57.0',
     date: '2026-11-30',
     title: 'Realm standards',
