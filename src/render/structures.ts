@@ -185,13 +185,7 @@ export function buildStructures(w: World) {
     } else if (h.realm === 1) {
       eldwynRoundhouse(h, hi, y0, { plaster, thatch, wood, darkWood, darkStone });
     } else {
-      darkWood.push(place(new THREE.BoxGeometry(h.w, 3.4, h.d + 3), h.x, y0 + 1.7, h.z, -h.rot));
-      thatch.push(place(gable(h.w + 1.6, h.d + 3.8, 4.2), h.x, y0 + 3.3, h.z, -h.rot));
-      for (const sv of [-1, 1]) {
-        const ex = h.x + Math.cos(h.rot + Math.PI / 2) * sv * ((h.d + 3.8) / 2), ez = h.z + Math.sin(h.rot + Math.PI / 2) * sv * ((h.d + 3.8) / 2);
-        darkWood.push(place(new THREE.BoxGeometry(0.3, 1.8, 0.3).rotateZ(0.5).translate(0.4, 0, 0), ex, y0 + 7.6, ez, -h.rot));
-        darkWood.push(place(new THREE.BoxGeometry(0.3, 1.8, 0.3).rotateZ(-0.5).translate(-0.4, 0, 0), ex, y0 + 7.6, ez, -h.rot));
-      }
+      hrothLonghouse(h, hi, y0, { darkWood, wood, thatch, darkStone, stone });
     }
   });
 
@@ -373,6 +367,65 @@ function eldwynRoundhouse(h: { x: number; z: number; w: number; d: number; rot: 
     for (const s of [-1, 1]) at(b.darkWood, new THREE.CylinderGeometry(0.1, 0.12, 2.9, 6), s * 1.0, 1.95, rad + 1.25);
     const g = gable(2.6, 1.7, 0.9);
     at(b.thatch, g, 0, 3.35, rad + 0.75);
+  }
+}
+
+/**
+ * A Hroth longhouse, a timber hall built for a fjord winter. A low stone footing; plank walls
+ * framed into bays by posts and plates; a steep roof with thick eaves, its gable ends trimmed with
+ * carved bargeboards whose tips cross above the ridge; an entry recessed behind a porch at the
+ * front gable (local +z, toward the square). Shields hang on some halls, woodpiles stand by others.
+ */
+function hrothLonghouse(h: { x: number; z: number; w: number; d: number; rot: number }, i: number, y0: number, b: Record<'darkWood' | 'wood' | 'thatch' | 'darkStone' | 'stone', THREE.BufferGeometry[]>) {
+  const at = (list: THREE.BufferGeometry[], g: THREE.BufferGeometry, x = 0, y = 0, z = 0) => list.push(place(g.translate(x, y, z), h.x, y0, h.z, -h.rot));
+  const L = h.d + 3, hw = h.w / 2, hl = L / 2;
+  const wallH = 3.0, roofW = h.w + 2.0, roofH = 5.2, roofL = L + 0.9;
+  // footing and plank walls
+  at(b.darkStone, new THREE.BoxGeometry(h.w + 0.5, 0.6, L + 0.5), 0, 0.3, 0);
+  at(b.darkWood, new THREE.BoxGeometry(h.w, wallH, L), 0, 0.6 + wallH / 2, 0);
+  // the frame: posts marking the bays down the long walls, corner posts, a plate along the top
+  const bays = Math.max(3, Math.round(L / 2.4));
+  for (let k = 0; k <= bays; k++) {
+    const z = -hl + (k / bays) * L;
+    for (const s of [-1, 1]) at(b.wood, new THREE.BoxGeometry(0.28, wallH, 0.3), s * (hw + 0.06), 0.6 + wallH / 2, z);
+  }
+  for (const s of [-1, 1]) at(b.wood, new THREE.BoxGeometry(0.32, 0.3, L + 0.3), s * (hw + 0.08), 0.6 + wallH - 0.1, 0);
+  for (const sz of [-1, 1]) for (const s of [-1, 1]) at(b.wood, new THREE.BoxGeometry(0.3, wallH, 0.3), s * (hw - 0.2), 0.6 + wallH / 2, sz * (hl + 0.06));
+  // the roof: steep, its eaves thickened by a board along each lower edge
+  const base = 0.6 + wallH - 0.15;
+  at(b.thatch, gable(roofW, roofL, roofH), 0, base, 0);
+  const slope = Math.atan2(roofH, roofW / 2), rafter = Math.hypot(roofH, roofW / 2);
+  for (const s of [-1, 1]) at(b.darkWood, new THREE.BoxGeometry(0.35, 0.45, roofL + 0.1), s * (roofW / 2 - 0.1), base + 0.1, 0);
+  // bargeboards up both slopes at each gable end, crossing into carved tips above the ridge
+  for (const sz of [-1, 1]) {
+    const z = sz * (roofL / 2 + 0.08);
+    for (const s of [-1, 1]) {
+      const g = new THREE.BoxGeometry(rafter + 1.4, 0.4, 0.14).translate((rafter + 1.4) / 2 - 0.2, 0, 0);
+      g.rotateZ(s > 0 ? Math.PI - slope : slope);
+      at(b.darkWood, g, s * (roofW / 2 + 0.1), base, z);
+    }
+  }
+  // the entry: a framed doorway at the front gable, sheltered by a lean-to porch on two posts
+  const fz = hl;
+  at(b.darkWood, new THREE.BoxGeometry(1.4, 2.3, 0.2), 0, 0.6 + 1.15, fz + 0.04);
+  for (const s of [-1, 1]) at(b.wood, new THREE.BoxGeometry(0.26, 2.6, 0.24), s * 0.83, 0.6 + 1.3, fz + 0.1);
+  at(b.wood, new THREE.BoxGeometry(2.0, 0.3, 0.3), 0, 0.6 + 2.6, fz + 0.12);
+  for (const s of [-1, 1]) at(b.wood, new THREE.BoxGeometry(0.28, 2.75, 0.28), s * 1.4, 0.6 + 1.37, fz + 1.7);
+  at(b.wood, new THREE.BoxGeometry(3.2, 0.26, 0.28), 0, 0.6 + 2.75, fz + 1.7);
+  // the lean-to: from the gable wall above the door, down over the posts
+  const lean = new THREE.BoxGeometry(3.6, 0.22, 2.3).rotateX(0.28);
+  at(b.thatch, lean, 0, 0.6 + 3.05, fz + 1.05);
+  at(b.darkStone, new THREE.BoxGeometry(3.0, 0.3, 2.0), 0, 0.15, fz + 1.0);
+  if (i % 2 === 0) {
+    // round shields hung along one long wall
+    for (let k = 0; k < 3; k++) {
+      const z = -hl + ((k + 1) / 4) * L;
+      at(b.wood, new THREE.CylinderGeometry(0.55, 0.55, 0.08, 12).rotateZ(Math.PI / 2), hw + 0.12, 2.2, z);
+      at(b.stone, new THREE.SphereGeometry(0.14, 6, 4).scale(0.6, 1, 1), hw + 0.18, 2.2, z);
+    }
+  } else {
+    // a woodpile against the side wall
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 4 - r; k++) at(b.wood, new THREE.CylinderGeometry(0.16, 0.16, 1.6, 6).rotateX(Math.PI / 2), -hw - 0.35, 0.75 + r * 0.28, -1 + k * 0.34 + r * 0.17);
   }
 }
 
