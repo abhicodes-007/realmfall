@@ -7,6 +7,18 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.55.0',
+    date: '2026-11-30',
+    title: 'Where the bosses wait',
+    notes: [
+      'Each boss now waits in a chamber you will remember, and its centrepiece shines through the dark from the doorway.',
+      'The Barrow King sits his throne on a stepped dais between two fire bowls, with burial urns either side and a tomb broken open beside him.',
+      'At the heart of Rotheart Hollow, roots wrench up into the roof round a split trunk, and its heartwood glows gold within.',
+      'In Hrimgard Deep the frost giant sleeps on a bed of packed ice under a fur, beside a frozen hoard of gold, with a great frost crystal at its head and icicles the size of spears overhead.',
+      'The Forge Regent stands before his furnace, its mouth roaring, its chimney rising through the rock, and a great anvil in front of it.',
+    ],
+  },
+  {
     version: '0.54.1',
     date: '2026-11-30',
     title: 'Whole hit points',
