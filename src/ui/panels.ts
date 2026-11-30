@@ -5,7 +5,7 @@ import { ABILITIES, CLASSES, ALL_ROLES, classFor, type Role, STATS, STAT_NAMES, 
 import { REALM_DEFS, WORLD_R, SITES, FRONTIER_R, ROADS } from '../game/geo';
 import { SLOTS, SLOT_NAMES, RARITY_HEX, RARITY_NAMES, BAG_SIZE, formatMoney, shopPrice, itemScore, isUpgrade, canWear, type Item, type Slot } from '../game/items';
 import type { Renderer } from '../render/scene';
-import { ownerColor } from '../render/structures';
+import { crestUrl, drawShield, MAP_SHIELD } from '../render/heraldry';
 import { iconUrl } from './icons';
 import { abilityTip, type Hud } from './hud';
 import { sfx } from './audio';
@@ -467,17 +467,15 @@ export class Panels {
     for (const s of SITES) {
       const [x, y] = toS(s.x, s.z);
       g.font = '13px Georgia, serif';
+      let labelAt = y + 24;
       if (s.kind === 'keep') {
         const ks = w.keeps.find((kk) => kk.site.id === s.id)!;
         const attacked = w.t - ks.lastAttacked < 15;
-        g.fillStyle = ownerColor(ks.owner);
-        g.strokeStyle = attacked ? '#ff3b2a' : '#111';
-        g.lineWidth = attacked ? 3 : 2;
-        g.beginPath();
-        g.rect(x - 9, y - 9, 18, 18);
-        g.fill();
-        g.stroke();
-        if (attacked) crossedSwords(g, x + 14, y - 14);
+        const { w: sw, h: sh } = MAP_SHIELD;
+        // The charge fills the shield. The swords sit outside its top-right corner.
+        drawShield(g, ks.owner, x - sw / 2, y - sh / 2, sw, sh, attacked ? '#ff3b2a' : '#1a120c', attacked ? 3.5 : 2);
+        if (attacked) crossedSwords(g, x + sw / 2 + 12, y - sh / 2 - 1);
+        labelAt = y + sh / 2 + 15;
       } else {
         g.fillStyle = s.kind === 'town' ? '#f3e6c4' : REALM_DEFS[s.realm as number].color;
         g.beginPath();
@@ -489,9 +487,9 @@ export class Panels {
       }
       g.lineWidth = 4;
       g.strokeStyle = 'rgba(0,0,0,0.75)';
-      g.strokeText(s.name, x, y + 24);
+      g.strokeText(s.name, x, labelAt);
       g.fillStyle = '#f3e6c4';
-      g.fillText(s.name, x, y + 24);
+      g.fillText(s.name, x, labelAt);
     }
     // friendly warbands (scouts report your own realm's movements)
     const p = w.player!;
@@ -531,12 +529,12 @@ export class Panels {
     const counts = [0, 0, 0];
     for (const kk of w.keeps) if (kk.owner !== -1) counts[kk.owner as number]++;
     const list = body.querySelector('.keeplist')!;
-    list.innerHTML = `<h4>The Cinder Vault</h4><p>${w.vaultAccessMessage()}</p><h4>Keeps held</h4>${REALM_DEFS.map((r) => `<div><span class="sw" style="background:${r.color}"></span>${r.name}: <b>${counts[r.id]}</b></div>`).join('')}
+    list.innerHTML = `<h4>The Cinder Vault</h4><p>${w.vaultAccessMessage()}</p><h4>Keeps held</h4>${REALM_DEFS.map((r) => `<div><span class="crest tiny" style="background-image:${crestUrl(r.id)}" aria-hidden="true"></span>${r.name}: <b>${counts[r.id]}</b></div>`).join('')}
       <h4>Keeps</h4>${w.keeps.map((kk) => {
         const attacked = w.t - kk.lastAttacked < 15;
         const door = w.get(kk.doorId);
         const owner = kk.owner === -1 ? 'Mistborn (neutral)' : REALM_DEFS[kk.owner as number].name;
-        return `<div><span class="sw" style="background:${ownerColor(kk.owner)}"></span>${kk.site.name} <small>${owner}${attacked ? ' · <span class="warn">under attack</span>' : ''}${door?.dead ? ' · gate broken' : ''}</small></div>`;
+        return `<div><span class="crest tiny" style="background-image:${crestUrl(kk.owner)}" aria-hidden="true"></span>${kk.site.name} <small>${owner}${attacked ? ' · <span class="warn">under attack</span>' : ''}${door?.dead ? ' · gate broken' : ''}</small></div>`;
       }).join('')}
       <p class="muted">Triangles are your realm's warbands. Crossed swords mark fighting at a keep.</p>`;
   }

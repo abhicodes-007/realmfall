@@ -3,7 +3,14 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { watchpost } from '../game/beacon';
 import { REALM_DEFS, SITES, KEEP_HALF, type Site } from '../game/geo';
 import type { World } from '../game/world';
+import { clothMaterial, ownerColor } from './heraldry';
 import { mat, C } from './palette';
+
+export { ownerColor };
+
+/** Every gatehouse banner shares one plane, and every flag another. */
+const BANNER_GEO = new THREE.PlaneGeometry(2.2, 5);
+const FLAG_GEO = new THREE.PlaneGeometry(3.4, 2);
 
 function gable(w: number, d: number, h: number) {
   const sh = new THREE.Shape();
@@ -36,13 +43,8 @@ export interface KeepView {
   banners: THREE.Mesh[];
   door: THREE.Mesh;
   rubble: THREE.Mesh;
-  flagMat: THREE.MeshLambertMaterial;
   roofMat: THREE.MeshLambertMaterial;
-}
-
-const NEUTRAL = '#8a96a8';
-export function ownerColor(owner: number) {
-  return owner === -1 ? NEUTRAL : REALM_DEFS[owner].color;
+  owner: number;
 }
 
 /** Builds keeps, houses, gate portals and town furniture. Returns handles for things that change. */
@@ -102,7 +104,8 @@ export function buildStructures(w: World) {
       stone.push(place(new THREE.BoxGeometry(4.4, wallH + 3, 3), gp.x, y0 + (wallH + 3) / 2, gp.z, -s.facing));
     }
     const roofMat = new THREE.MeshLambertMaterial({ color: ownerColor(k.owner), flatShading: true });
-    const flagMat = new THREE.MeshLambertMaterial({ color: ownerColor(k.owner), side: THREE.DoubleSide, flatShading: true });
+    const bannerMat = clothMaterial(k.owner, 'banner');
+    const flagMat = clothMaterial(k.owner, 'flag');
     const roofs: THREE.Mesh[] = [];
     const banners: THREE.Mesh[] = [];
     for (const [cu, cv] of [[H, -H], [H, H], [-H, H], [-H, -H]]) {
@@ -129,19 +132,25 @@ export function buildStructures(w: World) {
     // banners on the gatehouse and donjon
     for (const [u, v, hh] of [[H + 1.3, -2.8, wallH + 0.5], [H + 1.3, 2.8, wallH + 0.5], [-12.9, 0, 13]] as [number, number, number][]) {
       const bp = P(u, v);
-      const ban = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 5), flagMat);
+      const ban = new THREE.Mesh(BANNER_GEO, bannerMat);
       ban.position.set(bp.x, y0 + hh - 1.5, bp.z);
       ban.rotation.y = -s.facing + Math.PI / 2;
+      ban.userData.cloth = 'banner';
+      ban.userData.keep = k.index;
+      ban.userData.owner = k.owner;
       banners.push(ban);
       group.add(ban);
     }
     // flag on a pole above the donjon
     const fp = P(-17, 0);
     wood.push(place(new THREE.CylinderGeometry(0.12, 0.12, 7, 5), fp.x, y0 + 24, fp.z));
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2), flagMat);
+    const flag = new THREE.Mesh(FLAG_GEO, flagMat);
     flag.position.set(fp.x + Math.cos(s.facing + Math.PI / 2) * 1.7, y0 + 26.3, fp.z + Math.sin(s.facing + Math.PI / 2) * 1.7);
     flag.rotation.y = -s.facing;
     flag.userData.wave = true;
+    flag.userData.cloth = 'flag';
+    flag.userData.keep = k.index;
+    flag.userData.owner = k.owner;
     banners.push(flag);
     group.add(flag);
     // the door and its rubble
@@ -161,7 +170,7 @@ export function buildStructures(w: World) {
     rubble.rotation.y = -s.facing;
     rubble.visible = false;
     group.add(rubble);
-    keepViews.push({ roofs, banners, door, rubble, flagMat, roofMat });
+    keepViews.push({ roofs, banners, door, rubble, roofMat, owner: k.owner });
   }
 
   // Houses, styled per realm.

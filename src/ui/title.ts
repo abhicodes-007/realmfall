@@ -6,6 +6,7 @@ import { World } from '../game/world';
 import { loadChars, deleteChar } from './save';
 import { sfx } from './audio';
 import { changelogHtml } from '../changelog';
+import { crestUrl } from '../render/heraldry';
 import { HeroPreview } from '../render/preview';
 
 declare const __APP_VERSION__: string;
@@ -59,7 +60,7 @@ export class Title {
     this.el.innerHTML = `${this.head()}<div class="card-panel">
       <h2>Your heroes</h2>
       <div class="chars">${chars.map((c) => `<div class="char" data-id="${c.id}">
-        <span class="sw" style="background:${REALM_DEFS[c.realm].color}"></span>
+        <span class="crest" style="background-image:${crestUrl(c.realm)}" aria-hidden="true"></span>
         <div><b>${c.name}</b><br><small>Level ${c.level} ${RACES[c.race].name} ${CLASSES[c.cls].name} of ${REALM_DEFS[c.realm].name}</small></div>
         <button class="play">Play</button><button class="del" title="Delete">✕</button></div>`).join('')}</div>
       <button class="big ghost" data-new>Create a new hero</button>
@@ -88,7 +89,7 @@ export class Title {
       <div class="choices">
       <h2>Choose your realm</h2>
       <div class="realms">${REALM_DEFS.map((r) => `<button class="realm ${r.id === this.realm ? 'on' : ''}" data-r="${r.id}" style="--c:${r.color};--d:${r.dark}">
-        <span class="crest"></span><b>${r.name}</b><small>${r.blurb}</small></button>`).join('')}</div>
+        <span class="crest" style="background-image:${crestUrl(r.id)}" aria-hidden="true"></span><b>${r.name}</b><small>${r.blurb}</small></button>`).join('')}</div>
       <h2>Choose your people</h2>
       <div class="races">${racesOf(this.realm).map((r) => `<button class="race ${r === this.race ? 'on' : ''} ${RACES[r].size}" data-race="${r}" style="--c:${REALM_DEFS[this.realm].color}">
         <span class="fig"></span><b>${RACES[r].name}</b><small>${RACES[r].lore}</small></button>`).join('')}</div>

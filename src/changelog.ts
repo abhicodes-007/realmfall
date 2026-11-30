@@ -7,12 +7,30 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.56.0',
+    version: '0.58.0',
     date: '2026-11-30',
     title: 'No more block people',
     notes: [
       'The old figures built from blocks are gone. On the creation screen the hero you pick is shown in their own armour and robes, never as a stack of blocks first. Every hero is fetched as the game starts, so they are usually ready by the time you click.',
       'Out in the realms, soldiers, guards, travellers and outlaws look the same far off as up close. They no longer turn from blocks into their real selves as you walk towards them, and beasts and monsters no longer start out as blocks either.',
+    ],
+  },
+  {
+    version: '0.57.0',
+    date: '2026-11-30',
+    title: 'Realm standards',
+    notes: [
+      'Each realm has its own device. Valmora flies a tower with three battlements, Eldwyn a branching oak, and Hroth a mountain split by a cleft. A neutral keep, Highcrown among them, flies a hollow diamond.',
+      'The same device is on the shield when you choose a realm, on the banners and flag of a keep, and on that keep’s marker on the war map. A keep under attack still shows crossed swords beside its name.',
+    ],
+  },
+  {
+    version: '0.56.0',
+    date: '2026-11-30',
+    title: 'Maps in the dungeon’s colours',
+    notes: [
+      'Underground, the minimap takes on the dungeon’s own colours: warm stone in Barrowdeep, earth and moss in Rotheart Hollow, blue ice in Hrimgard Deep, and dark basalt in the Cinder Vault. A lighter rim marks the walls round what you have explored.',
+      'A dot in the dungeon’s glow marks the way out on the minimap.',
     ],
   },
   {

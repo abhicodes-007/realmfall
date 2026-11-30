@@ -6,6 +6,7 @@ import { ABILITIES } from '../game/data';
 import { buildTerrain, buildWater } from './terrain';
 import { buildProps, wind } from './props';
 import { Grass } from './grass';
+import { clothMaterial } from './heraldry';
 import { buildStructures, ownerColor, type KeepView } from './structures';
 import { DungeonView, THEMES } from './dungeons';
 import { dungeonAt } from '../game/dungeon';
@@ -468,10 +469,15 @@ export class Renderer {
     // keeps
     this.keepViews.forEach((kv, i) => {
       const k = w.keeps[i];
-      const col = ownerColor(k.owner);
-      if ('#' + kv.roofMat.color.getHexString() !== col.toLowerCase()) {
-        kv.roofMat.color.set(col);
-        kv.flagMat.color.set(col);
+      if (kv.owner !== k.owner) {
+        kv.owner = k.owner;
+        kv.roofMat.color.set(ownerColor(k.owner));
+        const banner = clothMaterial(k.owner, 'banner');
+        const flag = clothMaterial(k.owner, 'flag');
+        for (const b of kv.banners) {
+          b.material = b.userData.wave ? flag : banner;
+          b.userData.owner = k.owner;
+        }
       }
       const door = w.get(k.doorId);
       const open = !door || door.dead;
