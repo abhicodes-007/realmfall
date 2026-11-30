@@ -16,7 +16,7 @@ import { BeaconMission } from './beacon';
 import { War, type KeepState } from './war';
 import { populate } from './spawn';
 import { clamp } from './noise';
-import { HOME_DUNGEONS, UNDERDEEP, DUNGEON_X, dungeonAt, dungeonById, walkable, los as dungeonLos, route as dungeonRoute, startOf, type DungeonDef } from './dungeon';
+import { HOME_DUNGEONS, UNDERDEEP, DUNGEON_X, dungeonAt, dungeonById, walkable, los as dungeonLos, route as dungeonRoute, slide as dungeonSlide, startOf, type DungeonDef } from './dungeon';
 import { raValue, raActives, raFree, raBlocked, raCost, raRespecCost, RA_BY_ID, type RaId } from './realm';
 import { LINES, BUILDS, autoSpec, baseSpecs, knownAbilities, lineOf, passiveFrac, freePoints, pointsForLevel, respecCost } from './specs';
 
@@ -559,12 +559,7 @@ export class World {
     const dg = e.x > DUNGEON_X - 300 ? dungeonAt(e.x, e.z) : undefined;
     if (dg) {
       // slide along the walls; anyone somehow outside them may move anywhere to get back in
-      const r = e.radius;
-      if (walkable(dg, e.x, e.z, r) && !walkable(dg, nx, nz, r)) {
-        if (walkable(dg, nx, e.z, r)) nz = e.z;
-        else if (walkable(dg, e.x, nz, r)) nx = e.x;
-        else { nx = e.x; nz = e.z; }
-      }
+      ({ x: nx, z: nz } = dungeonSlide(dg, e.x, e.z, nx, nz, e.radius));
       e.moved += Math.hypot(nx - e.x, nz - e.z);
       e.x = nx;
       e.z = nz;
@@ -1078,13 +1073,17 @@ export class World {
 
   heal(d: Entity, src: Entity, amount: number, tick = false) {
     if (d.dead) return;
+    // regeneration leaves hp fractional, so topping someone up can heal a fraction
     const real = Math.min(d.maxHp - d.hp, Math.round(amount));
     d.hp += real;
-    this.events.push({ type: 'heal', id: d.id, src: src.id, amount: real });
-    if (src === this.player) {
-      if (d === src) this.log(`You heal yourself for ${real} hit points.${tick ? '' : ''}`, 'heal');
-      else this.log(`You heal ${d.name} for ${real} hit points.`, 'heal');
-    } else if (d === this.player && real > 0) this.log(`${capNm(src)} heals you for ${real} hit points.`, 'heal');
+    // The health bar already rounds up, so a top-up under half a point would read as 0.
+    const shown = Math.round(real);
+    // tick marks a heal-over-time pulse so it can chime instead of playing a full heal
+    this.events.push({ type: 'heal', id: d.id, src: src.id, amount: shown, ...(tick ? { tick } : {}) });
+    if (shown > 0 && src === this.player) {
+      if (d === src) this.log(`You heal yourself for ${shown} hit points.${tick ? '' : ''}`, 'heal');
+      else this.log(`You heal ${d.name} for ${shown} hit points.`, 'heal');
+    } else if (shown > 0 && d === this.player) this.log(`${capNm(src)} heals you for ${shown} hit points.`, 'heal');
     // healing draws the attention of whatever is fighting the healed
     if (real > 0 && this.t - d.lastCombat < 6) {
       this.near(d.x, d.z, 40, (o) => {
@@ -1180,6 +1179,7 @@ export class World {
       if (target && this.hostile(e, target)) e.lastCombat = this.t;
       return null;
     }
+    this.events.push({ type: 'ability', id: e.id, ab: abId, target: target?.id });
     this.resolve(e, ab, target);
     return null;
   }

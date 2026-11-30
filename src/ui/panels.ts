@@ -104,7 +104,7 @@ export class Panels {
       if (key !== this.bagKey) {
         this.bagKey = key;
         if (this.open.has('bag')) this.refresh('bag');
-        document.querySelector('[data-b="bag"]')?.classList.toggle('has-up', ch.bag.some((it) => isUpgrade(it, ch.equip[it.slot], ch.level)));
+        this.bagMarker();
       }
     }
     if (this.open.has('abilities') && this.w.char && this.w.char.level !== this.shownLevel) this.refresh('abilities');
@@ -167,7 +167,15 @@ export class Panels {
   /** the backpack item picked out for a closer look */
   private bagSel: number | null = null;
 
+  /** The Bag button glows while an upgrade waits in the backpack. */
+  private bagMarker() {
+    const ch = this.w.char;
+    if (ch) document.querySelector('[data-b="bag"]')?.classList.toggle('has-up', ch.bag.some((it) => isUpgrade(it, ch.equip[it.slot], ch.level)));
+  }
+
   private bagPanel() {
+    // whatever was just worn, sold or sorted, the glow on the Bag button is right at once
+    this.bagMarker();
     const w = this.w, ch = w.char!;
     const el = this.panel('bag', this.shop ? 'Merchant' : 'Backpack', 'right');
     el.classList.add('bag');
@@ -215,6 +223,9 @@ export class Panels {
       this.hud.tip(null);
       this.bagPanel();
       if (this.open.has('char')) this.charPanel();
+      // The half-second poll also does this, but a click that changes the bag should update the glow now.
+      this.bagKey = `${ch.bag.map((it) => it.uid).join(',')}|${ch.level}|${ch.copper}`;
+      document.querySelector('[data-b="bag"]')?.classList.toggle('has-up', ch.bag.some((it) => isUpgrade(it, ch.equip[it.slot], ch.level)));
     };
     body.querySelectorAll<HTMLElement>('.stock').forEach((d) => {
       const it = stock[+d.dataset.i!];
@@ -601,7 +612,7 @@ export class Panels {
     this.updateVaultDoor();
     body.querySelectorAll<HTMLButtonElement>('[data-travel]').forEach((b) => b.addEventListener('click', () => {
       const o = w.travelOptions()[+b.dataset.travel!];
-      if (o && w.teleport(o.x, o.z, o.name)) { this.close('dialog'); sfx.cast('energy'); }
+      if (o && w.teleport(o.x, o.z, o.name)) { this.close('dialog'); sfx.teleport(); }
     }));
     body.querySelectorAll<HTMLButtonElement>('[data-lead]').forEach((b) => b.addEventListener('click', () => {
       if (!('kind' in t)) return;
@@ -621,7 +632,7 @@ export class Panels {
       if (!('portal' in t)) return;
       const why = b.dataset.dungeon === 'enter' ? w.enterDungeon(t.dungeon.id) : w.leaveDungeon();
       if (why) w.log(why, 'error');
-      else sfx.cast('energy');
+      else sfx.teleport();
       this.close('dialog');
     }));
     body.querySelectorAll<HTMLButtonElement>('[data-beacon]').forEach((b) => b.addEventListener('click', () => {

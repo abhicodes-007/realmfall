@@ -7,12 +7,84 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.49.1',
-    date: '2026-11-29',
+    version: '0.55.1',
+    date: '2026-11-30',
     title: 'Dismissing one companion leaves the others',
     notes: [
       'At the Captain, dismissing one companion no longer sends the rest of your company away and brings them back. The others keep their health, power, blessings, and who they were fighting.',
       'A companion who is down stays down. If you had the one who left selected, that selection clears. The open place in the company can be filled straight away.',
+    ],
+  },
+  {
+    version: '0.55.0',
+    date: '2026-11-30',
+    title: 'Where the bosses wait',
+    notes: [
+      'Each boss now waits in a chamber you will remember, and its centrepiece shines through the dark from the doorway.',
+      'The Barrow King sits his throne on a stepped dais between two fire bowls, with burial urns either side and a tomb broken open beside him.',
+      'At the heart of Rotheart Hollow, roots wrench up into the roof round a split trunk, and its heartwood glows gold within.',
+      'In Hrimgard Deep the frost giant sleeps on a bed of packed ice under a fur, beside a frozen hoard of gold, with a great frost crystal at its head and icicles the size of spears overhead.',
+      'The Forge Regent stands before his furnace, its mouth roaring, its chimney rising through the rock, and a great anvil in front of it.',
+    ],
+  },
+  {
+    version: '0.54.1',
+    date: '2026-11-30',
+    title: 'Whole hit points',
+    notes: [
+      'Heals that top you up to full no longer report long fractions such as "heals you for 6.396000000000015 hit points". They show whole hit points, in the log and in the green numbers over your head.',
+    ],
+  },
+  {
+    version: '0.54.0',
+    date: '2026-11-30',
+    title: 'Solid stone',
+    notes: [
+      'Pillars, sarcophagi, anvils, braziers, crystal clusters and root stumps in the dungeons are now solid. You, your companions and the monsters walk round them instead of through them.',
+      'A pillar blocks sight. Step behind one and archers and casters lose their shot, so you can pull a pack round a pillar to bring it to you. Low furniture such as a sarcophagus or an anvil can still be seen and shot over.',
+      'The furniture now stands against the walls, out of doorways and clear of where monsters wait. The great halls have an inlaid slab in place of their altar, so the middle of the room is open for the fight.',
+      'The glow on the Bag button that marks a waiting upgrade now goes out the moment you put the upgrade on.',
+    ],
+  },
+  {
+    version: '0.53.0',
+    date: '2026-11-29',
+    title: 'No stall at the door',
+    notes: [
+      'Going into a dungeon for the first time no longer makes the game stutter. It is made ready while you walk up to its door, so you step straight in.',
+      'Dungeons you have left no longer use any of your computer’s effort while you are above ground.',
+    ],
+  },
+  {
+    version: '0.52.0',
+    date: '2026-11-29',
+    title: 'Into the unknown',
+    notes: [
+      'Dungeons keep their secrets until you find them. The minimap now shows only the rooms you have seen on this visit, with short passages marking the ways on. Each visit starts unexplored again.',
+      'Rooms you have not seen yet lie under dark rock, along with whatever waits in them. The rock melts away the moment you see into a room, from its doorway or down a corridor.',
+      'The game starts a little faster: a dungeon’s stone and ice are only prepared once you come near its door.',
+    ],
+  },
+  {
+    version: '0.51.0',
+    date: '2026-11-29',
+    title: 'A closer view underground',
+    notes: [
+      'In a dungeon the camera stays closer and lower, so you see the room you are in and the passages leading off it, but not the whole dungeon at once. Your usual view comes back as soon as you climb out.',
+      'Stone no longer hides your hero. Any wall, pillar or rock between the camera and you dissolves around your hero while it is in the way.',
+      'The dark comes in closer underground: rooms past the next one fade into blackness until you go further in.',
+    ],
+  },
+  {
+    version: '0.50.0',
+    date: '2026-11-29',
+    title: 'The sound of battle',
+    notes: [
+      'Every blow now tells you how it went by ear. A hit lands with a heavy thud, a crit cracks harder, a miss whooshes through empty air, an evade ends in a quick swish as the target slips aside, a parry rings out steel on steel, and a block lands with a deep wooden thunk on the shield. Daggers, swords and maces each sound different, and so do claws and fangs.',
+      'Spells build while you cast, with a roar for fire, an icy shimmer for cold, a buzzing crackle for lightning and runes, a rising choir for holy and light, a dark drone for void, and rustling for nature. Each then goes off with its own blast and lands with its own impact. Area spells such as Starfall and Hailstorm boom across the field. A cast that is interrupted fizzles out.',
+      'Heals sound like heals: a warm chord that blooms with rising chimes, bigger for Greater Mend, and a sweeping harp for Sanctuary. Heal-over-time spells chime softly with each tick, and you hear it when someone else heals you.',
+      'Bows creak as you draw, twang when you loose, and the arrow thwacks home or whistles past. Instant abilities, buffs, wards, war cries and stealth make sounds too, where before many were silent, and so does a kill, a breached keep gate and your own death.',
+      'Nearby fights you are not in can be heard more quietly, from the left or right depending on where they are.',
     ],
   },
   {

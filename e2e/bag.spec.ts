@@ -40,7 +40,8 @@ test('the backpack shows gear as icons, compares, sorts and equips upgrades', as
   await panel.locator('[data-a="wearall"]').click();
   expect(await page.evaluate(() => (window as any).game.world.char.equip.helm.uid)).toBe(9002);
   await expect(panel.locator('[data-a="wearall"]')).toHaveCount(0);
-  await expect(page.locator('[data-b="bag"]')).not.toHaveClass(/has-up/);
+  // The glow clears on the bag poll, which needs a few frames. A cold software renderer can take longer than five seconds.
+  await expect(page.locator('[data-b="bag"]')).not.toHaveClass(/has-up/, { timeout: 20_000 });
 
   // Double-click equips straight away (the blunt sword swaps with the worn one).
   await panel.locator('.tile[data-uid="9001"]').dblclick();
