@@ -1,7 +1,7 @@
 /** Windows: character, backpack, abilities, war map, NPC dialogue, help and the game menu. */
 import { UNDERDEEP } from '../game/dungeon';
 import { World, moneyText, plural, dist, type Interactable } from '../game/world';
-import { ABILITIES, CLASSES, ALL_ROLES, classFor, type Role, STATS, STAT_NAMES, realmRank, RANK_TITLES, REALM_RANKS, xpToNext } from '../game/data';
+import { ABILITIES, CLASSES, ALL_ROLES, classFor, type Role, STATS, STAT_NAMES, realmRank, RANK_TITLES, xpToNext } from '../game/data';
 import { REALM_DEFS, WORLD_R, SITES, FRONTIER_R, ROADS } from '../game/geo';
 import { SLOTS, SLOT_NAMES, RARITY_HEX, RARITY_NAMES, BAG_SIZE, formatMoney, shopPrice, itemScore, isUpgrade, canWear, type Item, type Slot } from '../game/items';
 import type { Renderer } from '../render/scene';
@@ -11,7 +11,7 @@ import { abilityTip, type Hud } from './hud';
 import { sfx } from './audio';
 import { showNotes } from './title';
 import { LINES, freePoints, respecCost } from '../game/specs';
-import { REALM_ABILITIES, raFree, raBlocked, raText, raRespecCost, realmLevel, realmLevelText, type RaId, type RealmAbilityDef } from '../game/realm';
+import { REALM_ABILITIES, raFree, raBlocked, raText, raRespecCost, realmLevel, realmLevelText, nextRealmLevelNote, type RaId, type RealmAbilityDef } from '../game/realm';
 
 export type PanelId = 'char' | 'bag' | 'abilities' | 'realm' | 'map' | 'dialog' | 'help' | 'menu';
 
@@ -140,7 +140,7 @@ export class Panels {
     const absorb = Math.round((p.af / (p.af + 10 + 2 * p.level)) * 100);
     el.querySelector('.body')!.innerHTML = `
       <p class="lead" style="color:${REALM_DEFS[ch.realm].color}">Level ${ch.level} ${cls.name} of ${REALM_DEFS[ch.realm].name}</p>
-      <p class="muted">${RANK_TITLES[ch.realm][rr]} · realm rank ${realmLevelText(ch.rp)} · ${ch.rp.toLocaleString()} realm points${REALM_RANKS[rr + 1] ? ` (next at ${REALM_RANKS[rr + 1].toLocaleString()})` : ''}</p>
+      <p class="muted">${RANK_TITLES[ch.realm][rr]} · realm rank ${realmLevelText(ch.rp)} · ${ch.rp.toLocaleString()} realm points${nextRealmLevelNote(ch.rp)}</p>
       <div class="cols">
         <table class="stats">${rows}
           <tr><td>Hit points</td><td>${p.maxHp}</td></tr>
@@ -350,8 +350,7 @@ export class Panels {
     const lv = realmLevel(ch.rp);
     this.shownRealm = lv.index;
     const free = raFree(ch.rp, ch.ras);
-    const next = REALM_RANKS[lv.rank + 1];
-    const toNext = next === undefined ? '' : ` · next realm level at ${Math.ceil(REALM_RANKS[lv.rank] + ((lv.sub + 1) * (next - REALM_RANKS[lv.rank])) / 10).toLocaleString()} RP`;
+    const toNext = nextRealmLevelNote(ch.rp);
     const row = (ra: RealmAbilityDef) => {
       const have = ch.ras[ra.id] ?? 0;
       const max = ra.costs.length;
