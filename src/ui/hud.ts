@@ -199,45 +199,21 @@ export class Hud {
           if (!mine && !onMe && !tgt) break;
           if (ev.result === 'hit') {
             this.float(ev.id, `${ev.amount}${ev.crit ? '!' : ''}`, onMe ? 'in' : mine ? (ev.crit ? 'crit' : 'out') : 'other');
-            if (mine || onMe) ev.school === 'melee' ? sfx.hit() : ev.school === 'arrow' ? sfx.hit() : null;
-          } else {
-            this.float(ev.id, ev.result, 'miss');
-            if ((mine || onMe) && (ev.result === 'block' || ev.result === 'parry')) sfx.block();
-          }
+          } else this.float(ev.id, ev.result, 'miss');
           break;
         }
         case 'heal':
           if ((ev.id === p.id || ev.src === p.id) && ev.amount > 0) this.float(ev.id, `+${ev.amount}`, 'heal');
           break;
-        case 'swing':
-          if (ev.id === p.id) p.weapon.ranged ? sfx.bow() : sfx.swing();
-          break;
-        case 'castStart':
-          if (ev.id === p.id) {
-            const ab = ABILITIES[ev.ab];
-            ab.kind === 'shot' ? sfx.bow() : sfx.cast(ab.school);
-          }
-          break;
-        case 'castEnd':
-          if (ev.id === p.id && ev.ok) {
-            const ab = ABILITIES[ev.ab];
-            if (ab.kind === 'spell') ab.heal ? sfx.heal() : sfx.release(ab.school);
-          }
-          break;
         case 'levelup':
-          sfx.level();
           if (ev.level > 0) this.banner(`Level ${ev.level}`, '#ffe58a');
           else this.banner(RANK_TITLES[w.char!.realm][realmRank(w.char!.rp)], '#ff9f4a');
-          break;
-        case 'death':
-          if (ev.id === p.id) sfx.death();
           break;
         case 'capture': {
           const k = w.keeps[ev.keep];
           const r = ev.realm as number;
           if (r >= 0) {
             this.banner(`${REALM_DEFS[r].name} captures ${k.site.name}`, REALM_DEFS[r].color);
-            sfx.horn();
           }
           break;
         }
@@ -530,8 +506,22 @@ export class Hud {
       // underground: the rooms, not the world
       g.fillStyle = '#0c0b0a';
       g.fillRect(0, 0, S, S);
+      const ex = this.r.explored;
+      const box = (r: { x0: number; z0: number; x1: number; z1: number }) => g.fillRect(S / 2 + (r.x0 - p.x) * scale, S / 2 + (r.z0 - p.z) * scale, (r.x1 - r.x0) * scale, (r.z1 - r.z0) * scale);
+      const seen = (i: number) => !ex || ex.d !== dg || ex.seen[i];
+      // only the rooms seen this visit, and a stub of each way on out of them
+      g.fillStyle = '#3a3630';
+      dg.rects.forEach((r, i) => {
+        if (seen(i)) return;
+        for (const [j, q] of dg.rects.entries()) {
+          if (!seen(j)) continue;
+          const o = { x0: Math.max(r.x0, q.x0 - 4), z0: Math.max(r.z0, q.z0 - 4), x1: Math.min(r.x1, q.x1 + 4), z1: Math.min(r.z1, q.z1 + 4) };
+          const touches = Math.min(r.x1, q.x1) > Math.max(r.x0, q.x0) && Math.min(r.z1, q.z1) > Math.max(r.z0, q.z0);
+          if (touches && o.x0 < o.x1 && o.z0 < o.z1) box(o);
+        }
+      });
       g.fillStyle = '#5a554c';
-      for (const r of dg.rects) g.fillRect(S / 2 + (r.x0 - p.x) * scale, S / 2 + (r.z0 - p.z) * scale, (r.x1 - r.x0) * scale, (r.z1 - r.z0) * scale);
+      dg.rects.forEach((r, i) => { if (seen(i)) box(r); });
     } else if (map) {
       const n = map.width;
       const k = n / (WORLD_R * 2);
@@ -548,6 +538,7 @@ export class Hud {
     }
     w.near(p.x, p.z, span * 0.75, (e) => {
       if (e === p || e.dead || e.kind === 'door' || !w.canSee(p, e)) return;
+      if (dg && e.leader !== p.id && this.r.explored && !this.r.explored.seenAt(e.x, e.z)) return;
       const [x, y] = toS(e.x, e.z);
       let col = '#ddd';
       if (e.kind === 'mob') col = CON_HEX[conColor(p.level, e.level)];

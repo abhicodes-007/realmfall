@@ -8,7 +8,7 @@ import { buildProps, wind } from './props';
 import { Grass } from './grass';
 import { clothMaterial } from './heraldry';
 import { buildStructures, ownerColor, type KeepView } from './structures';
-import { buildDungeons, THEMES } from './dungeons';
+import { DungeonView, THEMES } from './dungeons';
 import { dungeonAt } from '../game/dungeon';
 import { CREATURES, buildCreature, loadCreature, type CreatureAsset } from './creatures';
 import { buildHero, heroModel, loadHero, type HeroAsset, type HeroModel } from './hero';
@@ -77,6 +77,8 @@ export class Renderer {
   private fx: Fx[] = [];
   private stars: THREE.Points;
   private clouds: THREE.Mesh;
+  private dungeons: DungeonView;
+  private bufSize = new THREE.Vector2();
   plateInfo: (e: Entity) => PlateInfo = (e) => ({ text: e.name, color: '#fff', show: true });
   targetColor: (e: Entity) => string = () => '#ffd84a';
   focus = new THREE.Vector3();
@@ -149,7 +151,10 @@ export class Renderer {
     this.scene.add(this.grass.group);
     const st = buildStructures(w);
     this.scene.add(st.group);
-    this.scene.add(buildDungeons(w));
+    this.dungeons = new DungeonView(w);
+    // a dungeon built ahead of time gets its shaders compiled for underground light, off the critical path
+    this.dungeons.onPrepared = () => this.dungeons.asUnderground(() => { this.renderer.compileAsync(this.scene, this.camera).catch(() => {}); });
+    this.scene.add(this.dungeons.group);
     this.keepViews = st.keepViews;
     this.portals = st.portals;
     this.beaconFires = st.beaconFires;
@@ -205,28 +210,32 @@ export class Renderer {
     (this.scene.fog as THREE.Fog).color.copy(hor);
     (this.stars.material as THREE.PointsMaterial).opacity = (1 - day) * 0.9;
     const p = this.focus;
-    // underground: no sky, close dark fog, light from the torches' colour
+    // underground: no sky, close dark fog, a dim fill, and the torches nearby do the rest
     const dg = dungeonAt(p.x, p.z);
     const fog = this.scene.fog as THREE.Fog;
     this.sky.visible = this.clouds.visible = this.stars.visible = !dg;
     if (dg) {
       const th = THEMES[dg.theme];
       fog.color.set(th.fog);
-      fog.near = 26;
-      fog.far = 95;
-      this.hemi.intensity = 2.3;
+      // rooms beyond the next one fall into the dark
+      fog.near = 20;
+      fog.far = 68;
+      this.hemi.intensity = th.hemi;
       this.hemi.color.set(th.ambient);
-      this.sun.intensity = 1.1;
-      this.sun.color.set(th.glow);
+      this.hemi.groundColor.set(th.ground);
+      this.sun.intensity = 0.35;
+      this.sun.color.set(th.ambient);
       lightDir.set(0.25, 1, 0.35).normalize();
       this.renderer.setClearColor(th.fog);
     } else {
       fog.near = 140;
       fog.far = 900;
+      this.hemi.groundColor.set('#5a5040');
     }
     this.sun.position.set(p.x + lightDir.x * 200, p.y + lightDir.y * 200, p.z + lightDir.z * 200);
     this.sun.target.position.copy(p);
-    this.renderer.toneMappingExposure = 0.85 + day * 0.2;
+    this.renderer.toneMappingExposure = dg ? 1.0 : 0.85 + day * 0.2;
+    this.dungeons.update(dg, p, this.w.t, this.renderer.getDrawingBufferSize(this.bufSize).y, this.camera.position);
   }
 
   handle(events: GameEvent[]) {
@@ -458,7 +467,8 @@ export class Renderer {
       v.rig.root.rotation.y = -v.facing;
       const moved = Math.hypot(v.pos.x - before.x, v.pos.z - before.z);
       if (d2 < 110 * 110 || e === p) animate(v.rig, e, dt, moved, now);
-      const unseen = !!p && !!e.stealthed && !w.canSee(p, e);
+      // stealthed, or in a room of the dungeon the hero hasn't seen yet (the party is always shown)
+      const unseen = !!p && ((!!e.stealthed && !w.canSee(p, e)) || (e !== p && e.leader !== p.id && this.dungeons.covered(e.x, e.z)));
       v.rig.root.visible = !(e === p && this.hidePlayer) && !unseen;
       setGhost(v, !!e.stealthed && !unseen);
       // nameplates
@@ -534,6 +544,11 @@ export class Renderer {
   }
 
   hidePlayer = false;
+
+  /** What the hero has seen of the dungeon they are in, for the minimap (null above ground). */
+  get explored() {
+    return this.dungeons.explore;
+  }
 
   /** Screen-space position of an entity's head, for floating text. */
   project(id: number, out: { x: number; y: number }, lift = 0.2): boolean {

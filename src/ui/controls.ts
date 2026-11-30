@@ -8,6 +8,10 @@ export interface Bindings {
   onKey(code: string, e: KeyboardEvent): boolean; // true = handled
 }
 
+/** Underground the camera stays close and fairly level, so a dungeon can't be read at a glance. */
+export const DUNGEON_CAM = { distance: 17, pitch: 0.95 };
+const OPEN_CAM = { distance: 34, pitch: 1.35 };
+
 export class Controls {
   yaw = 0;
   pitch = 0.32;
@@ -20,6 +24,8 @@ export class Controls {
   /** X toggles sprint on and off; Shift sprints while held. */
   sprintOn = false;
   private follow = true;
+  /** the zoom and angle the player had outdoors, while underground */
+  private outdoors: { distance: number; pitch: number } | null = null;
   enabled = true;
   private w: World;
   private canvas: HTMLCanvasElement;
@@ -46,12 +52,12 @@ export class Controls {
       this.dragMoved += Math.abs(e.movementX) + Math.abs(e.movementY);
       if (this.dragMoved < 5) return;
       this.yaw += e.movementX * 0.006;
-      this.pitch = THREE.MathUtils.clamp(this.pitch + e.movementY * 0.005, -0.5, 1.35);
+      this.pitch = THREE.MathUtils.clamp(this.pitch + e.movementY * 0.005, -0.5, this.limits.pitch);
       if (this.dragL) this.follow = false;
     });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-      this.distance = THREE.MathUtils.clamp(this.distance * (1 + Math.sign(e.deltaY) * 0.12), 2.5, 34);
+      this.distance = THREE.MathUtils.clamp(this.distance * (1 + Math.sign(e.deltaY) * 0.12), 2.5, this.limits.distance);
     }, { passive: false });
     window.addEventListener('keydown', (e) => {
       const tag = (e.target as HTMLElement)?.tagName;
@@ -144,8 +150,26 @@ export class Controls {
     }
   }
 
+  private get limits() {
+    return this.outdoors ? DUNGEON_CAM : OPEN_CAM;
+  }
+
+  /** Going underground keeps the camera close; coming back up restores the player's own view. */
+  private underground(inside: boolean) {
+    if (inside && !this.outdoors) {
+      this.outdoors = { distance: this.distance, pitch: this.pitch };
+      this.distance = Math.min(this.distance, DUNGEON_CAM.distance);
+      this.pitch = Math.min(this.pitch, DUNGEON_CAM.pitch);
+    } else if (!inside && this.outdoors) {
+      this.distance = this.outdoors.distance;
+      this.pitch = this.outdoors.pitch;
+      this.outdoors = null;
+    }
+  }
+
   /** Places the camera behind the focus point, clear of the ground. */
   place(cam: THREE.PerspectiveCamera, fx: number, fy: number, fz: number) {
+    this.underground(!!dungeonAt(fx, fz));
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     let d = this.distance;
     let x = 0, y = 0, z = 0;

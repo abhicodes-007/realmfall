@@ -5,6 +5,7 @@
  * goes doorway to doorway, and walls block sight.
  */
 import type { RealmId } from './geo';
+import { Rng } from './rng';
 
 export interface Rect { x0: number; z0: number; x1: number; z1: number }
 
@@ -34,7 +35,16 @@ export interface DungeonDef {
   oz: number;
   rects: Rect[];
   spawns: DungeonSpawn[];
+  /** solid things standing on the floor: pillars, and the large furniture along the walls */
+  pieces: Piece[];
 }
+
+/**
+ * Something solid in a room. Nobody walks through it; a pillar also blocks sight, while a low
+ * piece (a sarcophagus, an anvil) can be seen and shot over. The renderer draws each piece in
+ * its dungeon's style, facing along its wall (`ry`).
+ */
+export interface Piece { x: number; z: number; r: number; ry: number; kind: 'pillar' | 'large' }
 
 /** Dungeons start here on the x axis, far past the world's edge. */
 export const DUNGEON_X = 2600;
@@ -42,23 +52,82 @@ export const DUNGEON_X = 2600;
 export const DUNGEON_FLOOR = 2;
 export const WALL_H = 4.5;
 
-// The shared plan, in metres from the entrance hall's centre. Corridors run 2 m into the
-// rooms they join, so the walkable areas overlap by more than anyone's width.
-const PLAN: Rect[] = [
-  { x0: -10, z0: -10, x1: 10, z1: 10 }, // 0 entrance hall
-  { x0: 8, z0: -3, x1: 42, z1: 3 }, // 1 corridor east
-  { x0: 40, z0: -15, x1: 72, z1: 15 }, // 2 first room
-  { x0: 52, z0: 13, x1: 58, z1: 47 }, // 3 corridor north
-  { x0: 40, z0: 45, x1: 72, z1: 77 }, // 4 first mini-boss
-  { x0: 52, z0: -47, x1: 58, z1: -13 }, // 5 corridor south
-  { x0: 38, z0: -79, x1: 72, z1: -45 }, // 6 side hall
-  { x0: 70, z0: 57, x1: 102, z1: 63 }, // 7 corridor east
-  { x0: 100, z0: 38, x1: 142, z1: 82 }, // 8 great hall
-  { x0: 140, z0: 57, x1: 172, z1: 63 }, // 9 corridor east
-  { x0: 170, z0: 43, x1: 202, z1: 77 }, // 10 second mini-boss
-  { x0: 183, z0: 75, x1: 189, z1: 107 }, // 11 corridor north
-  { x0: 164, z0: 105, x1: 208, z1: 149 }, // 12 boss chamber
-];
+/**
+ * A home dungeon's layout, in metres from the entrance hall's centre: its rooms and corridors as
+ * [x0, z0, x1, z1], and where its six packs (levels 13 to 16, in order), two lieutenants and boss
+ * wait. Every plan starts with the same entrance hall, whose west wall holds the way out.
+ * Neighbouring rectangles overlap by at least 3 m, so anyone up to 1.5 m wide can pass between them.
+ */
+interface Plan {
+  rects: [number, number, number, number][];
+  packs: [number, number][];
+  minis: [[number, number], [number, number]];
+  boss: [number, number];
+}
+
+const HALL: [number, number, number, number] = [-10, -10, 10, 10];
+
+/** Barrowdeep: a processional with burial crypts off it, an ambulatory looping round the ossuary, and the king beyond. */
+const BARROW: Plan = {
+  rects: [
+    HALL,
+    [7, -3, 33, 3], // passage east
+    [30, -8, 90, 8], // the processional
+    [47, 5, 53, 23], [38, 20, 62, 40], // north crypt (empty but for the dead)
+    [47, -23, 53, -5], [38, -40, 62, -20], // south crypt
+    [86, -30, 104, 30], // transept
+    [101, 23, 141, 30], [101, -30, 141, -23], // north and south ambulatories, round the ossuary
+    [118, 11, 124, 26], [110, -14, 132, 14], // the ossuary, entered from the north ambulatory
+    [138, -32, 170, 32], // chapel: Sexton Mord
+    [151, 29, 157, 60], [128, 57, 182, 95], // the great hall
+    [134, 92, 140, 122], [124, 119, 156, 145], // antechamber: Lady Ashgrave
+    [153, 129, 185, 135], [182, 112, 226, 160], // the king's barrow
+  ],
+  packs: [[45, 0], [75, 0], [50, -30], [121, 0], [142, 70], [168, 84]],
+  minis: [[154, 0], [140, 132]],
+  boss: [206, 136],
+};
+
+/** Rotheart Hollow: a crooked root passage, a grotto off the first glade, and a fork that rejoins at the hollow. */
+const HOLLOW: Plan = {
+  rects: [
+    HALL,
+    [7, -4, 28, 3], [24, -7, 39, 1], [35, -4, 50, 4], // a crooked passage east
+    [47, -14, 72, 10], [55, -20, 80, 2], // the first glade
+    [52, -36, 58, -11], [38, -62, 66, -33], [30, -56, 44, -40], // down to the grotto, a dead end
+    [77, -6, 89, 0], [86, -10, 104, 8], // the fork
+    [92, 5, 98, 36], [92, 30, 124, 36], // the high way round
+    [92, -30, 98, -7], [92, -30, 124, -24], // the low way round
+    [120, -34, 152, 40], // the hollow: Mother Thistle
+    [140, 37, 146, 63], [128, 60, 172, 98], [165, 70, 185, 92], // the root cathedral
+    [182, 78, 205, 84], [202, 62, 230, 96], // Gloamwing's roost
+    [210, 93, 216, 125], [183, 119, 216, 125], // a root tunnel doubling back
+    [150, 112, 186, 160], [144, 125, 153, 150], // the heart of the hollow
+  ],
+  packs: [[58, -3], [70, -11], [52, -48], [37, -48], [140, 72], [160, 88]],
+  minis: [[136, 3], [216, 79]],
+  boss: [170, 137],
+};
+
+/** Hrimgard Deep: wide caverns joined by narrow crevasses, a side cave, and a loop past a frozen chamber. */
+const DEEP: Plan = {
+  rects: [
+    HALL,
+    [7, -2, 30, 3], [25, -17, 30, 3], [25, -17, 48, -12], // a crevasse, kinking south
+    [45, -30, 85, 8], [55, -40, 78, -25], // the first cavern
+    [50, 5, 55, 30], [36, 27, 64, 52], // a side cave, a dead end
+    [82, -14, 108, -9], [103, -14, 108, 20], // the short crevasse north-east
+    [75, -36, 113, -31], [110, -50, 132, -30], [115, -33, 120, 20], // the long way, past a frozen chamber
+    [96, 17, 136, 52], // Skadi’s Hound
+    [112, 49, 117, 75], [90, 72, 150, 110], // the great cavern
+    [147, 88, 175, 93], [172, 75, 200, 105], // the Pale Seer
+    [185, 102, 190, 130], [150, 125, 190, 130], // a crevasse turning back west
+    [110, 115, 155, 165], // the giant’s cave
+  ],
+  packs: [[58, -10], [74, -22], [50, 40], [121, -40], [105, 90], [135, 96]],
+  minis: [[116, 35], [186, 90]],
+  boss: [132, 142],
+};
 
 interface Theme0 {
   pack: string[][];
@@ -66,37 +135,32 @@ interface Theme0 {
   boss: [string, string[]];
 }
 
-function build(id: string, realm: RealmId, name: string, theme: Theme, blurb: string, t: Theme0): DungeonDef & { realm: RealmId } {
+function build(id: string, realm: RealmId, name: string, theme: Theme, blurb: string, plan: Plan, t: Theme0): DungeonDef & { realm: RealmId } {
   const ox = DUNGEON_X + realm * 600, oz = 0;
-  const rects = PLAN.map((r) => ({ x0: r.x0 + ox, z0: r.z0 + oz, x1: r.x1 + ox, z1: r.z1 + oz }));
-  const at = (x: number, z: number) => ({ x: x + ox, z: z + oz });
-  const [p0, p1, p2, p3, p4, p5] = t.pack;
+  const rects = plan.rects.map(([x0, z0, x1, z1]) => ({ x0: x0 + ox, z0: z0 + oz, x1: x1 + ox, z1: z1 + oz }));
+  const at = ([x, z]: [number, number]) => ({ x: x + ox, z: z + oz });
+  const levels = [13, 14, 14, 15, 15, 16];
   const spawns: DungeonSpawn[] = [
-    { kind: 'pack', ...at(50, -6), mobs: p0, level: 13 },
-    { kind: 'pack', ...at(63, 7), mobs: p1, level: 14 },
-    { kind: 'pack', ...at(46, -62), mobs: p2, level: 14 },
-    { kind: 'pack', ...at(64, -70), mobs: p3, level: 15 },
-    { kind: 'mini', ...at(56, 66), boss: t.mini[0][0], mobs: t.mini[0][2], level: 16 },
-    { kind: 'pack', ...at(112, 50), mobs: p4, level: 15 },
-    { kind: 'pack', ...at(130, 72), mobs: p5, level: 16 },
-    { kind: 'mini', ...at(188, 60), boss: t.mini[1][0], mobs: t.mini[1][2], level: 17 },
-    { kind: 'boss', ...at(186, 132), boss: t.boss[0], mobs: t.boss[1], level: 18 },
+    ...plan.packs.map((p, i): DungeonSpawn => ({ kind: 'pack', ...at(p), mobs: t.pack[i], level: levels[i] })),
+    { kind: 'mini', ...at(plan.minis[0]), boss: t.mini[0][0], mobs: t.mini[0][2], level: 16 },
+    { kind: 'mini', ...at(plan.minis[1]), boss: t.mini[1][0], mobs: t.mini[1][2], level: 17 },
+    { kind: 'boss', ...at(plan.boss), boss: t.boss[0], mobs: t.boss[1], level: 18 },
   ];
-  return { id, realm, name, theme, levels: [13, 18], blurb, ox, oz, rects, spawns };
+  return { id, realm, name, theme, levels: [13, 18], blurb, ox, oz, rects, spawns, pieces: [] };
 }
 
 export const HOME_DUNGEONS = [
-  build('barrowdeep', 0, 'Barrowdeep', 'crypt', 'An old king’s barrow under the downs, where the dead will not stay buried.', {
+  build('barrowdeep', 0, 'Barrowdeep', 'crypt', 'An old king’s barrow under the downs, where the dead will not stay buried.', BARROW, {
     pack: [['skeleton', 'skeleton', 'ghoul'], ['ghoul', 'ghoul', 'grave_caller'], ['skeleton', 'skeleton', 'skeleton'], ['ghoul', 'grave_caller', 'skeleton'], ['skeleton', 'ghoul', 'ghoul', 'grave_caller'], ['wight', 'skeleton', 'grave_caller']],
     mini: [['sexton_mord', 'Sexton Mord', ['skeleton', 'skeleton']], ['lady_ashgrave', 'Lady Ashgrave', ['ghoul']]],
     boss: ['barrow_king', []],
   }),
-  build('rotheart', 1, 'Rotheart Hollow', 'grove', 'A grove gone sour beneath the old wood, where the roots remember every grudge.', {
+  build('rotheart', 1, 'Rotheart Hollow', 'grove', 'A grove gone sour beneath the old wood, where the roots remember every grudge.', HOLLOW, {
     pack: [['wisp', 'wisp', 'spriggan'], ['spriggan', 'sprite', 'sprite'], ['wisp', 'wisp', 'wisp'], ['spriggan', 'spriggan', 'wisp'], ['sprite', 'spriggan', 'wisp', 'wisp'], ['treant', 'wisp', 'sprite']],
     mini: [['mother_thistle', 'Mother Thistle', ['spriggan', 'wisp']], ['gloamwing', 'Gloamwing', ['wisp', 'wisp']]],
     boss: ['the_rotheart', []],
   }),
-  build('hrimgard', 2, 'Hrimgard Deep', 'ice', 'Ice caves under the glacier, where a giant sleeps and the cold has teeth.', {
+  build('hrimgard', 2, 'Hrimgard Deep', 'ice', 'Ice caves under the glacier, where a giant sleeps and the cold has teeth.', DEEP, {
     pack: [['ice_crawler', 'ice_crawler', 'ice_wraith'], ['ice_wolf', 'ice_wolf', 'ice_wraith'], ['ice_crawler', 'ice_crawler', 'ice_crawler'], ['troll', 'ice_wraith'], ['ice_wolf', 'ice_wolf', 'ice_crawler', 'ice_wraith'], ['troll', 'ice_crawler', 'ice_wraith']],
     mini: [['skadis_hound', 'Skadi’s Hound', ['ice_wolf', 'ice_wolf']], ['pale_seer', 'The Pale Seer', ['ice_wraith']]],
     boss: ['hrimthurs', []],
@@ -108,7 +172,7 @@ const vaultX = DUNGEON_X + 1800;
 export const UNDERDEEP: DungeonDef = {
   id: 'cinder_vault', realm: -1, name: 'The Cinder Vault', theme: 'cinder', levels: [16, 20],
   blurb: 'Beneath Highcrown, three stairs meet at a drowned forge. Its master still pays his tithe in enchanted steel.',
-  ox: vaultX, oz: 0,
+  ox: vaultX, oz: 0, pieces: [],
   rects: [
     [-11, -10, 12, 10], [9, -4, 42, 4], [39, -14, 66, 14],
     [49, -44, 56, -11], [37, -66, 69, -41],
@@ -125,6 +189,55 @@ export const UNDERDEEP: DungeonDef = {
 };
 
 export const DUNGEONS: DungeonDef[] = [...HOME_DUNGEONS, UNDERDEEP];
+
+/** How many large pieces a big room gets, and how broad they are, by theme. */
+const FURNISH: Record<Theme, { count: number; r: number; pillar: number }> = {
+  crypt: { count: 4, r: 1.25, pillar: 1.05 }, // sarcophagi
+  cinder: { count: 4, r: 0.85, pillar: 1.15 }, // braziers and anvils
+  ice: { count: 3, r: 1.0, pillar: 1.0 }, // crystal clusters
+  grove: { count: 3, r: 1.1, pillar: 1.35 }, // root stumps
+};
+
+/**
+ * Pillars in the big halls, and large pieces set against the walls of the rooms: seeded per
+ * dungeon, never on a spawn, in a doorway or near the way in.
+ */
+function furnish(d: DungeonDef): Piece[] {
+  const f = FURNISH[d.theme];
+  const rng = new Rng(d.ox * 7 + 3);
+  const out: Piece[] = [];
+  const start = startOf(d);
+  const clear = (x: number, z: number, r: number) =>
+    walkableRooms(d, x, z, r + 0.2)
+    && Math.hypot(x - start.x, z - start.z) > r + 6
+    && d.spawns.every((s) => Math.hypot(s.x - x, s.z - z) > r + (s.kind === 'pack' ? 5 : 8.5))
+    && out.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + r + 4.5);
+  for (const r of d.rects) {
+    const wd = r.x1 - r.x0, dp = r.z1 - r.z0;
+    if (wd > 25 && dp > 25)
+      for (const [u, v] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
+        const x = r.x0 + wd * u, z = r.z0 + dp * v;
+        if (clear(x, z, f.pillar)) out.push({ x, z, r: f.pillar, ry: 0, kind: 'pillar' });
+      }
+  }
+  for (const r of d.rects) {
+    const wd = r.x1 - r.x0, dp = r.z1 - r.z0;
+    if (wd <= 18 || dp <= 18) continue;
+    let placed = 0;
+    for (let k = 0; k < 24 && placed < f.count; k++) {
+      // against one of the room's walls: there must be wall, not a doorway, just behind it
+      const side = rng.int(0, 3), off = f.r + 1.0;
+      const x = side < 2 ? r.x0 + 4 + rng.next() * (wd - 8) : side === 2 ? r.x0 + off : r.x1 - off;
+      const z = side >= 2 ? r.z0 + 4 + rng.next() * (dp - 8) : side === 0 ? r.z0 + off : r.z1 - off;
+      const bx = side === 2 ? -1 : side === 3 ? 1 : 0, bz = side === 0 ? -1 : side === 1 ? 1 : 0;
+      const walled = [-2.5, 0, 2.5].every((s) => !walkableRooms(d, x + bx * (off + 0.5) + bz * s, z + bz * (off + 0.5) + bx * s));
+      if (!walled || !clear(x, z, f.r)) continue;
+      out.push({ x, z, r: f.r, ry: side < 2 ? Math.PI / 2 : 0, kind: 'large' });
+      placed++;
+    }
+  }
+  return out;
+}
 export const dungeonById = (id: string) => DUNGEONS.find((d) => d.id === id);
 
 /** The dungeon containing a point, if any. */
@@ -135,20 +248,81 @@ export function dungeonAt(x: number, z: number): DungeonDef | undefined {
 
 const inside = (r: Rect, x: number, z: number, m = 0) => x >= r.x0 + m && x <= r.x1 - m && z >= r.z0 + m && z <= r.z1 - m;
 
-/** Can something of this radius stand here? */
-export function walkable(d: DungeonDef, x: number, z: number, radius = 0): boolean {
+function walkableRooms(d: DungeonDef, x: number, z: number, radius = 0): boolean {
   return d.rects.some((r) => inside(r, x, z, radius));
 }
+const clearOf = (p: Piece, x: number, z: number, radius: number) => (p.x - x) ** 2 + (p.z - z) ** 2 >= (p.r + radius) ** 2;
 
-/** Nothing but open floor between two points. */
+/** Can something of this radius stand here? */
+export function walkable(d: DungeonDef, x: number, z: number, radius = 0): boolean {
+  return walkableRooms(d, x, z, radius) && d.pieces.every((p) => clearOf(p, x, z, radius));
+}
+
+/** Nothing but open floor between two points (low furniture can be seen over; pillars can't). */
 export function los(d: DungeonDef, ax: number, az: number, bx: number, bz: number): boolean {
   const len = Math.hypot(bx - ax, bz - az);
   const n = Math.max(1, Math.ceil(len / 0.7));
   for (let i = 0; i <= n; i++) {
     const t = i / n;
-    if (!walkable(d, ax + (bx - ax) * t, az + (bz - az) * t)) return false;
+    const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+    if (!walkableRooms(d, x, z)) return false;
   }
+  for (const p of d.pieces) if (p.kind === 'pillar' && segmentNear(ax, az, bx, bz, p.x, p.z) < p.r) return false;
   return true;
+}
+
+/** How close the segment a–b passes to (px, pz). */
+function segmentNear(ax: number, az: number, bx: number, bz: number, px: number, pz: number) {
+  const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2)) : 0;
+  return Math.hypot(ax + dx * t - px, az + dz * t - pz);
+}
+
+/**
+ * Move something of radius r from (x, z) toward (nx, nz): it slides round pieces and along walls,
+ * and stops rather than ending up inside either.
+ */
+export function slide(d: DungeonDef, x: number, z: number, nx: number, nz: number, r: number): { x: number; z: number } {
+  // round the pieces: pushed out to their edge, so a head-on walk slips to one side
+  for (const p of d.pieces) {
+    const ox = nx - p.x, oz = nz - p.z, dd = Math.hypot(ox, oz);
+    if (dd >= p.r + r) continue;
+    if (dd > 1e-4) { nx = p.x + (ox / dd) * (p.r + r); nz = p.z + (oz / dd) * (p.r + r); }
+    else { nx = x; nz = z; }
+  }
+  // along the walls
+  if (walkableRooms(d, x, z, r) && !walkableRooms(d, nx, nz, r)) {
+    if (walkableRooms(d, nx, z, r)) nz = z;
+    else if (walkableRooms(d, x, nz, r)) nx = x;
+    else { nx = x; nz = z; }
+  }
+  if (!d.pieces.every((p) => clearOf(p, nx, nz, r - 0.01)) && d.pieces.every((p) => clearOf(p, x, z, r - 0.01))) return { x, z };
+  return { x: nx, z: nz };
+}
+
+/** If the way from (x, z) to (wx, wz) runs into a piece, a point beside it to aim for instead. */
+function around(d: DungeonDef, x: number, z: number, wx: number, wz: number): { x: number; z: number } | null {
+  let best: Piece | null = null, bestT = Infinity;
+  const dx = wx - x, dz = wz - z, len = Math.hypot(dx, dz);
+  if (len < 0.5) return null;
+  for (const p of d.pieces) {
+    const t = ((p.x - x) * dx + (p.z - z) * dz) / (len * len);
+    if (t <= 0 || t >= 1 + p.r / len) continue;
+    if (segmentNear(x, z, wx, wz, p.x, p.z) >= p.r + 1.2) continue;
+    // already beside it and able to see past: no detour
+    if (Math.hypot(p.x - x, p.z - z) < p.r + 1.3 && segmentNear(x, z, wx, wz, p.x, p.z) >= p.r + 0.7) continue;
+    if (t < bestT) { bestT = t; best = p; }
+  }
+  if (!best) return null;
+  // pass on the side the walker is already on
+  const ux = dx / len, uz = dz / len;
+  const side = (best.x - x) * -uz + (best.z - z) * ux > 0 ? -1 : 1;
+  for (const gap of [2, 1.6, 1.3])
+    for (const s of [side, -side]) {
+      const px = best.x - uz * s * (best.r + gap), pz = best.z + ux * s * (best.r + gap);
+      if (walkable(d, px, pz, 0.8)) return { x: px, z: pz };
+    }
+  return null;
 }
 
 function overlap(a: Rect, b: Rect): Rect | null {
@@ -172,10 +346,20 @@ function graph(d: DungeonDef) {
   return g;
 }
 
-/** The next point to walk to on the way from (x, z) to (tx, tz): a doorway, or the target itself. */
+const IN = 1.5;
+
+/** The next point to walk to on the way from (x, z) to (tx, tz): a doorway, the target itself, or a step round a piece in the way. */
 export function route(d: DungeonDef, x: number, z: number, tx: number, tz: number): { x: number; z: number } {
+  const w = routeRooms(d, x, z, tx, tz);
+  return around(d, x, z, w.x, w.z) ?? w;
+}
+
+function routeRooms(d: DungeonDef, x: number, z: number, tx: number, tz: number): { x: number; z: number } {
   const g = graph(d);
-  const from = d.rects.map((r, i) => (inside(r, x, z) ? i : -1)).filter((i) => i >= 0);
+  // a room counts as entered only once we are well inside it, so nobody cuts a corner on the way
+  // to the next doorway (a doorway's centre is always this far inside both its rooms)
+  const deep = d.rects.map((r, i) => (inside(r, x, z, IN) ? i : -1)).filter((i) => i >= 0);
+  const from = deep.length ? deep : d.rects.map((r, i) => (inside(r, x, z) ? i : -1)).filter((i) => i >= 0);
   const goal = new Set(d.rects.map((r, i) => (inside(r, tx, tz) ? i : -1)).filter((i) => i >= 0));
   if (!from.length || !goal.size || from.some((i) => goal.has(i))) return { x: tx, z: tz };
   // breadth-first over the rooms, remembering each room's doorway in
@@ -197,9 +381,12 @@ export function route(d: DungeonDef, x: number, z: number, tx: number, tz: numbe
   // walk back to the first doorway we are not already standing in
   const steps: { room: number; x: number; z: number }[] = [];
   for (let i = end; prev.has(i); i = prev.get(i)!.from) steps.unshift({ room: i, ...prev.get(i)! });
-  for (const s of steps) if (!inside(d.rects[s.room], x, z)) return { x: s.x, z: s.z };
+  for (const s of steps) if (!inside(d.rects[s.room], x, z, IN)) return { x: s.x, z: s.z };
   return { x: tx, z: tz };
 }
 
 /** Where a group arrives and the portal out stands. */
 export const startOf = (d: DungeonDef) => ({ x: d.ox - 4, z: d.oz, facing: 0 });
+
+// furnished last: placing pieces needs the helpers above
+for (const d of DUNGEONS) d.pieces = furnish(d);

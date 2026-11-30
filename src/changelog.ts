@@ -7,12 +7,97 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.47.0',
-    date: '2026-11-29',
+    version: '0.55.0',
+    date: '2026-11-30',
     title: 'Realm standards',
     notes: [
       'Each realm has its own device. Valmora flies a tower with three battlements, Eldwyn a branching oak, and Hroth a mountain split by a cleft. A neutral keep, Highcrown among them, flies a hollow diamond.',
       'The same device is on the shield when you choose a realm, on the banners and flag of a keep, and on that keep’s marker on the war map. A keep under attack still shows crossed swords beside its name.',
+    ],
+  },
+  {
+    version: '0.54.0',
+    date: '2026-11-30',
+    title: 'Solid stone',
+    notes: [
+      'Pillars, sarcophagi, anvils, braziers, crystal clusters and root stumps in the dungeons are now solid. You, your companions and the monsters walk round them instead of through them.',
+      'A pillar blocks sight. Step behind one and archers and casters lose their shot, so you can pull a pack round a pillar to bring it to you. Low furniture such as a sarcophagus or an anvil can still be seen and shot over.',
+      'The furniture now stands against the walls, out of doorways and clear of where monsters wait. The great halls have an inlaid slab in place of their altar, so the middle of the room is open for the fight.',
+      'The glow on the Bag button that marks a waiting upgrade now goes out the moment you put the upgrade on.',
+    ],
+  },
+  {
+    version: '0.53.0',
+    date: '2026-11-29',
+    title: 'No stall at the door',
+    notes: [
+      'Going into a dungeon for the first time no longer makes the game stutter. It is made ready while you walk up to its door, so you step straight in.',
+      'Dungeons you have left no longer use any of your computer’s effort while you are above ground.',
+    ],
+  },
+  {
+    version: '0.52.0',
+    date: '2026-11-29',
+    title: 'Into the unknown',
+    notes: [
+      'Dungeons keep their secrets until you find them. The minimap now shows only the rooms you have seen on this visit, with short passages marking the ways on. Each visit starts unexplored again.',
+      'Rooms you have not seen yet lie under dark rock, along with whatever waits in them. The rock melts away the moment you see into a room, from its doorway or down a corridor.',
+      'The game starts a little faster: a dungeon’s stone and ice are only prepared once you come near its door.',
+    ],
+  },
+  {
+    version: '0.51.0',
+    date: '2026-11-29',
+    title: 'A closer view underground',
+    notes: [
+      'In a dungeon the camera stays closer and lower, so you see the room you are in and the passages leading off it, but not the whole dungeon at once. Your usual view comes back as soon as you climb out.',
+      'Stone no longer hides your hero. Any wall, pillar or rock between the camera and you dissolves around your hero while it is in the way.',
+      'The dark comes in closer underground: rooms past the next one fade into blackness until you go further in.',
+    ],
+  },
+  {
+    version: '0.50.0',
+    date: '2026-11-29',
+    title: 'The sound of battle',
+    notes: [
+      'Every blow now tells you how it went by ear. A hit lands with a heavy thud, a crit cracks harder, a miss whooshes through empty air, an evade ends in a quick swish as the target slips aside, a parry rings out steel on steel, and a block lands with a deep wooden thunk on the shield. Daggers, swords and maces each sound different, and so do claws and fangs.',
+      'Spells build while you cast, with a roar for fire, an icy shimmer for cold, a buzzing crackle for lightning and runes, a rising choir for holy and light, a dark drone for void, and rustling for nature. Each then goes off with its own blast and lands with its own impact. Area spells such as Starfall and Hailstorm boom across the field. A cast that is interrupted fizzles out.',
+      'Heals sound like heals: a warm chord that blooms with rising chimes, bigger for Greater Mend, and a sweeping harp for Sanctuary. Heal-over-time spells chime softly with each tick, and you hear it when someone else heals you.',
+      'Bows creak as you draw, twang when you loose, and the arrow thwacks home or whistles past. Instant abilities, buffs, wards, war cries and stealth make sounds too, where before many were silent, and so does a kill, a breached keep gate and your own death.',
+      'Nearby fights you are not in can be heard more quietly, from the left or right depending on where they are.',
+    ],
+  },
+  {
+    version: '0.49.0',
+    date: '2026-11-29',
+    title: 'Three dungeons, three layouts',
+    notes: [
+      'Barrowdeep, Rotheart Hollow and Hrimgard Deep no longer share one floor plan. Each has its own layout, and each has more than one way forward and corners to explore.',
+      'Barrowdeep runs down a long processional with burial crypts on either side, then round a loop of corridors past the ossuary. The king waits beyond an antechamber, out of sight until you turn the last corner.',
+      'Rotheart Hollow twists through crooked root passages. A grotto lies off the first glade, and a fork lets you take the high way or the low way round to Mother Thistle.',
+      'Hrimgard Deep is wide caverns joined by narrow crevasses, with a side cave to explore and a long way round past a frozen chamber.',
+      'Companions and monsters take corners and doorways more cleanly instead of scraping along the walls.',
+    ],
+  },
+  {
+    version: '0.48.0',
+    date: '2026-11-29',
+    title: 'A typed name stays with your hero',
+    notes: [
+      'Type a name while creating a hero and it stays when you change realm, people or calling. The hero in the preview and the hero you enter the game with both wear that name.',
+      'Leave the suggested name alone and it still changes to suit the realm you pick. The dice still offer another name. Clear the name and it stays blank, and you cannot enter until you choose one.',
+    ],
+  },
+  {
+    version: '0.47.0',
+    date: '2026-11-29',
+    title: 'Dungeons by torchlight',
+    notes: [
+      'Every dungeon has been rebuilt to look the part. Rooms and corridors are now cut into dark rock that fades into blackness, so from above you see the lit halls and passages and nothing else.',
+      'Floors and walls have real surfaces: worn flagstones and stone blocks in Barrowdeep, earth, roots and moss in Rotheart Hollow, cracked blue ice in Hrimgard Deep, and dark basalt with glowing seams in the Cinder Vault. Corners and the foot of each wall fall into shadow.',
+      'Light now comes from the dungeon itself. Flickering torches on carved pillars, glowing mushrooms, ice crystals, braziers and lava pools light the stone around them, and your party carries a little light of its own.',
+      'Each dungeon is dressed for its story: sarcophagi, bones, candles, banners and a red runner in the barrow; roots, vines and fallen logs in the hollow; icicles, crystals and snow drifts in the ice caves; anvils, chains and lava in the forge. Doorways have frames, and the way out is a glowing arch at the top of a short stair.',
+      'Dust, spores, snow or embers drift in the air, and the doors in the world have a proper stone arch with braziers either side.',
     ],
   },
   {
