@@ -7,12 +7,21 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
-    version: '0.60.0',
+    version: '0.61.0',
     date: '2026-11-30',
     title: 'No more block people',
     notes: [
       'The old figures built from blocks are gone. On the creation screen the hero you pick is shown in their own armour and robes, never as a stack of blocks first. Every hero is fetched as the game starts, so they are usually ready by the time you click.',
       'Out in the realms, soldiers, guards, travellers and outlaws look the same far off as up close. They no longer turn from blocks into their real selves as you walk towards them, and beasts and monsters no longer start out as blocks either.',
+    ],
+  },
+  {
+    version: '0.60.0',
+    date: '2026-11-30',
+    title: 'Who the heal is for',
+    notes: [
+      'A companion’s frame now shows the spell or shot they are in the middle of, and who it will land on. A heal reads “Mend → You”, or a companion’s name, with a thin bar that fills until it lands.',
+      'An attack names the enemy when you can see them. Someone already hidden stays hidden. The line goes away when the cast finishes, is interrupted, or that companion falls or leaves. An instant ability does not grow a bar.',
     ],
   },
   {
