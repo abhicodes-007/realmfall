@@ -7,6 +7,15 @@ export interface Release { version: string; date: string; title: string; notes: 
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.61.0',
+    date: '2026-11-30',
+    title: 'No more block people',
+    notes: [
+      'The old figures built from blocks are gone. On the creation screen the hero you pick is shown in their own armour and robes, never as a stack of blocks first. Every hero is fetched as the game starts, so they are usually ready by the time you click.',
+      'Out in the realms, soldiers, guards, travellers and outlaws look the same far off as up close. They no longer turn from blocks into their real selves as you walk towards them, and beasts and monsters no longer start out as blocks either.',
+    ],
+  },
+  {
     version: '0.60.0',
     date: '2026-11-30',
     title: 'Who the heal is for',

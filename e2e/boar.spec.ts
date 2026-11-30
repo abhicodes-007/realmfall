@@ -3,8 +3,8 @@ import type { Entity } from '../src/game/types';
 
 test.use({ viewport: { width: 640, height: 480 } });
 
-test('a wild boar swaps to its model, trots, gores and falls', async ({ page }) => {
-  // Hold the model so the boar is first drawn from blocks, then swapped.
+test('a wild boar waits for its model, trots, gores and falls', async ({ page }) => {
+  // Hold the model: the boar is not drawn at all until it arrives, never from blocks.
   let deliver!: () => void;
   const held = new Promise<void>(resolve => { deliver = resolve; });
   await page.route('**/*wild-boar*.glb', async route => {
@@ -23,8 +23,9 @@ test('a wild boar swaps to its model, trots, gores and falls', async ({ page }) 
       p.z = boar.z;
       return boar.id;
     });
-    await page.waitForFunction(id => (window as any).game.renderer.views.has(id), id);
-    expect(await page.evaluate(id => (window as any).game.renderer.views.get(id).rig.legs.length, id)).toBe(4);
+    await page.waitForFunction(() => (window as any).game.renderer.views.has((window as any).game.world.player.id));
+    await page.waitForTimeout(1000);
+    expect(await page.evaluate(id => (window as any).game.renderer.views.has(id), id)).toBe(false);
     deliver();
     await page.waitForFunction(id => (window as any).game.renderer.views.get(id)?.rig.body.getObjectByName('Head'), id);
 
